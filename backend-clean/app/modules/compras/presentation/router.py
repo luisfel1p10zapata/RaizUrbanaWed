@@ -186,12 +186,25 @@ def cambiar_estado_compra(
         manejar_error(error)
 
 
+@router.patch(
+    "/{compra_id}/anular",
+    response_model=CompraResponse,
+)
+def anular_compra(compra_id: int):
+    """Anular una compra sin eliminarla físicamente, dejándola en estado Anulada."""
+
+    try:
+        return CompraService().anular_compra(compra_id)
+    except Exception as error:
+        manejar_error(error)
+
+
 @router.delete(
     "/{compra_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
 def eliminar_compra(compra_id: int):
-    """Eliminar una compra."""
+    """Compatibilidad: anula una compra existente sin eliminarla físicamente."""
 
     try:
         CompraService().eliminar_compra(compra_id)

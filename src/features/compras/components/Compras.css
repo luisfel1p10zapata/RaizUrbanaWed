@@ -217,6 +217,12 @@
 
 .danger-button:hover:not(:disabled) { opacity: .9; }
 
+:is(:root[data-theme="dark"], [data-theme="dark"], .dark, .dark-mode) .compras-modal-backdrop .danger-button {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
 
 
 .compras-page .outline-button { background: transparent; border: 1px solid var(--dark); color: var(--dark); }
@@ -391,6 +397,8 @@
 
 .status-badge.cancelled { background: var(--red-bg);   color: var(--red-fg);   border-color: var(--red-bd); }
 
+.status-badge.annulled  { background: var(--red-bg);   color: var(--red-fg);   border-color: var(--red-bd); }
+
 .status-dot.registered { color: #64748b; }
 
 .status-dot.pending   { color: #f5b800; }
@@ -402,6 +410,8 @@
 .status-dot.received  { color: #22c55e; }
 
 .status-dot.cancelled { color: #f0616d; }
+
+.status-dot.annulled  { color: #f0616d; }
 
 
 
@@ -1610,12 +1620,20 @@
 .ru-compras-root .produccion-table-card .produccion-table tbody td.ru-c-col-foto,
 .ru-compras-root .produccion-table-card .produccion-table tbody td.ru-c-col-id,
 .ru-compras-root .produccion-table-card .produccion-table tbody td.ru-c-col-fecha,
-.ru-compras-root .produccion-table-card .produccion-table tbody td.ru-c-col-pago,
 .ru-compras-root .produccion-table-card .produccion-table tbody td.ru-c-col-estado,
 .ru-compras-root .produccion-table-card .produccion-table tbody td.ru-c-col-total,
 .ru-compras-root .produccion-table-card .produccion-table tbody td.ru-c-col-acciones {
   overflow: visible;
   text-overflow: clip;
+}
+
+.ru-compras-root .produccion-table-card .produccion-table tbody td.ru-c-col-pago {
+  white-space: normal;
+  overflow: hidden;
+  text-overflow: clip;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  line-height: 1.22;
 }
 
 .ru-compras-root .produccion-table-card .produccion-table tbody tr:last-child td {
@@ -1650,13 +1668,13 @@
 }
 
 /* Proporciones de columnas en escritorio (> 1340px) — textos completos sin truncamiento */
-.ru-compras-root .ru-c-col-foto      { width: 72px; }
-.ru-compras-root .ru-c-col-id        { width: 74px; }
-.ru-compras-root .ru-c-col-fecha     { width: 112px; font-variant-numeric: tabular-nums; }
+.ru-compras-root .ru-c-col-foto      { width: 66px; }
+.ru-compras-root .ru-c-col-id        { width: 72px; }
+.ru-compras-root .ru-c-col-fecha     { width: 110px; font-variant-numeric: tabular-nums; }
 .ru-compras-root .ru-c-col-proveedor { width: auto; }
-.ru-compras-root .ru-c-col-pago      { width: 186px; }
-.ru-compras-root .ru-c-col-estado    { width: 146px; }
-.ru-compras-root .ru-c-col-total     { width: 136px; font-variant-numeric: tabular-nums; }
+.ru-compras-root .ru-c-col-pago      { width: 204px; }
+.ru-compras-root .ru-c-col-estado    { width: 138px; }
+.ru-compras-root .ru-c-col-total     { width: 132px; font-variant-numeric: tabular-nums; }
 .ru-compras-root .ru-c-col-acciones  { width: 120px; }
 
 /* Celdas compactas */
@@ -1730,12 +1748,15 @@
 }
 
 .ru-compras-root .produccion-table .payment-cell {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  max-width: 100%;
+  min-width: 0;
   font-size: 13px;
+  line-height: 1.22;
   color: var(--secondary);
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .ru-compras-root .produccion-table .payment-cell svg {
@@ -1743,9 +1764,13 @@
 }
 
 .ru-compras-root .ru-c-pago-text {
-  white-space: nowrap;
-  overflow: visible;
+  display: block;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
   text-overflow: clip;
+  line-height: 1.22;
 }
 
 .ru-compras-root .status-badge {
@@ -1853,6 +1878,7 @@
   .ru-compras-root .produccion-table .provider-cell strong { font-size: 12.5px; }
   .ru-compras-root .produccion-table .provider-cell > span { font-size: 11px; }
   .ru-c-code-pill { font-size: 11px; padding: 2px 7px; }
+  .ru-compras-root .produccion-table .payment-cell { font-size: 12px; line-height: 1.18; }
   .ru-compras-root .status-badge { font-size: 11px; padding: 3px 8px; }
 
   .ru-compras-root .produccion-table-card .produccion-pagination { padding: 7px 16px; }
@@ -1867,9 +1893,9 @@
 /* Columnas adaptativas progresivas sin scroll horizontal ni recortes */
 @media (max-width: 1340px) {
   .ru-compras-root .ru-c-col-foto { display: none !important; }
-  .ru-compras-root .ru-c-col-id { padding-left: 18px !important; width: 78px; }
-  .ru-compras-root .ru-c-col-pago { width: 180px; }
-  .ru-compras-root .ru-c-col-estado { width: 144px; }
+  .ru-compras-root .ru-c-col-id { padding-left: 18px !important; width: 76px; }
+  .ru-compras-root .ru-c-col-pago { width: 194px; }
+  .ru-compras-root .ru-c-col-estado { width: 138px; }
 }
 
 @media (max-width: 1180px) {

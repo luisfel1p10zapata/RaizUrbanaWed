@@ -189,7 +189,62 @@ class VentaPostgresRepository:
                 if isinstance(v_json, str):
                     v_json = json.loads(v_json)
 
-                return self._mapear_json_a_venta(v_json)
+                venta_map = self._mapear_json_a_venta(v_json)
+
+                # Leer trazabilidad opcional de pasarela (Mercado Pago) si las columnas existen en tb_ventas
+                try:
+                    cursor.execute(
+                        """
+                        SELECT mp_preference_id, mp_payment_id, mp_status, mp_fecha_pago
+                        FROM tb_ventas
+                        WHERE id_venta = %s;
+                        """,
+                        (venta_id,),
+                    )
+                    fila_mp = cursor.fetchone()
+                    if fila_mp:
+                        venta_map["mp_preference_id"] = fila_mp.get("mp_preference_id")
+                        venta_map["mp_payment_id"] = fila_mp.get("mp_payment_id")
+                        venta_map["mp_status"] = fila_mp.get("mp_status")
+                        venta_map["mp_fecha_pago"] = fila_mp.get("mp_fecha_pago")
+                except psycopg.errors.UndefinedColumn:
+                    conn.rollback()
+
+                return venta_map
+
+    def registrar_trazabilidad_mp(
+        self,
+        venta_id: int,
+        *,
+        preference_id: str | None = None,
+        payment_id: str | None = None,
+        mp_status: str | None = None,
+        marcar_fecha_pago: bool = False,
+    ) -> None:
+        """Persiste metadatos opcionales de Mercado Pago en tb_ventas sin afectar campos contables."""
+        with self._get_connection() as conn:
+            with conn.cursor() as cursor:
+                try:
+                    cursor.execute(
+                        """
+                        UPDATE tb_ventas
+                           SET mp_preference_id = COALESCE(%s, mp_preference_id),
+                               mp_payment_id = COALESCE(%s, mp_payment_id),
+                               mp_status = COALESCE(%s, mp_status),
+                               mp_fecha_pago = CASE WHEN %s THEN COALESCE(mp_fecha_pago, NOW()) ELSE mp_fecha_pago END
+                         WHERE id_venta = %s;
+                        """,
+                        (
+                            preference_id,
+                            payment_id,
+                            mp_status,
+                            marcar_fecha_pago,
+                            venta_id,
+                        ),
+                    )
+                    conn.commit()
+                except psycopg.errors.UndefinedColumn:
+                    conn.rollback()
 
     @staticmethod
     def _normalizar_texto(texto: Any) -> str:

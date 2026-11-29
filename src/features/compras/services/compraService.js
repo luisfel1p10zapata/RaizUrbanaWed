@@ -110,6 +110,15 @@ export async function cambiarEstadoCompra(id, estado) {
 }
 
 /**
+ * Anular una compra cambiando su estado a "Anulada" sin eliminar el registro.
+ */
+export async function anularCompra(id) {
+  return solicitar(`/${encodeURIComponent(id)}/anular`, {
+    method: 'PATCH',
+  });
+}
+
+/**
  * Eliminar una compra.
  */
 export async function eliminarCompra(id) {
@@ -133,6 +142,7 @@ const compraService = {
   registrarCompra,
   actualizarCompra,
   cambiarEstadoCompra,
+  anularCompra,
   eliminarCompra,
   obtenerCatalogoRecursos,
   obtenerMetricasCompras,

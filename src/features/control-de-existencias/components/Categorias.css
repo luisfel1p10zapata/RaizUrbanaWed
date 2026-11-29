@@ -1015,6 +1015,174 @@
   line-height: 1.45 !important;
 }
 
+/* Campo moderno de carga de imagen (compatible con modo claro y oscuro) */
+.ru-cat-modal .cat-upload-field {
+  width: 100%;
+  margin: 0 0 6px;
+}
+
+.ru-cat-modal .cat-upload-input {
+  display: none !important;
+}
+
+.ru-cat-modal .cat-upload-dropzone {
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 14px 16px !important;
+  border: 1.5px dashed var(--border) !important;
+  border-radius: 12px !important;
+  background: var(--field-bg) !important;
+  color: var(--ink) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  transition: border-color 0.18s ease, background-color 0.18s ease !important;
+  box-shadow: none !important;
+}
+
+.ru-cat-modal .cat-upload-dropzone:hover:not(:disabled) {
+  border-color: var(--ink-soft) !important;
+  background: var(--soft-bg) !important;
+}
+
+.ru-cat-modal .cat-upload-dropzone:focus-visible {
+  outline: none !important;
+  border-color: var(--ink-soft) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dark) 20%, transparent) !important;
+}
+
+.ru-cat-modal .cat-upload-dropzone:disabled {
+  opacity: 0.6 !important;
+  cursor: not-allowed !important;
+}
+
+.ru-cat-modal .cat-upload-icon-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--soft-bg);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ru-cat-modal .cat-upload-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ru-cat-modal .cat-upload-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.ru-cat-modal .cat-upload-subtitle {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.ru-cat-modal .cat-upload-card {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--field-bg);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ru-cat-modal .cat-upload-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  background: var(--soft-bg);
+  flex-shrink: 0;
+  display: block;
+}
+
+.ru-cat-modal .cat-upload-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ru-cat-modal .cat-upload-filename {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ru-cat-modal .cat-upload-status {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.ru-cat-modal .cat-upload-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ru-cat-modal .cat-upload-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  padding: 7px 10px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 8px !important;
+  background: var(--soft-bg) !important;
+  color: var(--ink) !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease !important;
+}
+
+.ru-cat-modal .cat-upload-btn:hover:not(:disabled) {
+  border-color: var(--ink-soft) !important;
+}
+
+.ru-cat-modal .cat-upload-btn:disabled {
+  opacity: 0.55 !important;
+  cursor: not-allowed !important;
+}
+
+.ru-cat-modal .cat-upload-btn-remove {
+  width: 30px !important;
+  height: 30px !important;
+  padding: 0 !important;
+  background: var(--red-bg) !important;
+  border-color: var(--red-bd) !important;
+  color: var(--red-fg) !important;
+}
+
+.ru-cat-modal .cat-upload-btn-remove:hover:not(:disabled) {
+  border-color: var(--red-fg) !important;
+}
+
 
 /* ==================================================================
    MENSAJE VERDE

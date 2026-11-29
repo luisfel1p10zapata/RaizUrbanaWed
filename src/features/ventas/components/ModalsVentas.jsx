@@ -84,37 +84,149 @@ const ClienteBox = ({ cliente }) => (
   </div>
 );
 
-const ProductosLista = ({ items = [], onRemove }) =>
-  items.map((it, idx) => (
-    <div key={idx} className="ru-v-product-row">
-      <div className="ru-v-product-left">
-        <div className="ru-v-avatar"><Icons.Box width={16} height={16} /></div>
-        <div>
-          <span className="ru-v-product-name">{it.producto?.nombre}</span>
-          <span className="ru-v-product-meta">Talla {it.talla} · {it.color} · x{it.cantidad}</span>
+const normalizarTexto = (valor = "") =>
+  String(valor || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+
+const obtenerHoyISO = () => {
+  const ahora = new Date();
+  const y = ahora.getFullYear();
+  const m = String(ahora.getMonth() + 1).padStart(2, "0");
+  const d = String(ahora.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
+const validarCantidadTexto = (texto, stockMax) => {
+  const limpio = String(texto ?? "").trim();
+  if (stockMax <= 0) return "Sin stock disponible para esta variante.";
+  if (!limpio) return "Ingresa una cantidad.";
+  if (!/^\d+$/.test(limpio)) return "Usa solo números enteros positivos.";
+  const num = Number(limpio);
+  if (!Number.isSafeInteger(num) || num < 1) return "La cantidad debe ser mayor a 0.";
+  if (num > stockMax) return `Supera el stock disponible (máx. ${stockMax}).`;
+  return "";
+};
+
+const ProductosLista = ({
+  items = [],
+  onRemove,
+  onUpdateQty,
+  onStepQty,
+  stockPorVariante,
+  editable = false,
+}) =>
+  items.map((it, idx) => {
+    const precioUnit = Number(it.producto?.precio || 0);
+    const stockMax =
+      stockPorVariante?.get(it.idProductoVari) ??
+      it.stockMax ??
+      Math.max(1, Number(it.cantidad || 1));
+    const textoActual =
+      it.cantidadTexto !== undefined ? String(it.cantidadTexto) : String(it.cantidad ?? "");
+    const cantNum = /^\d+$/.test(textoActual.trim()) ? Number(textoActual.trim()) : 0;
+    const errorLinea = editable ? (it.errorCantidad || "") : "";
+
+    if (!editable) {
+      return (
+        <div key={it.idProductoVari ?? idx} className="ru-v-product-row">
+          <div className="ru-v-product-left">
+            <div className="ru-v-avatar"><Icons.Box width={16} height={16} /></div>
+            <div>
+              <span className="ru-v-product-name">{it.producto?.nombre}</span>
+              <span className="ru-v-product-meta">Talla {it.talla} · {it.color} · x{it.cantidad}</span>
+            </div>
+          </div>
+          <span className="ru-v-product-price">{formatoMoneda(it.subtotal)}</span>
         </div>
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-        <span className="ru-v-product-price">{formatoMoneda(it.subtotal)}</span>
-        {onRemove && (
-          <button
-            type="button"
-            className="ru-modal-close"
-            style={{ width: "22px", height: "22px", minWidth: "22px", borderRadius: "50%", padding: 0 }}
-            onClick={() => onRemove(idx)}
-            title="Quitar producto"
-          >
-            <Icons.Close width={12} height={12} />
-          </button>
+      );
+    }
+
+    return (
+      <div key={it.idProductoVari ?? idx} className="ru-v-product-item-wrap">
+        <div className="ru-v-product-row">
+          <div className="ru-v-product-left" style={{ flex: 1 }}>
+            <div className="ru-v-avatar"><Icons.Box width={16} height={16} /></div>
+            <div style={{ minWidth: 0 }}>
+              <span className="ru-v-product-name">{it.producto?.nombre}</span>
+              <span className="ru-v-product-meta">
+                Talla {it.talla} · {it.color} · {formatoMoneda(precioUnit)} c/u · Máx. {stockMax}
+              </span>
+            </div>
+          </div>
+
+          <div className="ru-v-product-right">
+            {onUpdateQty && (
+              <div className={cx("ru-v-qty-control", errorLinea && "is-invalid")}>
+                <button
+                  type="button"
+                  className="ru-v-qty-btn"
+                  onClick={() => onStepQty && onStepQty(idx, -1)}
+                  disabled={cantNum <= 1}
+                  aria-label={`Disminuir cantidad de ${it.producto?.nombre}`}
+                  title="Disminuir cantidad"
+                >
+                  −
+                </button>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  className="ru-v-qty-input"
+                  value={textoActual}
+                  onChange={(e) => onUpdateQty(idx, e.target.value)}
+                  onPaste={(e) => {
+                    const pegado = e.clipboardData.getData("text");
+                    if (pegado !== undefined) {
+                      e.preventDefault();
+                      onUpdateQty(idx, pegado.trim());
+                    }
+                  }}
+                  aria-label={`Cantidad de ${it.producto?.nombre}`}
+                  aria-invalid={Boolean(errorLinea)}
+                />
+                <button
+                  type="button"
+                  className="ru-v-qty-btn"
+                  onClick={() => onStepQty && onStepQty(idx, 1)}
+                  disabled={stockMax > 0 && cantNum >= stockMax}
+                  aria-label={`Aumentar cantidad de ${it.producto?.nombre}`}
+                  title={cantNum >= stockMax ? `Stock máximo (${stockMax})` : "Aumentar cantidad"}
+                >
+                  +
+                </button>
+              </div>
+            )}
+
+            <span className="ru-v-product-price">{formatoMoneda(it.subtotal)}</span>
+
+            {onRemove && (
+              <button
+                type="button"
+                className="ru-v-remove-btn"
+                onClick={() => onRemove(idx)}
+                title="Eliminar producto"
+                aria-label={`Eliminar ${it.producto?.nombre}`}
+              >
+                <Icons.Trash width={14} height={14} />
+              </button>
+            )}
+          </div>
+        </div>
+        {errorLinea && (
+          <div className="ru-v-product-item-error" role="alert">
+            {errorLinea}
+          </div>
         )}
       </div>
-    </div>
-  ));
+    );
+  });
 
 /* ------------------------------------------------------------------ */
 /*  MODAL: REGISTRAR VENTA (Sincronizado con PostgreSQL / Supabase)   */
 /* ------------------------------------------------------------------ */
-export function RegistrarVentaModal({ onClose, onGuardar }) {
+export function RegistrarVentaModal({ onClose, onGuardar, onGuardarYPagarMP }) {
   const [paso, setPaso] = useState(1);
 
   // Auxiliares maestros 100% reales desde PostgreSQL / Supabase (sin datos mock)
@@ -129,12 +241,16 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
   const [busqueda, setBusqueda] = useState("");
   const [items, setItems] = useState([]);
   const [metodoPagoSel, setMetodoPagoSel] = useState(null);
+  const [fechaEntrega, setFechaEntrega] = useState("");
   const [fotoComprobante, setFotoComprobante] = useState("");
   const [subiendoComprobante, setSubiendoComprobante] = useState(false);
   const [errorComprobante, setErrorComprobante] = useState("");
+  const [procesandoMP, setProcesandoMP] = useState(false);
+  const [errorMP, setErrorMP] = useState("");
   const archivoComprobanteRef = useRef(null);
   const [prodId, setProdId] = useState("");
-  const [cantidad, setCantidad] = useState(1);
+  const [cantidadInput, setCantidadInput] = useState("1");
+  const [cantidadTocada, setCantidadTocada] = useState(false);
   const [talla, setTalla] = useState("");
   const [color, setColor] = useState("");
   const [errorItem, setErrorItem] = useState(null);
@@ -222,20 +338,60 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
     );
   }, [prodSel, talla, color]);
 
+  const stockPorVariante = useMemo(() => {
+    const mapa = new Map();
+    for (const v of listaVariantes) {
+      mapa.set(v.idProductoVari, Number(v.stock || 0));
+    }
+    return mapa;
+  }, [listaVariantes]);
+
   const stockDisponible = varianteSel?.stock ?? 0;
   const cantidadYaAgregada = useMemo(() => {
     if (!varianteSel) return 0;
     return items
       .filter((it) => it.idProductoVari === varianteSel.idProductoVari)
-      .reduce((acc, it) => acc + Number(it.cantidad || 0), 0);
+      .reduce((acc, it) => acc + Math.max(0, Number(it.cantidad || 0)), 0);
   }, [items, varianteSel]);
   const stockRestante = Math.max(0, stockDisponible - cantidadYaAgregada);
   const precioUnitario = varianteSel?.precio ?? prodSel?.precio ?? 0;
+
+  const errorCantidadAgregar = useMemo(
+    () => validarCantidadTexto(cantidadInput, stockRestante),
+    [cantidadInput, stockRestante]
+  );
+
+  const hoyISO = useMemo(() => obtenerHoyISO(), []);
+  const errorFechaEntrega = useMemo(() => {
+    if (!fechaEntrega) return "";
+    if (fechaEntrega < hoyISO) {
+      return "La fecha de entrega no puede ser anterior a hoy.";
+    }
+    return "";
+  }, [fechaEntrega, hoyISO]);
+
+  const hayErroresEnItems = useMemo(
+    () =>
+      items.some(
+        (it) =>
+          Boolean(it.errorCantidad) ||
+          !Number.isInteger(Number(it.cantidad)) ||
+          Number(it.cantidad) < 1
+      ),
+    [items]
+  );
+
+  const totalUnidades = useMemo(
+    () => items.reduce((acc, it) => acc + Math.max(0, Number(it.cantidad || 0)), 0),
+    [items]
+  );
 
   const handleCambioProducto = (nuevoId) => {
     const idNum = Number(nuevoId);
     setProdId(idNum);
     setErrorItem(null);
+    setCantidadInput("1");
+    setCantidadTocada(false);
     const p = productosUnicos.find((x) => x.id === idNum);
     if (p && p.variantes.length > 0) {
       const primeraTalla = p.variantes[0].talla;
@@ -262,31 +418,51 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
   const nombreMetodoPago = typeof metodoPagoSel === "string" ? metodoPagoSel : (metodoPagoSel?.nombre || "");
   const estadoPago = nombreMetodoPago.toLowerCase().includes("efectivo") ? "Pendiente" : "Pagado";
 
-  const clientesFiltrados = listaClientes.filter((cl) =>
-    `${cl.nombre || ""} ${cl.email || ""} ${cl.documento || ""}`.toLowerCase().includes(busqueda.toLowerCase())
-  );
+  const clientesFiltrados = useMemo(() => {
+    const q = normalizarTexto(busqueda);
+    if (!q) return listaClientes;
+    return listaClientes.filter((cl) =>
+      normalizarTexto(`${cl.nombre || ""} ${cl.email || ""} ${cl.documento || ""} ${cl.rol || ""}`).includes(q)
+    );
+  }, [listaClientes, busqueda]);
+
+  const ajustarCantidadAgregar = (delta) => {
+    setCantidadTocada(true);
+    setErrorItem(null);
+    const actual = /^\d+$/.test(cantidadInput.trim()) ? Number(cantidadInput.trim()) : 0;
+    const limite = Math.max(1, stockRestante);
+    const siguiente = Math.min(limite, Math.max(1, (actual || 0) + delta));
+    setCantidadInput(String(siguiente));
+  };
 
   const agregar = () => {
-    if (!varianteSel || cantidad < 1) return;
-    if (cantidad > stockRestante) {
-      setErrorItem(
-        stockRestante <= 0
-          ? "Ya agregaste todo el stock disponible para esta variante."
-          : `Stock insuficiente para esta variante. Quedan ${stockRestante} unidades disponibles.`
-      );
+    setCantidadTocada(true);
+    if (!varianteSel) {
+      setErrorItem("Selecciona una variante de producto válida.");
       return;
     }
+    const errCant = validarCantidadTexto(cantidadInput, stockRestante);
+    if (errCant) {
+      setErrorItem(errCant);
+      return;
+    }
+    const cantidadNum = Number(cantidadInput.trim());
     setErrorItem(null);
     setItems((prev) => {
       const idxExistente = prev.findIndex((it) => it.idProductoVari === varianteSel.idProductoVari);
       if (idxExistente >= 0) {
         return prev.map((it, idx) => {
           if (idx !== idxExistente) return it;
-          const nuevaCant = it.cantidad + cantidad;
+          const nuevaCant = Number(it.cantidad || 0) + cantidadNum;
+          const maxStock = stockPorVariante.get(it.idProductoVari) ?? stockDisponible;
+          const errLinea = validarCantidadTexto(String(nuevaCant), maxStock);
           return {
             ...it,
             cantidad: nuevaCant,
+            cantidadTexto: String(nuevaCant),
+            stockMax: maxStock,
             subtotal: precioUnitario * nuevaCant,
+            errorCantidad: errLinea,
           };
         });
       }
@@ -299,17 +475,71 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
             nombre: prodSel.nombre,
             precio: precioUnitario,
           },
-          cantidad,
+          cantidad: cantidadNum,
+          cantidadTexto: String(cantidadNum),
+          stockMax: stockDisponible,
           talla: varianteSel.talla,
           color: varianteSel.color,
-          subtotal: precioUnitario * cantidad,
+          subtotal: precioUnitario * cantidadNum,
+          errorCantidad: "",
         },
       ];
     });
-    setCantidad(1);
+    setCantidadInput("1");
+    setCantidadTocada(false);
+  };
+
+  const actualizarCantidadItem = (idxObjetivo, valorTexto) => {
+    setErrorItem(null);
+    setItems((prev) =>
+      prev.map((it, idx) => {
+        if (idx !== idxObjetivo) return it;
+        const maxStock = stockPorVariante.get(it.idProductoVari) ?? it.stockMax ?? 0;
+        const precio = Number(it.producto?.precio || 0);
+        const errLinea = validarCantidadTexto(valorTexto, maxStock);
+        const limpio = String(valorTexto ?? "").trim();
+        const esEntero = /^\d+$/.test(limpio);
+        const cantParseada = esEntero ? Number(limpio) : 0;
+        const cantEfectiva = !errLinea ? cantParseada : Math.min(Math.max(0, cantParseada), maxStock);
+
+        return {
+          ...it,
+          cantidadTexto: valorTexto,
+          cantidad: !errLinea ? cantParseada : cantEfectiva,
+          subtotal: !errLinea ? precio * cantParseada : precio * cantEfectiva,
+          stockMax: maxStock,
+          errorCantidad: errLinea,
+        };
+      })
+    );
+  };
+
+  const stepCantidadItem = (idxObjetivo, delta) => {
+    setErrorItem(null);
+    setItems((prev) =>
+      prev.map((it, idx) => {
+        if (idx !== idxObjetivo) return it;
+        const maxStock = stockPorVariante.get(it.idProductoVari) ?? it.stockMax ?? 1;
+        const precio = Number(it.producto?.precio || 0);
+        const raw = String(it.cantidadTexto ?? it.cantidad ?? "").trim();
+        const base = /^\d+$/.test(raw) && Number(raw) >= 1 ? Number(raw) : 1;
+        const siguiente = Math.min(Math.max(1, maxStock), Math.max(1, base + delta));
+        const errLinea = validarCantidadTexto(String(siguiente), maxStock);
+
+        return {
+          ...it,
+          cantidad: siguiente,
+          cantidadTexto: String(siguiente),
+          subtotal: precio * siguiente,
+          stockMax: maxStock,
+          errorCantidad: errLinea,
+        };
+      })
+    );
   };
 
   const quitarItem = (idx) => {
+    setErrorItem(null);
     setItems((prev) => prev.filter((_, i) => i !== idx));
   };
 
@@ -329,12 +559,20 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
     }
   };
 
-  const confirmar = () => {
+  const construirPayloadVenta = () => {
     const idMetodoPago = typeof metodoPagoSel === "object" && metodoPagoSel?.id ? metodoPagoSel.id : undefined;
     const estPendiente = listaEstados.find(
       (e) => String(e.nombre || "").trim().toLowerCase() === "pendiente"
     );
-    onGuardar({
+    const itemsLimpios = items.map((it) => ({
+      idProductoVari: it.idProductoVari,
+      producto: it.producto,
+      cantidad: Number(it.cantidad),
+      talla: it.talla,
+      color: it.color,
+      subtotal: Number(it.subtotal),
+    }));
+    return {
       clienteId: clienteSel?.id,
       cliente: clienteSel,
       idMetodoPago,
@@ -345,9 +583,27 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
       ...(esMetodoDigital(nombreMetodoPago) && fotoComprobante
         ? { fotoComprobante }
         : {}),
-      items,
+      ...(fechaEntrega && !errorFechaEntrega ? { fechaEntrega } : {}),
+      items: itemsLimpios,
       total,
-    });
+    };
+  };
+
+  const confirmar = () => {
+    onGuardar(construirPayloadVenta());
+  };
+
+  const confirmarYPagarMP = async () => {
+    if (!onGuardarYPagarMP || procesandoMP) return;
+    setProcesandoMP(true);
+    setErrorMP("");
+    try {
+      await onGuardarYPagarMP(construirPayloadVenta());
+    } catch (err) {
+      setErrorMP(err.message || "No se pudo iniciar el pago con Mercado Pago.");
+    } finally {
+      setProcesandoMP(false);
+    }
   };
 
   const pasos = ["Cliente", "Productos", "Pago", "Confirmar"];
@@ -381,11 +637,11 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
       footer={
         <>
           {paso > 1 ? (
-            <button type="button" className="btn btn-outline" disabled={subiendoComprobante} onClick={() => setPaso(paso - 1)}>
+            <button type="button" className="btn btn-outline" disabled={subiendoComprobante || procesandoMP} onClick={() => setPaso(paso - 1)}>
               Atrás
             </button>
           ) : (
-            <button type="button" className="btn btn-outline" disabled={subiendoComprobante} onClick={onClose}>
+            <button type="button" className="btn btn-outline" disabled={subiendoComprobante || procesandoMP} onClick={onClose}>
               Cancelar
             </button>
           )}
@@ -393,15 +649,33 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
             <button
               type="button"
               className="btn btn-primary"
-              disabled={(paso === 1 && !clienteSel) || (paso === 2 && items.length === 0) || (paso === 3 && !metodoPagoSel) || subiendoComprobante}
+              disabled={
+                (paso === 1 && !clienteSel) ||
+                (paso === 2 && (items.length === 0 || hayErroresEnItems)) ||
+                (paso === 3 && (!metodoPagoSel || Boolean(errorFechaEntrega))) ||
+                subiendoComprobante
+              }
               onClick={() => setPaso(paso + 1)}
             >
               {subiendoComprobante ? "Subiendo..." : "Siguiente"}
             </button>
           ) : (
-            <button type="button" className="btn btn-primary" onClick={confirmar}>
-              Confirmar venta
-            </button>
+            <>
+              {onGuardarYPagarMP && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  disabled={procesandoMP}
+                  onClick={confirmarYPagarMP}
+                >
+                  <Icons.Card width={16} height={16} />
+                  <span>{procesandoMP ? "Abriendo Mercado Pago..." : "Pagar con Mercado Pago"}</span>
+                </button>
+              )}
+              <button type="button" className="btn btn-primary" disabled={procesandoMP} onClick={confirmar}>
+                Confirmar venta
+              </button>
+            </>
           )}
         </>
       }
@@ -411,43 +685,67 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
           <p className="ru-v-hint">Selecciona el cliente para esta venta.</p>
           <TextInput
             icon={<Icons.Search width={15} height={15} />}
-            placeholder="Buscar cliente por nombre o email..."
+            placeholder="Buscar cliente por nombre, email o documento..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
           />
           <div className="ru-v-client-list">
-            {clientesFiltrados.map((cl) => (
-              <div
-                key={cl.id}
-                className={cx("ru-v-client-row", clienteSel?.id === cl.id && "selected")}
-                onClick={() => setClienteSel(cl)}
-              >
-                <div className="ru-v-avatar"><Icons.User width={16} height={16} /></div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span className="ru-v-client-name">{cl.nombre}</span>
-                    {cl.rol && (
-                      <span className="ru-v-badge ru-v-badge-plain" style={{ fontSize: "11px", padding: "1px 6px" }}>
-                        {cl.rol}
-                      </span>
-                    )}
+            {clientesFiltrados.map((cl) => {
+              const estaSel = clienteSel?.id === cl.id;
+              return (
+                <div
+                  key={cl.id}
+                  className={cx("ru-v-client-row", estaSel && "selected")}
+                  onClick={() => setClienteSel(cl)}
+                >
+                  <div className="ru-v-avatar"><Icons.User width={16} height={16} /></div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                      <span className="ru-v-client-name">{cl.nombre}</span>
+                      <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                        {estaSel && (
+                          <span className="ru-v-client-selected-tag">
+                            <Icons.Check width={12} height={12} /> Seleccionado
+                          </span>
+                        )}
+                        {cl.rol && (
+                          <span className="ru-v-badge ru-v-badge-plain" style={{ fontSize: "11px", padding: "1px 6px" }}>
+                            {cl.rol}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <span className="ru-v-client-email">
+                      {cl.email} {cl.documento ? `· CC: ${cl.documento}` : ""}
+                    </span>
                   </div>
-                  <span className="ru-v-client-email">
-                    {cl.email} {cl.documento ? `· CC: ${cl.documento}` : ""}
-                  </span>
                 </div>
-              </div>
-            ))}
+              );
+            })}
             {cargandoAux && <p className="ru-v-hint">Cargando clientes desde PostgreSQL...</p>}
-            {!cargandoAux && errorAux && <p className="ru-v-hint" style={{ color: "#ef4444" }}>{errorAux}</p>}
-            {!cargandoAux && !errorAux && clientesFiltrados.length === 0 && <p className="ru-v-hint">No se encontraron clientes.</p>}
+            {!cargandoAux && errorAux && <p className="ru-v-field-error" role="alert">{errorAux}</p>}
+            {!cargandoAux && !errorAux && clientesFiltrados.length === 0 && (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+                <p className="ru-v-hint" style={{ margin: 0 }}>No se encontraron clientes con ese criterio.</p>
+                {busqueda && (
+                  <button type="button" className="btn btn-outline" style={{ padding: "6px 10px", fontSize: "12px" }} onClick={() => setBusqueda("")}>
+                    Limpiar
+                  </button>
+                )}
+              </div>
+            )}
           </div>
+          {!cargandoAux && !errorAux && !clienteSel && listaClientes.length > 0 && (
+            <span className="ru-v-muted" style={{ display: "block", marginTop: "10px" }}>
+              * Selecciona un cliente de la lista para habilitar el siguiente paso.
+            </span>
+          )}
         </>
       )}
 
       {paso === 2 && (
         <>
-          <p className="ru-v-hint">Agrega los productos a la venta.</p>
+          <p className="ru-v-hint">Agrega los productos y ajusta sus cantidades si lo necesitas.</p>
           <div className="ru-v-add-box">
             <div className="ru-v-add-title">AGREGAR PRODUCTO</div>
             <div className="ru-form-grid">
@@ -469,17 +767,54 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
                 </select>
               </Field>
               <Field label="CANTIDAD" required>
-                <input
-                  className="ru-form-input"
-                  type="number"
-                  min="1"
-                  max={Math.max(1, stockRestante)}
-                  value={cantidad}
-                  onChange={(e) => {
-                    setErrorItem(null);
-                    setCantidad(Math.max(1, Number(e.target.value)));
-                  }}
-                />
+                <div className={cx("ru-v-qty-control full", (cantidadTocada || cantidadInput !== "1") && errorCantidadAgregar && "is-invalid")}>
+                  <button
+                    type="button"
+                    className="ru-v-qty-btn"
+                    onClick={() => ajustarCantidadAgregar(-1)}
+                    disabled={stockRestante < 1 || (Number(cantidadInput) || 0) <= 1}
+                    aria-label="Disminuir cantidad a agregar"
+                  >
+                    −
+                  </button>
+                  <input
+                    className="ru-v-qty-input"
+                    type="text"
+                    inputMode="numeric"
+                    value={cantidadInput}
+                    disabled={stockRestante < 1}
+                    onBlur={() => setCantidadTocada(true)}
+                    onChange={(e) => {
+                      setCantidadTocada(true);
+                      setErrorItem(null);
+                      setCantidadInput(e.target.value);
+                    }}
+                    onPaste={(e) => {
+                      const pegado = e.clipboardData.getData("text");
+                      if (pegado !== undefined) {
+                        e.preventDefault();
+                        setCantidadTocada(true);
+                        setErrorItem(null);
+                        setCantidadInput(pegado.trim());
+                      }
+                    }}
+                    aria-invalid={Boolean((cantidadTocada || cantidadInput !== "1") && errorCantidadAgregar)}
+                  />
+                  <button
+                    type="button"
+                    className="ru-v-qty-btn"
+                    onClick={() => ajustarCantidadAgregar(1)}
+                    disabled={stockRestante < 1 || (Number(cantidadInput) || 0) >= stockRestante}
+                    aria-label="Aumentar cantidad a agregar"
+                  >
+                    +
+                  </button>
+                </div>
+                {(cantidadTocada || cantidadInput !== "1") && errorCantidadAgregar && (
+                  <span className="ru-v-field-error" role="alert">
+                    {errorCantidadAgregar}
+                  </span>
+                )}
               </Field>
               <Field label="TALLA" required>
                 <select className="ru-form-input" value={talla} onChange={(e) => handleCambioTalla(e.target.value)}>
@@ -489,7 +824,14 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
                 </select>
               </Field>
               <Field label="COLOR" required>
-                <select className="ru-form-input" value={color} onChange={(e) => setColor(e.target.value)}>
+                <select
+                  className="ru-form-input"
+                  value={color}
+                  onChange={(e) => {
+                    setErrorItem(null);
+                    setColor(e.target.value);
+                  }}
+                >
                   {coloresDisponibles.map((co) => (
                     <option key={co} value={co}>{co}</option>
                   ))}
@@ -497,65 +839,94 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
               </Field>
             </div>
 
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", fontSize: "12px", color: stockRestante > 0 ? "var(--color-text-muted, #64748b)" : "#ef4444" }}>
+            <div className={cx("ru-v-stock-bar", stockRestante < 1 && "is-empty")}>
               <span>
-                Stock disponible en BD: <strong>{stockRestante} unidades</strong>
-                {cantidadYaAgregada > 0 ? ` (${cantidadYaAgregada} ya agregadas)` : ""}
+                Stock disponible: <strong>{stockRestante} und.</strong>
+                {cantidadYaAgregada > 0 ? ` (${cantidadYaAgregada} en la orden)` : ""}
               </span>
               <span>
-                Precio: <strong>{formatoMoneda(precioUnitario)}</strong>
+                Precio unitario: <strong>{formatoMoneda(precioUnitario)}</strong>
               </span>
             </div>
 
-            {errorItem && (
-              <p className="ru-v-hint" style={{ color: "#ef4444", marginBottom: "8px" }}>
+            {errorItem && errorItem !== errorCantidadAgregar && (
+              <span className="ru-v-field-error" role="alert" style={{ marginBottom: "10px" }}>
                 {errorItem}
-              </p>
+              </span>
             )}
 
             <button
               type="button"
               className="btn btn-primary ru-v-block"
               onClick={agregar}
-              disabled={stockRestante < 1 || !varianteSel}
+              disabled={stockRestante < 1 || !varianteSel || Boolean(errorCantidadAgregar)}
             >
               <Icons.Plus width={17} height={17} />
               <span>{stockRestante < 1 ? "Agotado (Sin Stock)" : "Agregar producto"}</span>
             </button>
           </div>
-          {items.length > 0 && (
+          {items.length > 0 ? (
             <>
-              <div className="ru-v-summary"><ProductosLista items={items} onRemove={quitarItem} /></div>
-              <div className="ru-v-box-total"><span>Total</span><span>{formatoMoneda(total)}</span></div>
+              <div className="ru-v-summary">
+                <ProductosLista
+                  items={items}
+                  editable
+                  stockPorVariante={stockPorVariante}
+                  onUpdateQty={actualizarCantidadItem}
+                  onStepQty={stepCantidadItem}
+                  onRemove={quitarItem}
+                />
+              </div>
+              <div className="ru-v-box-total">
+                <span>
+                  Total ({items.length} {items.length === 1 ? "producto" : "productos"} · {totalUnidades} und.)
+                </span>
+                <span>{formatoMoneda(total)}</span>
+              </div>
+              {hayErroresEnItems && (
+                <span className="ru-v-field-error" role="alert" style={{ marginTop: "8px" }}>
+                  Corrige las cantidades marcadas en rojo antes de continuar.
+                </span>
+              )}
             </>
+          ) : (
+            <span className="ru-v-muted" style={{ display: "block", marginTop: "12px" }}>
+              * Agrega al menos un producto para continuar al paso de pago.
+            </span>
           )}
         </>
       )}
 
       {paso === 3 && (
         <>
-          <p className="ru-v-hint">Selecciona el método de pago.</p>
+          <p className="ru-v-hint">Selecciona el método de pago y, si aplica, fecha de entrega o comprobante.</p>
           <div className="ru-v-field-label">MÉTODO DE PAGO *</div>
-          <div className="ru-v-payment-grid">
-            {listaMetodosPago.map((m) => {
-              const nom = typeof m === "string" ? m : m.nombre;
-              const idMp = typeof m === "string" ? m : m.id;
-              const nroC = typeof m === "object" ? (m.nroCuenta || m.nro_cuenta) : null;
-              const isSel = (typeof metodoPagoSel === "object" && metodoPagoSel?.id ? metodoPagoSel.id === idMp : nombreMetodoPago === nom);
-              return (
-                <button
-                  key={idMp}
-                  type="button"
-                  className={cx("ru-v-payment-card", isSel && "selected")}
-                  onClick={() => setMetodoPagoSel(m)}
-                >
-                  <Icons.Card width={16} height={16} />
-                  <span>{nom}</span>
-                  {nroC && <small style={{ fontSize: "11px", opacity: 0.8, display: "block" }}>{nroC}</small>}
-                </button>
-              );
-            })}
-          </div>
+          {listaMetodosPago.length === 0 ? (
+            <span className="ru-v-field-error" role="alert">
+              No hay métodos de pago activos registrados en el sistema.
+            </span>
+          ) : (
+            <div className="ru-v-payment-grid">
+              {listaMetodosPago.map((m) => {
+                const nom = typeof m === "string" ? m : m.nombre;
+                const idMp = typeof m === "string" ? m : m.id;
+                const nroC = typeof m === "object" ? (m.nroCuenta || m.nro_cuenta) : null;
+                const isSel = (typeof metodoPagoSel === "object" && metodoPagoSel?.id ? metodoPagoSel.id === idMp : nombreMetodoPago === nom);
+                return (
+                  <button
+                    key={idMp}
+                    type="button"
+                    className={cx("ru-v-payment-card", isSel && "selected")}
+                    onClick={() => setMetodoPagoSel(m)}
+                  >
+                    <Icons.Card width={16} height={16} />
+                    <span>{nom}</span>
+                    {nroC && <small style={{ fontSize: "11px", opacity: 0.8, display: "block" }}>{nroC}</small>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div className="ru-v-info-box">
             <span className="ru-v-info-icon"><Icons.Check width={16} height={16} /></span>
             {nombreMetodoPago === "Efectivo" ? (
@@ -566,6 +937,23 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
             ) : (
               <span>Se registrará la orden con {nombreMetodoPago} para su validación contable.</span>
             )}
+          </div>
+          <div style={{ marginTop: "14px" }}>
+            <Field label="FECHA DE ENTREGA (OPCIONAL)" full>
+              <input
+                type="date"
+                className={cx("ru-form-input", errorFechaEntrega && "is-invalid")}
+                min={hoyISO}
+                value={fechaEntrega}
+                onChange={(e) => setFechaEntrega(e.target.value)}
+                aria-invalid={Boolean(errorFechaEntrega)}
+              />
+              {errorFechaEntrega && (
+                <span className="ru-v-field-error" role="alert">
+                  {errorFechaEntrega}
+                </span>
+              )}
+            </Field>
           </div>
           {esMetodoDigital(nombreMetodoPago) && (
             <div style={{ marginTop: "14px" }}>
@@ -638,6 +1026,9 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
             <span>Estado pago</span>
             <Badge color={ESTADO_PAGO_META[estadoPago]}>{estadoPago}</Badge>
           </div>
+          {fechaEntrega && !errorFechaEntrega && (
+            <div className="ru-v-kv"><span>Fecha de entrega</span><strong>{fechaEntrega}</strong></div>
+          )}
           {esMetodoDigital(nombreMetodoPago) && fotoComprobante && (
             <div className="ru-v-kv">
               <span>Comprobante</span>
@@ -656,6 +1047,11 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
               </a>
             </div>
           )}
+          {errorMP && (
+            <p className="ru-v-hint" style={{ color: "#ef4444", marginTop: "10px" }}>
+              {errorMP}
+            </p>
+          )}
         </>
       )}
     </ModalShell>
@@ -665,7 +1061,29 @@ export function RegistrarVentaModal({ onClose, onGuardar }) {
 /* ------------------------------------------------------------------ */
 /*  MODAL: VER VENTA (incluye el recibo)                              */
 /* ------------------------------------------------------------------ */
-export function VerVentaModal({ venta, onClose, onEdit }) {
+export function VerVentaModal({ venta, onClose, onEdit, onPagarMP }) {
+  const [procesandoMP, setProcesandoMP] = useState(false);
+  const [errorMP, setErrorMP] = useState("");
+
+  const puedeCobrarMP =
+    Boolean(onPagarMP) &&
+    venta.estadoVenta !== "Cancelada" &&
+    venta.estadoVenta !== "Completada" &&
+    venta.estadoPago !== "Pagado";
+
+  const iniciarCobroMP = async () => {
+    if (!onPagarMP || procesandoMP) return;
+    setProcesandoMP(true);
+    setErrorMP("");
+    try {
+      await onPagarMP(venta);
+    } catch (err) {
+      setErrorMP(err.message || "No se pudo generar el enlace de pago en Mercado Pago.");
+    } finally {
+      setProcesandoMP(false);
+    }
+  };
+
   return (
     <ModalShell
       eyebrow={`DETALLE ${venta.codigo}`}
@@ -737,10 +1155,41 @@ export function VerVentaModal({ venta, onClose, onEdit }) {
           <span>No se ha subido comprobante de pago. Estado: <strong>{String(venta.estadoPago).toUpperCase()}</strong></span>
         </div>
       )}
+      {puedeCobrarMP && (
+        <div style={{ marginTop: "10px" }}>
+          <button
+            type="button"
+            className="btn btn-primary ru-v-block"
+            disabled={procesandoMP}
+            onClick={iniciarCobroMP}
+          >
+            <Icons.Card width={17} height={17} />
+            <span>
+              {procesandoMP
+                ? "Generando enlace en Mercado Pago..."
+                : "Cobrar con Mercado Pago (Prueba)"}
+            </span>
+          </button>
+          {errorMP && (
+            <p className="ru-v-hint" style={{ color: "#ef4444", marginTop: "6px" }}>
+              {errorMP}
+            </p>
+          )}
+        </div>
+      )}
       {venta.fechaEntrega && (
         <div className="ru-v-kv plain">
           <span>Fecha de entrega</span>
           <strong>{venta.fechaEntrega}</strong>
+        </div>
+      )}
+      {(venta.mpPaymentId || venta.mpStatus || venta.mpPreferenceId) && (
+        <div className="ru-v-kv plain">
+          <span>Referencia Mercado Pago</span>
+          <strong>
+            {venta.mpPaymentId ? `Pago #${venta.mpPaymentId}` : "Preferencia generada"}
+            {venta.mpStatus ? ` (${venta.mpStatus})` : ""}
+          </strong>
         </div>
       )}
 

@@ -58,6 +58,8 @@ export default function Ventas() {
     setPage,
     setModal,
     handleCreate,
+    handleCreateAndPayMP,
+    handlePayWithMP,
     handleSave,
     handleChangeStatus,
     confirmCancel,
@@ -344,13 +346,18 @@ export default function Ventas() {
 
       {/* Modales */}
       {modal?.type === "create" && (
-        <RegistrarVentaModal onClose={() => setModal(null)} onGuardar={handleCreate} />
+        <RegistrarVentaModal
+          onClose={() => setModal(null)}
+          onGuardar={handleCreate}
+          onGuardarYPagarMP={handleCreateAndPayMP}
+        />
       )}
       {modal?.type === "view" && activeVenta && (
         <VerVentaModal
           venta={activeVenta}
           onClose={() => setModal(null)}
           onEdit={() => setModal({ type: "edit", ventaId: activeVenta.id })}
+          onPagarMP={handlePayWithMP}
         />
       )}
       {modal?.type === "edit" && activeVenta && (
