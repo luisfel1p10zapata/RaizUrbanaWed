@@ -1,43 +1,53 @@
-const API_AUTH = 'http://localhost:8000/api/auth';
+import { getApiBaseCandidates } from '../../../utils/apiClient';
 
 const CLAVE_TOKEN = 'raiz_urbana_token';
 
 async function solicitar(ruta, opciones = {}) {
-    let respuesta;
+    const candidates = getApiBaseCandidates('auth');
 
-    try {
-        respuesta = await fetch(`${API_AUTH}${ruta}`, {
-            ...opciones,
-            headers: {
-                'Content-Type': 'application/json',
-                ...opciones.headers,
-            },
-        });
-    } catch {
-        throw new Error(
-            'No fue posible conectar con el servidor.'
-        );
+    for (let i = 0; i < candidates.length; i += 1) {
+        let respuesta;
+
+        try {
+            respuesta = await fetch(`${candidates[i]}${ruta}`, {
+                ...opciones,
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...opciones.headers,
+                },
+            });
+        } catch {
+            continue;
+        }
+
+        if ([502, 503, 504].includes(respuesta.status)) {
+            continue;
+        }
+
+        if (respuesta.status === 204) {
+            return null;
+        }
+
+        const datos = await respuesta.json().catch(() => null);
+
+        if (!respuesta.ok) {
+            const mensaje =
+                typeof datos?.detail === 'string'
+                    ? datos.detail
+                    : 'No fue posible completar la solicitud.';
+
+            const error = new Error(mensaje);
+            error.status = respuesta.status;
+
+            throw error;
+        }
+
+        return datos;
     }
 
-    if (respuesta.status === 204) {
-        return null;
-    }
-
-    const datos = await respuesta.json().catch(() => null);
-
-    if (!respuesta.ok) {
-        const mensaje =
-            typeof datos?.detail === 'string'
-                ? datos.detail
-                : 'No fue posible completar la solicitud.';
-
-        const error = new Error(mensaje);
-        error.status = respuesta.status;
-
-        throw error;
-    }
-
-    return datos;
+    throw new Error(
+        'No fue posible conectar con el servidor.'
+    );
 }
 
 export function obtenerToken() {

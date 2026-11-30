@@ -13,10 +13,8 @@ import {
 } from 'lucide-react';
 
 import useTheme from '../../../components/hooks/useTheme';
+import { apiRequest } from '../../../utils/apiClient';
 import './recuperarcontraseña.css';
-
-const API_URL =
-    'http://localhost:8000/api/auth/restablecer-contrasena';
 
 export default function RestablecerContrasena() {
     const [searchParams] = useSearchParams();
@@ -77,27 +75,13 @@ export default function RestablecerContrasena() {
         setLoading(true);
 
         try {
-            const response = await fetch(API_URL, {
+            await apiRequest('auth', '/restablecer-contrasena', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
                 body: JSON.stringify({
                     token,
                     password,
                 }),
             });
-
-            const data = await response.json().catch(() => null);
-
-            if (!response.ok) {
-                const detalle =
-                    typeof data?.detail === 'string'
-                        ? data.detail
-                        : 'No se pudo cambiar la contraseña. Solicita un enlace nuevo.';
-
-                throw new Error(detalle);
-            }
 
             setPassword('');
             setConfirmacion('');

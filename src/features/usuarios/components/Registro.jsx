@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 
 import useTheme from '../../../components/hooks/useTheme';
+import { apiRequest } from '../../../utils/apiClient';
 import {
   getDocumentoConfig,
   formatearEntradaDocumento,
@@ -110,33 +111,20 @@ export default function Registro() {
     setLoading(true);
 
     try {
-      const response = await fetch(
-        'http://localhost:8000/api/auth/register',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            nombres: formData.nombres,
-            apellidos: formData.apellidos,
-            id_TipoDoc: formData.id_TipoDoc,
-            numeroDoc: formData.numeroDoc.trim(),
-            email: formData.email,
-            password: formData.password,
-            telefono: formData.telefono,
-            direccion: formData.direccion,
-            genero: formData.genero,
-          }),
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.detail ||
-          'El correo electrónico ya se encuentra registrado en el sistema.'
-        );
-      }
+      await apiRequest('auth', '/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          nombres: formData.nombres,
+          apellidos: formData.apellidos,
+          id_TipoDoc: formData.id_TipoDoc,
+          numeroDoc: formData.numeroDoc.trim(),
+          email: formData.email,
+          password: formData.password,
+          telefono: formData.telefono,
+          direccion: formData.direccion,
+          genero: formData.genero,
+        }),
+      });
 
       setSuccessMsg(
         '¡Cuenta registrada correctamente! Redirigiendo al inicio de sesión...'

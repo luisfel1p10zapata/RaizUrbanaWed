@@ -5,6 +5,7 @@
  */
 
 import { apiRequest } from '../../../utils/apiClient';
+import { obtenerToken } from '../../usuarios/services/authService';
 
 export const MP_PUBLIC_KEY =
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_MP_PUBLIC_KEY) || '';
@@ -49,8 +50,10 @@ export async function crearPreferenciaMercadoPago({
       ? window.location.origin
       : 'http://localhost:5173');
 
+  const token = obtenerToken();
   const data = await apiRequest('pagos/mercadopago', '/crear', {
     method: 'POST',
+    ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
     body: JSON.stringify({
       ventaId: idNumerico,
       moneda,

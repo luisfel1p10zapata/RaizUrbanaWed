@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 
 import useTheme from '../../../components/hooks/useTheme';
+import { apiRequest } from '../../../utils/apiClient';
 import './recuperarcontraseña.css';
 
 export default function RecuperarContrasena() {
@@ -32,25 +33,13 @@ export default function RecuperarContrasena() {
     setLoading(true);
 
     try {
-      const response = await fetch(
-        'http://localhost:8000/api/auth/recuperar-contrasena',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ correo: email }),
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.detail || 'Ocurrió un error al procesar la solicitud.'
-        );
-      }
+      const data = await apiRequest('auth', '/recuperar-contrasena', {
+        method: 'POST',
+        body: JSON.stringify({ correo: email }),
+      });
 
       setMessage(
-        data.message ||
+        data?.message ||
         'Se ha enviado un enlace de recuperación a tu correo electrónico.'
       );
     } catch (err) {
