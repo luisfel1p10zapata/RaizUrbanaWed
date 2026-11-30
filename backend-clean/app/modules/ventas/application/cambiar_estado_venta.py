@@ -17,9 +17,13 @@ class CambiarEstadoVenta:
         venta_id: int,
         nuevo_estado: str | EstadoVenta,
         id_estado_comp: int | None = None,
+        *,
+        origen_operacion: str = "manual",
     ) -> VentaResponse:
-        datos = {"estado_venta": str(nuevo_estado)}
-        if id_estado_comp is not None:
-            datos["id_estado_comp"] = int(id_estado_comp)
-        venta_actualizada = self.repositorio.actualizar(venta_id, datos)
+        venta_actualizada = self.repositorio.cambiar_estado(
+            venta_id,
+            nuevo_estado=str(nuevo_estado),
+            id_estado_comp=int(id_estado_comp) if id_estado_comp is not None else None,
+            origen_operacion=origen_operacion,
+        )
         return VentaResponse.model_validate(venta_actualizada)

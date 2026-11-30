@@ -1,5 +1,5 @@
 """DTO del módulo de ventas."""
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 
 from pydantic import Field
@@ -109,6 +109,7 @@ class ItemVentaResponse(CamelModel):
     id_producto_vari: int | None = None
     producto: ProductoResumen
     cantidad: int
+    cantidad_devuelta: int = 0
     talla: str
     color: str
     subtotal: float
@@ -136,6 +137,10 @@ class VentaResponse(CamelModel):
     historial: list[HistorialVenta]
     rol_usuario: str | None = None
     creado_por_admin: bool = False
+    mp_preference_id: str | None = None
+    mp_payment_id: str | None = None
+    mp_status: str | None = None
+    mp_fecha_pago: datetime | None = None
 
 
 class VentasMetricas(CamelModel):

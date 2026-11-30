@@ -8,6 +8,11 @@ import {
   cambiarEstadoVenta,
   eliminarVenta,
 } from "../services/ventasService";
+import {
+  crearPreferenciaMercadoPago,
+  tieneClavePublicaMP,
+} from "../services/mercadoPagoService";
+import { consultarSesion } from "../../usuarios/services/authService";
 
 export function useVentas(pageSize = PAGE_SIZE) {
   const [ventas, setVentas] = useState([]);
@@ -24,8 +29,27 @@ export function useVentas(pageSize = PAGE_SIZE) {
   const [modal, setModal] = useState(null); // { type: "create" | "view" | "edit" | "status", ventaId? }
   const [cancelTarget, setCancelTarget] = useState(null);
   const [alertMessage, setAlertMessage] = useState(null);
+  const [puedeCancelarVentas, setPuedeCancelarVentas] = useState(false);
 
   const requestSeqRef = useRef(0);
+
+  useEffect(() => {
+    let activo = true;
+    consultarSesion()
+      .then((usuario) => {
+        if (!activo) return;
+        const permisos = Array.isArray(usuario?.permisos) ? usuario.permisos : [];
+        setPuedeCancelarVentas(
+          permisos.includes("Ventas") || permisos.includes("Acceso Total")
+        );
+      })
+      .catch(() => {
+        if (activo) setPuedeCancelarVentas(false);
+      });
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   // Debounce para optimizar búsqueda en tiempo real
   useEffect(() => {
@@ -90,6 +114,51 @@ export function useVentas(pageSize = PAGE_SIZE) {
     cargarDatos();
   }, [cargarDatos]);
 
+  // Detectar retorno desde Checkout Pro de Mercado Pago (/ventas?mp_status=...&venta_id=...)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const mpStatus = (params.get("mp_status") || params.get("status") || "").toLowerCase();
+    const ventaIdParam = params.get("venta_id") || params.get("external_reference") || "";
+
+    if (!mpStatus) return;
+
+    let activo = true;
+    const etiquetaVenta = ventaIdParam ? ` (Venta #${ventaIdParam})` : "";
+    let alertaRetorno = null;
+    if (mpStatus === "approved") {
+      alertaRetorno = {
+        type: "success",
+        title: "Pago aprobado en Mercado Pago",
+        message: `El cobro de prueba${etiquetaVenta} fue aprobado. El estado se sincroniza en PostgreSQL al recibir la confirmación del webhook.`,
+      };
+    } else if (mpStatus === "pending" || mpStatus === "in_process") {
+      alertaRetorno = {
+        type: "warning",
+        title: "Pago pendiente en Mercado Pago",
+        message: `El pago${etiquetaVenta} quedó pendiente de acreditación.`,
+      };
+    } else if (mpStatus === "failure" || mpStatus === "rejected") {
+      alertaRetorno = {
+        type: "error",
+        title: "Pago no completado",
+        message: `El intento de pago${etiquetaVenta} fue rechazado o cancelado en Mercado Pago.`,
+      };
+    }
+
+    window.history.replaceState({}, "", window.location.pathname);
+
+    Promise.resolve().then(() => {
+      if (!activo) return;
+      if (alertaRetorno) setAlertMessage(alertaRetorno);
+      cargarDatos();
+    });
+
+    return () => {
+      activo = false;
+    };
+  }, [cargarDatos]);
+
   /* ---------------- KPIs ---------------- */
   const metricas = useMemo(() => {
     if (metricasData) {
@@ -147,6 +216,53 @@ export function useVentas(pageSize = PAGE_SIZE) {
   }, [ventas, modal]);
 
   /* ---------------- Acciones Asíncronas (Backend) ---------------- */
+  const abrirCheckoutMercadoPago = useCallback(async (ventaId, codigoVenta = "") => {
+    if (!tieneClavePublicaMP()) {
+      console.info(
+        "Aviso: VITE_MP_PUBLIC_KEY no está definida en el .env raíz del frontend; continuando con Checkout Pro vía backend."
+      );
+    }
+
+    const preferencia = await crearPreferenciaMercadoPago({ ventaId });
+    const urlDestino = preferencia.checkoutUrl;
+
+    const nuevaVentana = window.open(urlDestino, "_blank", "noopener,noreferrer");
+    if (!nuevaVentana) {
+      window.location.assign(urlDestino);
+    }
+
+    setAlertMessage({
+      type: "info",
+      title: preferencia.sandbox
+        ? "Mercado Pago (Modo Prueba)"
+        : "Checkout de Mercado Pago",
+      message: `Se generó el enlace de cobro para la venta "${preferencia.codigoVenta || codigoVenta || ventaId}". Completa el pago en la ventana de Mercado Pago.`,
+    });
+
+    return preferencia;
+  }, []);
+
+  const handleCreateAndPayMP = useCallback(async (nueva) => {
+    const ventaRegistrada = await crearVenta(nueva);
+    setModal(null);
+    await cargarDatos();
+
+    try {
+      await abrirCheckoutMercadoPago(ventaRegistrada.id, ventaRegistrada.codigo);
+    } catch (mpError) {
+      setAlertMessage({
+        type: "warning",
+        title: "Venta registrada, pero falló Mercado Pago",
+        message: `La venta "${ventaRegistrada.codigo || ventaRegistrada.id}" se guardó como Pendiente. Error de Mercado Pago: ${mpError.message}`,
+      });
+    }
+  }, [cargarDatos, abrirCheckoutMercadoPago]);
+
+  const handlePayWithMP = useCallback(async (venta) => {
+    if (!venta?.id) return;
+    await abrirCheckoutMercadoPago(venta.id, venta.codigo);
+  }, [abrirCheckoutMercadoPago]);
+
   const handleCreate = useCallback(async (nueva) => {
     try {
       const ventaRegistrada = await crearVenta(nueva);
@@ -208,11 +324,9 @@ export function useVentas(pageSize = PAGE_SIZE) {
     if (!cancelTarget) return;
     const codigo = cancelTarget.codigo;
     try {
-      const rol = (cancelTarget.cliente?.rol || cancelTarget.rolUsuario || "").toLowerCase();
-      const esAdmin = Boolean(cancelTarget.creadoPorAdmin || rol === "administrador");
-      if (!esAdmin) {
+      if (!puedeCancelarVentas) {
         throw new Error(
-          `Solo se puede cancelar una venta si el usuario que la realizó es Administrador. Esta venta fue realizada por un ${cancelTarget.cliente?.rol || "Cliente"}.`
+          "No tienes permiso para cancelar ventas (requiere permiso 'Ventas' o 'Acceso Total')."
         );
       }
 
@@ -225,18 +339,20 @@ export function useVentas(pageSize = PAGE_SIZE) {
         message: `La venta "${codigo}" fue cancelada exitosamente y sus existencias fueron reintegradas al inventario.`,
       });
     } catch (error) {
+      setCancelTarget(null);
       setAlertMessage({
         type: "error",
         title: "No se pudo cancelar",
         message: error.message || "No se pudo cancelar la venta en la base de datos.",
       });
     }
-  }, [cancelTarget, cargarDatos]);
+  }, [cancelTarget, cargarDatos, puedeCancelarVentas]);
 
   return {
     ventas,
     loading,
     backendConectado,
+    puedeCancelarVentas,
     metricas,
     search,
     estadoFilter,
@@ -260,6 +376,8 @@ export function useVentas(pageSize = PAGE_SIZE) {
     setCancelTarget,
     setDeleteTarget: setCancelTarget,
     handleCreate,
+    handleCreateAndPayMP,
+    handlePayWithMP,
     handleSave,
     handleChangeStatus,
     confirmCancel,

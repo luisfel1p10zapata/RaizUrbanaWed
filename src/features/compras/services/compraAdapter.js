@@ -146,8 +146,9 @@ export function compraParaBackend(compra) {
   return {
     proveedorId,
     metodoPago: compra.payment || 'Tarjeta Débito',
-    estado: compra.status || 'Registrada',
+    estado: compra.status || 'Pendiente',
     tipoCompra,
+    fecha: compra.date || undefined,
     observaciones: compra.observations || null,
     detalles,
   };

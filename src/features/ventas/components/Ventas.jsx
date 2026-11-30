@@ -17,6 +17,12 @@ import {
   RegistrarDevolucionModal,
 } from "./ModalsVentas";
 import { ESTADO_VENTA_META, ESTADO_PAGO_META, formatoMoneda } from "../../../data/dataVentas";
+import {
+  esVentaDevolvible,
+  esVentaEditable,
+  fuePagadaPorMercadoPago,
+  obtenerTransicionesValidas,
+} from "../utils/ventasRules";
 
 import "../styles/Ventas.css";
 
@@ -40,6 +46,7 @@ export default function Ventas() {
   const {
     loading,
     metricas,
+    puedeCancelarVentas,
     search,
     safePage,
     totalPages,
@@ -58,6 +65,8 @@ export default function Ventas() {
     setPage,
     setModal,
     handleCreate,
+    handleCreateAndPayMP,
+    handlePayWithMP,
     handleSave,
     handleChangeStatus,
     confirmCancel,
@@ -193,16 +202,26 @@ export default function Ventas() {
     {
       header: "Estado venta",
       className: "ru-v-col-estado-venta",
-      render: (v) => (
-        <button
-          type="button"
-          className="ru-v-badge-btn"
-          onClick={() => setModal({ type: "status", ventaId: v.id })}
-          title="Cambiar estado"
-        >
-          <Badge color={ESTADO_VENTA_META[v.estadoVenta]?.color || "gray"}>{v.estadoVenta}</Badge>
-        </button>
-      ),
+      render: (v) => {
+        const transiciones = obtenerTransicionesValidas(v);
+        if (transiciones.length === 0) {
+          return (
+            <Badge color={ESTADO_VENTA_META[v.estadoVenta]?.color || "gray"}>
+              {v.estadoVenta}
+            </Badge>
+          );
+        }
+        return (
+          <button
+            type="button"
+            className="ru-v-badge-btn"
+            onClick={() => setModal({ type: "status", ventaId: v.id })}
+            title="Cambiar estado"
+          >
+            <Badge color={ESTADO_VENTA_META[v.estadoVenta]?.color || "gray"}>{v.estadoVenta}</Badge>
+          </button>
+        );
+      },
     },
     {
       header: "Estado pago",
@@ -213,10 +232,13 @@ export default function Ventas() {
       header: "Acciones",
       className: "ru-v-col-acciones",
       render: (v) => {
-        const rolUsuario = (v.cliente?.rol || v.rolUsuario || "").toLowerCase();
-        const esAdmin = Boolean(v.creadoPorAdmin || rolUsuario === "administrador");
+        const transiciones = obtenerTransicionesValidas(v);
+        const editable = esVentaEditable(v);
+        const devolvible = esVentaDevolvible(v);
         const estaCancelada = v.estadoVenta === "Cancelada";
-        const puedeCancelar = esAdmin && !estaCancelada;
+        const estaCompletada = v.estadoVenta === "Completada";
+        const procesandoPagadaMP = v.estadoVenta === "Procesando" && fuePagadaPorMercadoPago(v);
+        const puedeCancelar = puedeCancelarVentas && transiciones.includes("Cancelada");
 
         return (
           <div className="ru-actions">
@@ -228,30 +250,36 @@ export default function Ventas() {
             >
               <Icons.Eye width={15} height={15} />
             </button>
+            {editable && (
+              <button
+                type="button"
+                className="ru-icon-btn edit"
+                onClick={() => setModal({ type: "edit", ventaId: v.id })}
+                title="Editar venta"
+              >
+                <Icons.Pencil width={15} height={15} />
+              </button>
+            )}
             <button
               type="button"
-              className="ru-icon-btn edit"
-              onClick={() => setModal({ type: "edit", ventaId: v.id })}
-              title="Editar venta"
-            >
-              <Icons.Pencil width={15} height={15} />
-            </button>
-            <button
-              type="button"
-              className="ru-icon-btn devolucion"
+              className={`ru-icon-btn devolucion ${!devolvible ? "disabled" : ""}`}
               onClick={() => {
-                if (estaCancelada) {
+                if (!devolvible) {
                   setAlertMessage({
                     type: "warning",
                     title: "No permitido",
-                    message: "No se pueden realizar devoluciones sobre una venta cancelada.",
+                    message: "Solo se pueden registrar devoluciones sobre ventas en estado Completada.",
                   });
                   return;
                 }
                 setModal({ type: "devolucion", ventaId: v.id });
               }}
-              disabled={estaCancelada}
-              title={estaCancelada ? "Venta cancelada (sin devoluciones)" : "Registrar devolución"}
+              disabled={!devolvible}
+              title={
+                devolvible
+                  ? "Registrar devolución"
+                  : "Solo se permiten devoluciones sobre ventas Completadas"
+              }
             >
               <Icons.Return width={15} height={15} />
             </button>
@@ -267,11 +295,35 @@ export default function Ventas() {
                   });
                   return;
                 }
-                if (!esAdmin) {
+                if (estaCompletada) {
+                  setAlertMessage({
+                    type: "warning",
+                    title: "Acción no permitida",
+                    message: "No se puede cancelar una venta en estado Completada.",
+                  });
+                  return;
+                }
+                if (procesandoPagadaMP) {
+                  setAlertMessage({
+                    type: "warning",
+                    title: "Requiere reembolso",
+                    message: "Esta venta fue pagada por Mercado Pago y no puede cancelarse directamente; requiere gestionar un reembolso.",
+                  });
+                  return;
+                }
+                if (!puedeCancelarVentas) {
                   setAlertMessage({
                     type: "error",
                     title: "Acción no permitida",
-                    message: `Solo se puede cancelar una venta si el usuario que la realizó es Administrador. Esta venta fue realizada por: ${v.cliente?.nombre || "Usuario"} (${v.cliente?.rol || v.rolUsuario || "Cliente"}).`,
+                    message: "No tienes permiso para cancelar ventas (requiere permiso 'Ventas' o 'Acceso Total').",
+                  });
+                  return;
+                }
+                if (!transiciones.includes("Cancelada")) {
+                  setAlertMessage({
+                    type: "warning",
+                    title: "Acción no permitida",
+                    message: `No es posible cancelar una venta en estado ${v.estadoVenta} con el método de pago ${v.metodoPago}.`,
                   });
                   return;
                 }
@@ -281,8 +333,14 @@ export default function Ventas() {
               title={
                 estaCancelada
                   ? "Esta venta ya fue cancelada"
-                  : !esAdmin
-                  ? `Solo se puede cancelar si el que hizo la venta fue el admin (${v.cliente?.rol || v.rolUsuario || "Cliente"})`
+                  : estaCompletada
+                  ? "No se puede cancelar una venta Completada"
+                  : procesandoPagadaMP
+                  ? "Pagada por Mercado Pago: requiere gestionar un reembolso"
+                  : !puedeCancelarVentas
+                  ? "Requiere permiso 'Ventas' o 'Acceso Total' para cancelar"
+                  : !transiciones.includes("Cancelada")
+                  ? "No se puede cancelar en el estado actual"
                   : "Cancelar venta"
               }
             >
@@ -344,22 +402,31 @@ export default function Ventas() {
 
       {/* Modales */}
       {modal?.type === "create" && (
-        <RegistrarVentaModal onClose={() => setModal(null)} onGuardar={handleCreate} />
+        <RegistrarVentaModal
+          onClose={() => setModal(null)}
+          onGuardar={handleCreate}
+          onGuardarYPagarMP={handleCreateAndPayMP}
+        />
       )}
       {modal?.type === "view" && activeVenta && (
         <VerVentaModal
           venta={activeVenta}
           onClose={() => setModal(null)}
-          onEdit={() => setModal({ type: "edit", ventaId: activeVenta.id })}
+          onEdit={
+            esVentaEditable(activeVenta)
+              ? () => setModal({ type: "edit", ventaId: activeVenta.id })
+              : undefined
+          }
+          onPagarMP={handlePayWithMP}
         />
       )}
-      {modal?.type === "edit" && activeVenta && (
+      {modal?.type === "edit" && activeVenta && esVentaEditable(activeVenta) && (
         <EditarVentaModal venta={activeVenta} onClose={() => setModal(null)} onSave={handleSave} />
       )}
       {modal?.type === "status" && activeVenta && (
         <CambiarEstadoModal venta={activeVenta} onClose={() => setModal(null)} onSave={handleChangeStatus} />
       )}
-      {modal?.type === "devolucion" && activeVenta && (
+      {modal?.type === "devolucion" && activeVenta && esVentaDevolvible(activeVenta) && (
         <RegistrarDevolucionModal
           venta={activeVenta}
           onClose={() => setModal(null)}
@@ -377,7 +444,7 @@ export default function Ventas() {
       {cancelTarget && (
         <ConfirmModal
           title="¿Cancelar Venta?"
-          message={`Estás a punto de cancelar la venta "${cancelTarget.codigo}" realizada por ${cancelTarget.cliente?.nombre || "este usuario"} (${cancelTarget.cliente?.rol || cancelTarget.rolUsuario || "Administrador"}). Esta acción cambiará su estado a "Cancelada" y reintegrará las existencias al inventario.`}
+          message={`Estás a punto de cancelar la venta "${cancelTarget.codigo}" del cliente ${cancelTarget.cliente?.nombre || "este usuario"}. Esta acción cambiará su estado a "Cancelada" y reintegrará las existencias al inventario.`}
           onClose={() => setCancelTarget(null)}
           onConfirm={confirmCancel}
           confirmText="Sí, cancelar venta"

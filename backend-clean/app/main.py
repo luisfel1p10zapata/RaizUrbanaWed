@@ -98,6 +98,11 @@ from app.modules.uploads.router import (
     router as uploads_router,
 )
 
+# Pagos - Mercado Pago (Sandbox)
+from app.modules.pagos.presentation.router import (
+    router as pagos_mp_router,
+)
+
 
 # =========================================================
 # CONFIGURACIÓN PRINCIPAL DE FASTAPI
@@ -226,6 +231,9 @@ app.include_router(carrito_router, prefix="/api")
 
 # Subida de imágenes (Supabase Storage)
 app.include_router(uploads_router, prefix="/api")
+
+# Pagos - Mercado Pago (Sandbox)
+app.include_router(pagos_mp_router, prefix="/api")
 
 
 # =========================================================

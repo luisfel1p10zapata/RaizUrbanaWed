@@ -8,6 +8,7 @@ from app.modules.compras.domain.schemas import (
     CompraUpdate,
     CompraResponse,
     CompraMetricasResponse,
+    fecha_hoy_colombia,
 )
 
 from app.modules.compras.domain.exceptions import (
@@ -31,7 +32,7 @@ class CompraService:
         )
 
     @staticmethod
-    def _preparar_datos(datos):
+    def _preparar_datos(datos, *, es_creacion: bool = True):
         """Convierte los esquemas en datos para el repositorio."""
 
         if not datos.detalles:
@@ -39,12 +40,20 @@ class CompraService:
                 "La compra debe incluir al menos un producto o insumo."
             )
 
+        fecha_valor = datos.fecha if datos.fecha is not None else (
+            fecha_hoy_colombia() if es_creacion else None
+        )
+        if fecha_valor is not None and fecha_valor > fecha_hoy_colombia():
+            raise CompraInvalidaError(
+                "No se permiten fechas futuras para la compra."
+            )
+
         cabecera = {
             "proveedor_id": datos.proveedor_id,
             "metodo_pago": datos.metodo_pago,
             "estado": datos.estado,
             "tipo_compra": datos.tipo_compra,
-            "fecha": date.today(),
+            "fecha": fecha_valor,
             "observaciones": datos.observaciones,
         }
 
@@ -70,7 +79,12 @@ class CompraService:
     ) -> CompraResponse:
         """Registra una compra y sus detalles."""
 
-        cabecera, detalles = self._preparar_datos(datos)
+        if datos.estado == "Anulada":
+            raise CompraInvalidaError(
+                "No se permite registrar directamente una compra en estado Anulada."
+            )
+
+        cabecera, detalles = self._preparar_datos(datos, es_creacion=True)
 
         compra = self.repositorio.guardar_compra_transaccional(
             cabecera=cabecera,
@@ -134,7 +148,7 @@ class CompraService:
     ) -> CompraResponse:
         """Actualiza una compra y sus detalles."""
 
-        cabecera, detalles = self._preparar_datos(datos)
+        cabecera, detalles = self._preparar_datos(datos, es_creacion=False)
 
         compra = self.repositorio.actualizar_compra(
             compra_id=compra_id,
@@ -158,10 +172,20 @@ class CompraService:
 
         return CompraResponse.model_validate(compra)
 
-    def eliminar_compra(self, compra_id: int) -> None:
-        """Elimina una compra existente."""
+    def anular_compra(
+        self,
+        compra_id: int,
+    ) -> CompraResponse:
+        """Anula una compra cambiando su estado a Anulada y revirtiendo stock solo si aplica."""
 
-        self.repositorio.eliminar_compra(compra_id)
+        compra = self.repositorio.anular_compra(compra_id)
+
+        return CompraResponse.model_validate(compra)
+
+    def eliminar_compra(self, compra_id: int) -> None:
+        """Compatibilidad: anula la compra sin eliminarla físicamente."""
+
+        self.repositorio.anular_compra(compra_id)
 
     def obtener_catalogo_recursos(self) -> dict:
         """Obtiene proveedores, métodos de pago, insumos y variantes disponibles."""

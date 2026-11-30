@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, useEffect } from 'react';
-import { ImagePlus, Trash2, X } from 'lucide-react';
+import { ImagePlus, RefreshCw, Trash2, X } from 'lucide-react';
 import {
   obtenerCategorias,
   registrarCategoriaApi,
@@ -54,6 +54,17 @@ const normalizarCategoriaUI = (item) => {
   };
 };
 
+const extraerNombreArchivoUrl = (url) => {
+  if (!url) return '';
+  try {
+    const sinQuery = String(url).split('?')[0];
+    const segmento = sinQuery.split('/').pop() || '';
+    return decodeURIComponent(segmento) || 'imagen-categoria';
+  } catch {
+    return 'imagen-categoria';
+  }
+};
+
 export default function Categorias() {
   const tableSlotRef = useRef(null);
   const alertaIdRef = useRef(0);
@@ -67,6 +78,7 @@ export default function Categorias() {
   const [formNombre, setFormNombre] = useState('');
   const [formEstado, setFormEstado] = useState(true);
   const [formFoto, setFormFoto] = useState('');
+  const [formFotoNombre, setFormFotoNombre] = useState('');
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const archivoFotoRef = useRef(null);
   const [pagina, setPagina] = useState(1);
@@ -248,6 +260,7 @@ export default function Categorias() {
     setFormNombre('');
     setFormEstado(true);
     setFormFoto('');
+    setFormFotoNombre('');
     setSelected(null);
     setNombreTocado(false);
     setErrorServidor('');
@@ -260,10 +273,12 @@ export default function Categorias() {
   };
 
   const abrirEditar = (categoria) => {
+    const fotoActual = categoria.fotoCategoria || categoria.foto_categoria || '';
     setSelected(categoria);
     setFormNombre(categoria.nombre);
     setFormEstado(categoria.estado);
-    setFormFoto(categoria.fotoCategoria || categoria.foto_categoria || '');
+    setFormFoto(fotoActual);
+    setFormFotoNombre(extraerNombreArchivoUrl(fotoActual));
     setNombreTocado(false);
     setErrorServidor('');
     setModal('editar');
@@ -279,10 +294,19 @@ export default function Categorias() {
       setErrorServidor('');
       const res = await subirImagen(archivo, CARPETAS_UPLOAD.CATEGORIAS);
       setFormFoto(res.url);
+      setFormFotoNombre(archivo.name || extraerNombreArchivoUrl(res.url));
     } catch (error) {
       setErrorServidor(error.message || 'No se pudo subir la imagen de la categoría.');
     } finally {
       setSubiendoFoto(false);
+    }
+  };
+
+  const quitarFotoCategoria = () => {
+    setFormFoto('');
+    setFormFotoNombre('');
+    if (archivoFotoRef.current) {
+      archivoFotoRef.current.value = '';
     }
   };
 
@@ -330,6 +354,7 @@ export default function Categorias() {
       setModal(null);
       setFormNombre('');
       setFormFoto('');
+      setFormFotoNombre('');
       setPagina(1);
       avisar('exito', '¡Categoría registrada correctamente!');
     } catch (error) {
@@ -662,41 +687,73 @@ export default function Categorias() {
             <label style={{ marginTop: '14px' }}>
               IMAGEN (OPCIONAL)
             </label>
-            <input
-              ref={archivoFotoRef}
-              type="file"
-              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-              onChange={manejarSubidaFotoCategoria}
-              style={{ display: 'none' }}
-            />
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="categoria-secondary-button"
-                disabled={guardando || subiendoFoto}
-                onClick={() => archivoFotoRef.current?.click()}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-              >
-                <ImagePlus size={15} />
-                <span>{subiendoFoto ? 'Subiendo...' : formFoto ? 'Cambiar imagen' : 'Subir imagen'}</span>
-              </button>
-              {formFoto && (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <div className="cat-upload-field">
+              <input
+                ref={archivoFotoRef}
+                type="file"
+                className="cat-upload-input"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                onChange={manejarSubidaFotoCategoria}
+              />
+              {!formFoto ? (
+                <button
+                  type="button"
+                  className="cat-upload-dropzone"
+                  disabled={guardando || subiendoFoto}
+                  onClick={() => archivoFotoRef.current?.click()}
+                >
+                  <span className="cat-upload-icon-box" aria-hidden="true">
+                    <ImagePlus size={19} />
+                  </span>
+                  <span className="cat-upload-copy">
+                    <strong className="cat-upload-title">
+                      {subiendoFoto ? 'Subiendo imagen...' : 'Seleccionar imagen'}
+                    </strong>
+                    <span className="cat-upload-subtitle">
+                      JPG, PNG o WEBP · Opcional
+                    </span>
+                  </span>
+                </button>
+              ) : (
+                <div className="cat-upload-card">
                   <img
                     src={formFoto}
-                    alt="Vista previa categoría"
-                    style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '8px' }}
+                    alt="Vista previa de categoría"
+                    className="cat-upload-thumb"
                   />
-                  <button
-                    type="button"
-                    className="categoria-secondary-button"
-                    disabled={guardando || subiendoFoto}
-                    onClick={() => setFormFoto('')}
-                    aria-label="Quitar imagen"
-                    style={{ padding: '6px 8px' }}
-                  >
-                    <X size={14} />
-                  </button>
+                  <div className="cat-upload-meta">
+                    <span
+                      className="cat-upload-filename"
+                      title={formFotoNombre || extraerNombreArchivoUrl(formFoto)}
+                    >
+                      {formFotoNombre || extraerNombreArchivoUrl(formFoto)}
+                    </span>
+                    <span className="cat-upload-status">
+                      {subiendoFoto ? 'Actualizando imagen...' : 'Imagen seleccionada'}
+                    </span>
+                  </div>
+                  <div className="cat-upload-actions">
+                    <button
+                      type="button"
+                      className="cat-upload-btn"
+                      disabled={guardando || subiendoFoto}
+                      onClick={() => archivoFotoRef.current?.click()}
+                      title="Reemplazar imagen"
+                    >
+                      <RefreshCw size={14} />
+                      <span>Reemplazar</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="cat-upload-btn cat-upload-btn-remove"
+                      disabled={guardando || subiendoFoto}
+                      onClick={quitarFotoCategoria}
+                      title="Quitar imagen"
+                      aria-label="Quitar imagen"
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -798,41 +855,73 @@ export default function Categorias() {
             <label style={{ marginTop: '14px' }}>
               IMAGEN (OPCIONAL)
             </label>
-            <input
-              ref={archivoFotoRef}
-              type="file"
-              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-              onChange={manejarSubidaFotoCategoria}
-              style={{ display: 'none' }}
-            />
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="categoria-secondary-button"
-                disabled={guardando || subiendoFoto}
-                onClick={() => archivoFotoRef.current?.click()}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-              >
-                <ImagePlus size={15} />
-                <span>{subiendoFoto ? 'Subiendo...' : formFoto ? 'Cambiar imagen' : 'Subir imagen'}</span>
-              </button>
-              {formFoto && (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <div className="cat-upload-field">
+              <input
+                ref={archivoFotoRef}
+                type="file"
+                className="cat-upload-input"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                onChange={manejarSubidaFotoCategoria}
+              />
+              {!formFoto ? (
+                <button
+                  type="button"
+                  className="cat-upload-dropzone"
+                  disabled={guardando || subiendoFoto}
+                  onClick={() => archivoFotoRef.current?.click()}
+                >
+                  <span className="cat-upload-icon-box" aria-hidden="true">
+                    <ImagePlus size={19} />
+                  </span>
+                  <span className="cat-upload-copy">
+                    <strong className="cat-upload-title">
+                      {subiendoFoto ? 'Subiendo imagen...' : 'Seleccionar imagen'}
+                    </strong>
+                    <span className="cat-upload-subtitle">
+                      JPG, PNG o WEBP · Opcional
+                    </span>
+                  </span>
+                </button>
+              ) : (
+                <div className="cat-upload-card">
                   <img
                     src={formFoto}
-                    alt="Vista previa categoría"
-                    style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '8px' }}
+                    alt="Vista previa de categoría"
+                    className="cat-upload-thumb"
                   />
-                  <button
-                    type="button"
-                    className="categoria-secondary-button"
-                    disabled={guardando || subiendoFoto}
-                    onClick={() => setFormFoto('')}
-                    aria-label="Quitar imagen"
-                    style={{ padding: '6px 8px' }}
-                  >
-                    <X size={14} />
-                  </button>
+                  <div className="cat-upload-meta">
+                    <span
+                      className="cat-upload-filename"
+                      title={formFotoNombre || extraerNombreArchivoUrl(formFoto)}
+                    >
+                      {formFotoNombre || extraerNombreArchivoUrl(formFoto)}
+                    </span>
+                    <span className="cat-upload-status">
+                      {subiendoFoto ? 'Actualizando imagen...' : 'Imagen seleccionada'}
+                    </span>
+                  </div>
+                  <div className="cat-upload-actions">
+                    <button
+                      type="button"
+                      className="cat-upload-btn"
+                      disabled={guardando || subiendoFoto}
+                      onClick={() => archivoFotoRef.current?.click()}
+                      title="Reemplazar imagen"
+                    >
+                      <RefreshCw size={14} />
+                      <span>Reemplazar</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="cat-upload-btn cat-upload-btn-remove"
+                      disabled={guardando || subiendoFoto}
+                      onClick={quitarFotoCategoria}
+                      title="Quitar imagen"
+                      aria-label="Quitar imagen"
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

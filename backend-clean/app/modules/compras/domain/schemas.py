@@ -1,25 +1,33 @@
 
 """Esquemas de entrada y salida del módulo de Compras."""
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import Field, field_validator
 from app.shared.schemas import CamelModel, Pagina
 
 
+def fecha_hoy_colombia() -> date:
+    """Retorna la fecha actual en la zona horaria de Colombia (America/Bogota)."""
+    try:
+        tz_colombia = ZoneInfo("America/Bogota")
+    except ZoneInfoNotFoundError:
+        tz_colombia = timezone(timedelta(hours=-5))
+    return datetime.now(tz_colombia).date()
+
+
 ESTADOS_COMPRA = {
-    "Registrada",
     "Pendiente",
     "Procesando",
     "Completada",
-    "Cancelada",
+    "Anulada",
 }
 
 ESTADOS_MAPA_REAL = {
-    "registrada": "Registrada",
     "pendiente": "Pendiente",
     "procesando": "Procesando",
     "completada": "Completada",
-    "cancelada": "Cancelada",
+    "anulada": "Anulada",
     # Mapeo de sinónimos históricos para compatibilidad
     "aprobada": "Procesando",
     "recibida": "Completada",
@@ -58,6 +66,16 @@ class CompraCreate(CamelModel):
     observaciones: str | None = Field(default=None, max_length=500)
     estado: str = Field(default="Pendiente")
     tipo_compra: str = Field(default="Productos")
+    fecha: date | None = Field(default=None)
+
+    @field_validator("fecha")
+    @classmethod
+    def validar_fecha(cls, valor: date | None) -> date | None:
+        if valor is None:
+            return None
+        if valor > fecha_hoy_colombia():
+            raise ValueError("No se permiten fechas futuras para la compra.")
+        return valor
 
     @field_validator("estado")
     @classmethod
@@ -65,7 +83,7 @@ class CompraCreate(CamelModel):
         s = str(valor or "").strip().lower()
         if s not in ESTADOS_MAPA_REAL:
             raise ValueError(
-                f"El estado '{valor}' no es válido. Debe ser uno de: Registrada, Pendiente, Procesando, Completada, Cancelada."
+                f"El estado '{valor}' no es válido. Debe ser uno de: Pendiente, Procesando, Completada, Anulada."
             )
         return ESTADOS_MAPA_REAL[s]
 
@@ -96,7 +114,7 @@ class CompraEstadoUpdate(CamelModel):
         s = str(valor or "").strip().lower()
         if s not in ESTADOS_MAPA_REAL:
             raise ValueError(
-                f"El estado '{valor}' no es válido. Debe ser uno de: Registrada, Pendiente, Procesando, Completada, Cancelada."
+                f"El estado '{valor}' no es válido. Debe ser uno de: Pendiente, Procesando, Completada, Anulada."
             )
         return ESTADOS_MAPA_REAL[s]
 

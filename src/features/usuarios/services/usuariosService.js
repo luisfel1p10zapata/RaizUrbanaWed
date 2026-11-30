@@ -3,47 +3,23 @@
  * Raíz Urbana Design System & Backend Clean Architecture
  */
 
-const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL)
-  ? `${import.meta.env.VITE_API_URL}/usuarios`
-  : 'http://127.0.0.1:8000/api/usuarios';
+import { apiRequest } from '../../../utils/apiClient';
+import { obtenerToken } from './authService';
 
 /**
- * Función común para solicitar datos al backend y formatear errores.
+ * Función común para solicitar datos al backend vía apiClient con token Bearer de sesión.
  */
 async function solicitar(ruta = '', opciones = {}) {
-  let respuesta;
-  try {
-    respuesta = await fetch(`${API_BASE}${ruta}`, {
-      ...opciones,
-      headers: {
-        'Content-Type': 'application/json',
-        ...opciones.headers,
-      },
-    });
-  } catch (error) {
-    throw new Error(
-      'No se pudo conectar con el servidor backend (FastAPI). Verifica que esté encendido en http://127.0.0.1:8000.',
-      { cause: error }
-    );
-  }
+  const token = obtenerToken();
+  const headers = {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...opciones.headers,
+  };
 
-  if (respuesta.status === 204) {
-    return null;
-  }
-
-  const datos = await respuesta.json().catch(() => null);
-
-  if (!respuesta.ok) {
-    let mensaje = `Error HTTP ${respuesta.status}`;
-    if (typeof datos?.detail === 'string') {
-      mensaje = datos.detail;
-    } else if (Array.isArray(datos?.detail)) {
-      mensaje = datos.detail.map((err) => err.msg || 'Dato inválido').join(', ');
-    }
-    throw new Error(mensaje);
-  }
-
-  return datos;
+  return apiRequest('usuarios', ruta, {
+    ...opciones,
+    headers,
+  });
 }
 
 /**

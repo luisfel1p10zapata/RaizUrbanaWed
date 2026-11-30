@@ -3,47 +3,23 @@
  * Raíz Urbana Design System & Backend Clean Architecture
  */
 
-const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL)
-  ? `${import.meta.env.VITE_API_URL}/ventas`
-  : 'http://127.0.0.1:8000/api/ventas';
+import { apiRequest } from '../../../utils/apiClient';
+import { obtenerToken } from '../../usuarios/services/authService';
 
 /**
- * Función común para solicitar datos al backend y formatear errores.
+ * Función común para solicitar datos al backend vía apiClient con token Bearer de sesión.
  */
 async function solicitar(ruta = '', opciones = {}) {
-  let respuesta;
-  try {
-    respuesta = await fetch(`${API_BASE}${ruta}`, {
-      ...opciones,
-      headers: {
-        'Content-Type': 'application/json',
-        ...opciones.headers,
-      },
-    });
-  } catch (error) {
-    throw new Error(
-      'No se pudo conectar con el servidor backend (FastAPI). Verifica que esté encendido en http://127.0.0.1:8000.',
-      { cause: error }
-    );
-  }
+  const token = obtenerToken();
+  const headers = {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...opciones.headers,
+  };
 
-  if (respuesta.status === 204) {
-    return null;
-  }
-
-  const datos = await respuesta.json().catch(() => null);
-
-  if (!respuesta.ok) {
-    let mensaje = `Error HTTP ${respuesta.status}`;
-    if (typeof datos?.detail === 'string') {
-      mensaje = datos.detail;
-    } else if (Array.isArray(datos?.detail)) {
-      mensaje = datos.detail.map((err) => err.msg || 'Dato inválido').join(', ');
-    }
-    throw new Error(mensaje);
-  }
-
-  return datos;
+  return apiRequest('ventas', ruta, {
+    ...opciones,
+    headers,
+  });
 }
 
 /**
@@ -108,10 +84,7 @@ export async function crearVenta(datos) {
     idMetodoPago: datos.idMetodoPago || (datos.metodoPago?.id ? datos.metodoPago.id : undefined),
     metodoPago: typeof datos.metodoPago === 'string' ? datos.metodoPago : (datos.metodoPago?.nombre || 'Efectivo'),
     ...(datos.idEstadoComp ? { idEstadoComp: Number(datos.idEstadoComp) } : {}),
-    estadoVenta: datos.estadoVenta || 'Pendiente',
-    estadoPago: datos.estadoPago || 'Pendiente',
-    ...(datos.fotoComprobante ? { fotoComprobante: String(datos.fotoComprobante).trim() } : {}),
-    ...(datos.fechaEntrega ? { fechaEntrega: datos.fechaEntrega } : {}),
+    estadoVenta: 'Pendiente',
     items: (datos.items || []).map((it) => ({
       idProductoVari: it.idProductoVari || it.id_producto_vari || undefined,
       productoId: it.productoId || it.producto?.id || undefined,
@@ -135,17 +108,14 @@ export async function crearVenta(datos) {
 }
 
 /**
- * Actualizar datos de una venta (estados o método de pago).
+ * Actualizar datos de una venta en estado Pendiente (método de pago y/o estado de venta).
  */
 export async function actualizarVenta(id, datos) {
   const payload = {
     ...(datos.idEstadoComp ? { idEstadoComp: Number(datos.idEstadoComp) } : {}),
     ...(datos.estadoVenta ? { estadoVenta: datos.estadoVenta } : {}),
-    ...(datos.estadoPago ? { estadoPago: datos.estadoPago } : {}),
     ...(datos.idMetodoPago ? { idMetodoPago: Number(datos.idMetodoPago) } : {}),
     ...(datos.metodoPago ? { metodoPago: datos.metodoPago } : {}),
-    ...(datos.fotoComprobante !== undefined ? { fotoComprobante: datos.fotoComprobante } : {}),
-    ...(datos.fechaEntrega !== undefined ? { fechaEntrega: datos.fechaEntrega } : {}),
   };
 
   return solicitar(`/${encodeURIComponent(id)}`, {
