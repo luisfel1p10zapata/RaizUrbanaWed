@@ -1,20 +1,28 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Icons } from "../../../components/ui/Icons";
 import "../styles/ModalsVentas.css";
 import { listarMotivos, crearDevolucion } from "../../../services/devolucionesService";
-import { subirImagen, CARPETAS_UPLOAD } from "../../../services/uploadService";
 import { obtenerAuxiliaresVenta } from "../services/ventasService";
 import {
   ESTADO_VENTA_META,
   ESTADO_PAGO_META,
   formatoMoneda,
 } from "../../../data/dataVentas";
+import {
+  esMetodoEfectivo,
+  esMetodoMercadoPago,
+  esMetodoPermitidoPanel,
+  esVentaDevolvible,
+  esVentaEditable,
+  fuePagadaPorMercadoPago,
+  normalizarNombre,
+  obtenerEstadoPagoDerivado,
+  obtenerHoyBogotaISO,
+  obtenerTransicionesValidas,
+  tienePagoMPIniciadoOAprobado,
+} from "../utils/ventasRules";
 
 const cx = (...args) => args.flat().filter(Boolean).join(" ");
-const esMetodoDigital = (nombre = "") => {
-  const n = String(nombre || "").trim().toLowerCase();
-  return Boolean(n) && !n.includes("efectivo");
-};
 
 /* ------------------------------------------------------------------ */
 /*  PIEZAS COMPARTIDAS                                                */
@@ -83,21 +91,6 @@ const ClienteBox = ({ cliente }) => (
     </div>
   </div>
 );
-
-const normalizarTexto = (valor = "") =>
-  String(valor || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-
-const obtenerHoyISO = () => {
-  const ahora = new Date();
-  const y = ahora.getFullYear();
-  const m = String(ahora.getMonth() + 1).padStart(2, "0");
-  const d = String(ahora.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-};
 
 const validarCantidadTexto = (texto, stockMax) => {
   const limpio = String(texto ?? "").trim();
@@ -241,13 +234,8 @@ export function RegistrarVentaModal({ onClose, onGuardar, onGuardarYPagarMP }) {
   const [busqueda, setBusqueda] = useState("");
   const [items, setItems] = useState([]);
   const [metodoPagoSel, setMetodoPagoSel] = useState(null);
-  const [fechaEntrega, setFechaEntrega] = useState("");
-  const [fotoComprobante, setFotoComprobante] = useState("");
-  const [subiendoComprobante, setSubiendoComprobante] = useState(false);
-  const [errorComprobante, setErrorComprobante] = useState("");
   const [procesandoMP, setProcesandoMP] = useState(false);
   const [errorMP, setErrorMP] = useState("");
-  const archivoComprobanteRef = useRef(null);
   const [prodId, setProdId] = useState("");
   const [cantidadInput, setCantidadInput] = useState("1");
   const [cantidadTocada, setCantidadTocada] = useState(false);
@@ -255,14 +243,16 @@ export function RegistrarVentaModal({ onClose, onGuardar, onGuardarYPagarMP }) {
   const [color, setColor] = useState("");
   const [errorItem, setErrorItem] = useState(null);
 
-  // Cargar clientes, métodos de pago, estados y variantes directamente desde la BD
+  // Cargar clientes activos, métodos de pago permitidos, estados y variantes activas desde la BD
   useEffect(() => {
     let montado = true;
     obtenerAuxiliaresVenta()
       .then((data) => {
         if (!montado || !data) return;
         setListaClientes(Array.isArray(data.clientes) ? data.clientes : []);
-        const mps = Array.isArray(data.metodosPago) ? data.metodosPago : [];
+        const mps = (Array.isArray(data.metodosPago) ? data.metodosPago : []).filter((m) =>
+          esMetodoPermitidoPanel(typeof m === "string" ? m : m?.nombre)
+        );
         setListaMetodosPago(mps);
         if (mps.length > 0) {
           setMetodoPagoSel(mps[0]);
@@ -361,15 +351,6 @@ export function RegistrarVentaModal({ onClose, onGuardar, onGuardarYPagarMP }) {
     [cantidadInput, stockRestante]
   );
 
-  const hoyISO = useMemo(() => obtenerHoyISO(), []);
-  const errorFechaEntrega = useMemo(() => {
-    if (!fechaEntrega) return "";
-    if (fechaEntrega < hoyISO) {
-      return "La fecha de entrega no puede ser anterior a hoy.";
-    }
-    return "";
-  }, [fechaEntrega, hoyISO]);
-
   const hayErroresEnItems = useMemo(
     () =>
       items.some(
@@ -416,13 +397,13 @@ export function RegistrarVentaModal({ onClose, onGuardar, onGuardarYPagarMP }) {
 
   const total = items.reduce((s, it) => s + (Number(it.subtotal) || 0), 0);
   const nombreMetodoPago = typeof metodoPagoSel === "string" ? metodoPagoSel : (metodoPagoSel?.nombre || "");
-  const estadoPago = nombreMetodoPago.toLowerCase().includes("efectivo") ? "Pendiente" : "Pagado";
+  const estadoPago = obtenerEstadoPagoDerivado("Pendiente");
 
   const clientesFiltrados = useMemo(() => {
-    const q = normalizarTexto(busqueda);
+    const q = normalizarNombre(busqueda);
     if (!q) return listaClientes;
     return listaClientes.filter((cl) =>
-      normalizarTexto(`${cl.nombre || ""} ${cl.email || ""} ${cl.documento || ""} ${cl.rol || ""}`).includes(q)
+      normalizarNombre(`${cl.nombre || ""} ${cl.email || ""} ${cl.documento || ""} ${cl.rol || ""}`).includes(q)
     );
   }, [listaClientes, busqueda]);
 
@@ -543,26 +524,10 @@ export function RegistrarVentaModal({ onClose, onGuardar, onGuardarYPagarMP }) {
     setItems((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  const manejarSubidaComprobante = async (e) => {
-    const archivo = e.target.files?.[0];
-    e.target.value = "";
-    if (!archivo) return;
-    try {
-      setSubiendoComprobante(true);
-      setErrorComprobante("");
-      const res = await subirImagen(archivo, CARPETAS_UPLOAD.COMPROBANTES);
-      setFotoComprobante(res.url);
-    } catch (err) {
-      setErrorComprobante(err.message || "No se pudo subir el comprobante de pago.");
-    } finally {
-      setSubiendoComprobante(false);
-    }
-  };
-
   const construirPayloadVenta = () => {
     const idMetodoPago = typeof metodoPagoSel === "object" && metodoPagoSel?.id ? metodoPagoSel.id : undefined;
     const estPendiente = listaEstados.find(
-      (e) => String(e.nombre || "").trim().toLowerCase() === "pendiente"
+      (e) => normalizarNombre(e.nombre) === "pendiente"
     );
     const itemsLimpios = items.map((it) => ({
       idProductoVari: it.idProductoVari,
@@ -579,11 +544,6 @@ export function RegistrarVentaModal({ onClose, onGuardar, onGuardarYPagarMP }) {
       metodoPago: nombreMetodoPago,
       idEstadoComp: estPendiente?.id,
       estadoVenta: estPendiente?.nombre || "Pendiente",
-      estadoPago,
-      ...(esMetodoDigital(nombreMetodoPago) && fotoComprobante
-        ? { fotoComprobante }
-        : {}),
-      ...(fechaEntrega && !errorFechaEntrega ? { fechaEntrega } : {}),
       items: itemsLimpios,
       total,
     };
@@ -637,11 +597,11 @@ export function RegistrarVentaModal({ onClose, onGuardar, onGuardarYPagarMP }) {
       footer={
         <>
           {paso > 1 ? (
-            <button type="button" className="btn btn-outline" disabled={subiendoComprobante || procesandoMP} onClick={() => setPaso(paso - 1)}>
+            <button type="button" className="btn btn-outline" disabled={procesandoMP} onClick={() => setPaso(paso - 1)}>
               Atrás
             </button>
           ) : (
-            <button type="button" className="btn btn-outline" disabled={subiendoComprobante || procesandoMP} onClick={onClose}>
+            <button type="button" className="btn btn-outline" disabled={procesandoMP} onClick={onClose}>
               Cancelar
             </button>
           )}
@@ -652,16 +612,15 @@ export function RegistrarVentaModal({ onClose, onGuardar, onGuardarYPagarMP }) {
               disabled={
                 (paso === 1 && !clienteSel) ||
                 (paso === 2 && (items.length === 0 || hayErroresEnItems)) ||
-                (paso === 3 && (!metodoPagoSel || Boolean(errorFechaEntrega))) ||
-                subiendoComprobante
+                (paso === 3 && !metodoPagoSel)
               }
               onClick={() => setPaso(paso + 1)}
             >
-              {subiendoComprobante ? "Subiendo..." : "Siguiente"}
+              Siguiente
             </button>
           ) : (
             <>
-              {onGuardarYPagarMP && (
+              {onGuardarYPagarMP && esMetodoMercadoPago(nombreMetodoPago) && (
                 <button
                   type="button"
                   className="btn btn-outline"
@@ -899,11 +858,11 @@ export function RegistrarVentaModal({ onClose, onGuardar, onGuardarYPagarMP }) {
 
       {paso === 3 && (
         <>
-          <p className="ru-v-hint">Selecciona el método de pago y, si aplica, fecha de entrega o comprobante.</p>
+          <p className="ru-v-hint">Selecciona el método de pago para esta venta (Efectivo o Mercado Pago).</p>
           <div className="ru-v-field-label">MÉTODO DE PAGO *</div>
           {listaMetodosPago.length === 0 ? (
             <span className="ru-v-field-error" role="alert">
-              No hay métodos de pago activos registrados en el sistema.
+              No hay métodos de pago permitidos activos (Efectivo o Mercado Pago) en el sistema.
             </span>
           ) : (
             <div className="ru-v-payment-grid">
@@ -929,86 +888,12 @@ export function RegistrarVentaModal({ onClose, onGuardar, onGuardarYPagarMP }) {
           )}
           <div className="ru-v-info-box">
             <span className="ru-v-info-icon"><Icons.Check width={16} height={16} /></span>
-            {nombreMetodoPago === "Efectivo" ? (
-              <>
-                <span>Efectivo no requiere comprobante. Estado de pago:</span>
-                <strong>a confirmar manualmente</strong>
-              </>
+            {esMetodoEfectivo(nombreMetodoPago) ? (
+              <span>La venta en Efectivo se registra en estado <strong>Pendiente</strong> hasta confirmar pago y entrega.</span>
             ) : (
-              <span>Se registrará la orden con {nombreMetodoPago} para su validación contable.</span>
+              <span>La venta con Mercado Pago se registra en estado <strong>Pendiente</strong> y pasará automáticamente a <strong>Procesando (Pagado)</strong> cuando se confirme el pago.</span>
             )}
           </div>
-          <div style={{ marginTop: "14px" }}>
-            <Field label="FECHA DE ENTREGA (OPCIONAL)" full>
-              <input
-                type="date"
-                className={cx("ru-form-input", errorFechaEntrega && "is-invalid")}
-                min={hoyISO}
-                value={fechaEntrega}
-                onChange={(e) => setFechaEntrega(e.target.value)}
-                aria-invalid={Boolean(errorFechaEntrega)}
-              />
-              {errorFechaEntrega && (
-                <span className="ru-v-field-error" role="alert">
-                  {errorFechaEntrega}
-                </span>
-              )}
-            </Field>
-          </div>
-          {esMetodoDigital(nombreMetodoPago) && (
-            <div style={{ marginTop: "14px" }}>
-              <div className="ru-v-field-label">COMPROBANTE DE PAGO (OPCIONAL)</div>
-              <input
-                ref={archivoComprobanteRef}
-                type="file"
-                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                onChange={manejarSubidaComprobante}
-                style={{ display: "none" }}
-              />
-              <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  disabled={subiendoComprobante}
-                  onClick={() => archivoComprobanteRef.current?.click()}
-                >
-                  <span>
-                    {subiendoComprobante
-                      ? "Subiendo comprobante..."
-                      : fotoComprobante
-                        ? "Cambiar comprobante"
-                        : "Subir comprobante"}
-                  </span>
-                </button>
-                {fotoComprobante && (
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-                    <a href={fotoComprobante} target="_blank" rel="noreferrer">
-                      <img
-                        src={fotoComprobante}
-                        alt="Vista previa comprobante"
-                        style={{ width: "48px", height: "48px", objectFit: "cover", borderRadius: "8px", display: "block" }}
-                      />
-                    </a>
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      disabled={subiendoComprobante}
-                      onClick={() => setFotoComprobante("")}
-                      aria-label="Quitar comprobante"
-                      style={{ padding: "6px 10px" }}
-                    >
-                      <Icons.Close width={14} height={14} />
-                    </button>
-                  </div>
-                )}
-              </div>
-              {errorComprobante && (
-                <p className="ru-v-hint" style={{ color: "#ef4444", marginTop: "6px" }}>
-                  {errorComprobante}
-                </p>
-              )}
-            </div>
-          )}
         </>
       )}
 
@@ -1023,30 +908,13 @@ export function RegistrarVentaModal({ onClose, onGuardar, onGuardarYPagarMP }) {
           <Section>Pago</Section>
           <div className="ru-v-kv"><span>Método</span><strong>{nombreMetodoPago}</strong></div>
           <div className="ru-v-kv">
+            <span>Estado inicial</span>
+            <Badge color={ESTADO_VENTA_META.Pendiente.color}>Pendiente</Badge>
+          </div>
+          <div className="ru-v-kv">
             <span>Estado pago</span>
             <Badge color={ESTADO_PAGO_META[estadoPago]}>{estadoPago}</Badge>
           </div>
-          {fechaEntrega && !errorFechaEntrega && (
-            <div className="ru-v-kv"><span>Fecha de entrega</span><strong>{fechaEntrega}</strong></div>
-          )}
-          {esMetodoDigital(nombreMetodoPago) && fotoComprobante && (
-            <div className="ru-v-kv">
-              <span>Comprobante</span>
-              <a
-                href={fotoComprobante}
-                target="_blank"
-                rel="noreferrer"
-                style={{ display: "inline-flex", alignItems: "center", gap: "8px", color: "inherit", fontWeight: 600 }}
-              >
-                <img
-                  src={fotoComprobante}
-                  alt="Comprobante de pago"
-                  style={{ width: "40px", height: "40px", objectFit: "cover", borderRadius: "6px" }}
-                />
-                <span>Ver imagen</span>
-              </a>
-            </div>
-          )}
           {errorMP && (
             <p className="ru-v-hint" style={{ color: "#ef4444", marginTop: "10px" }}>
               {errorMP}
@@ -1065,11 +933,12 @@ export function VerVentaModal({ venta, onClose, onEdit, onPagarMP }) {
   const [procesandoMP, setProcesandoMP] = useState(false);
   const [errorMP, setErrorMP] = useState("");
 
+  const puedeEditar = Boolean(onEdit) && esVentaEditable(venta);
   const puedeCobrarMP =
     Boolean(onPagarMP) &&
-    venta.estadoVenta !== "Cancelada" &&
-    venta.estadoVenta !== "Completada" &&
-    venta.estadoPago !== "Pagado";
+    normalizarNombre(venta.estadoVenta) === "pendiente" &&
+    venta.estadoPago !== "Pagado" &&
+    esMetodoMercadoPago(venta.metodoPago);
 
   const iniciarCobroMP = async () => {
     if (!onPagarMP || procesandoMP) return;
@@ -1093,7 +962,9 @@ export function VerVentaModal({ venta, onClose, onEdit, onPagarMP }) {
       footer={
         <>
           <button type="button" className="btn btn-outline" onClick={onClose}>Cerrar</button>
-          <button type="button" className="btn btn-primary" onClick={onEdit}>Editar venta</button>
+          {puedeEditar && (
+            <button type="button" className="btn btn-primary" onClick={onEdit}>Editar venta</button>
+          )}
         </>
       }
     >
@@ -1129,31 +1000,28 @@ export function VerVentaModal({ venta, onClose, onEdit, onPagarMP }) {
         ))}
       </div>
 
-      <Section>Comprobante de pago</Section>
-      {venta.fotoComprobante ? (
-        <div className="ru-v-info-box" style={{ flexDirection: "column", alignItems: "flex-start", gap: "10px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <span className="ru-v-info-icon"><Icons.Check width={16} height={16} /></span>
-            <span>
-              Comprobante registrado:{" "}
-              <a href={venta.fotoComprobante} target="_blank" rel="noreferrer" style={{ color: "inherit", fontWeight: 600 }}>
-                Ver comprobante
-              </a>
-            </span>
+      {venta.fotoComprobante && (
+        <>
+          <Section>Comprobante de pago</Section>
+          <div className="ru-v-info-box" style={{ flexDirection: "column", alignItems: "flex-start", gap: "10px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <span className="ru-v-info-icon"><Icons.Check width={16} height={16} /></span>
+              <span>
+                Comprobante registrado:{" "}
+                <a href={venta.fotoComprobante} target="_blank" rel="noreferrer" style={{ color: "inherit", fontWeight: 600 }}>
+                  Ver comprobante
+                </a>
+              </span>
+            </div>
+            <a href={venta.fotoComprobante} target="_blank" rel="noreferrer" style={{ display: "block" }}>
+              <img
+                src={venta.fotoComprobante}
+                alt={`Comprobante ${venta.codigo}`}
+                style={{ maxWidth: "100%", maxHeight: "150px", objectFit: "cover", borderRadius: "8px", display: "block" }}
+              />
+            </a>
           </div>
-          <a href={venta.fotoComprobante} target="_blank" rel="noreferrer" style={{ display: "block" }}>
-            <img
-              src={venta.fotoComprobante}
-              alt={`Comprobante ${venta.codigo}`}
-              style={{ maxWidth: "100%", maxHeight: "150px", objectFit: "cover", borderRadius: "8px", display: "block" }}
-            />
-          </a>
-        </div>
-      ) : (
-        <div className="ru-v-warning-box">
-          <span className="ru-v-warning-icon"><Icons.Info width={16} height={16} /></span>
-          <span>No se ha subido comprobante de pago. Estado: <strong>{String(venta.estadoPago).toUpperCase()}</strong></span>
-        </div>
+        </>
       )}
       {puedeCobrarMP && (
         <div style={{ marginTop: "10px" }}>
@@ -1179,8 +1047,8 @@ export function VerVentaModal({ venta, onClose, onEdit, onPagarMP }) {
       )}
       {venta.fechaEntrega && (
         <div className="ru-v-kv plain">
-          <span>Fecha de entrega</span>
-          <strong>{venta.fechaEntrega}</strong>
+          <span>Entrega</span>
+          <strong>Entregada el {venta.fechaEntrega}</strong>
         </div>
       )}
       {(venta.mpPaymentId || venta.mpStatus || venta.mpPreferenceId) && (
@@ -1232,16 +1100,11 @@ export function VerVentaModal({ venta, onClose, onEdit, onPagarMP }) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  MODAL: EDITAR VENTA (Sincronizado con tb_metodo_pago y tb_estado_comp) */
+/*  MODAL: EDITAR VENTA (Solo en estado Pendiente)                    */
 /* ------------------------------------------------------------------ */
 export function EditarVentaModal({ venta, onClose, onSave }) {
   const [estadoVenta, setEstadoVenta] = useState(venta.estadoVenta);
-  const [estadoPago, setEstadoPago] = useState(venta.estadoPago);
   const [metodoPago, setMetodoPago] = useState(venta.metodoPago);
-  const [fotoComprobante, setFotoComprobante] = useState(venta.fotoComprobante || "");
-  const [subiendoComprobante, setSubiendoComprobante] = useState(false);
-  const [errorComprobante, setErrorComprobante] = useState("");
-  const archivoComprobanteRef = useRef(null);
 
   const [listaMetodosPago, setListaMetodosPago] = useState(() =>
     venta.metodoPago ? [{ id: venta.idMetodoPago || venta.metodoPago, nombre: venta.metodoPago }] : []
@@ -1250,27 +1113,38 @@ export function EditarVentaModal({ venta, onClose, onSave }) {
     venta.estadoVenta ? [{ id: venta.idEstadoComp || venta.estadoVenta, nombre: venta.estadoVenta }] : []
   );
 
-  // Cargar métodos de pago activos (tb_metodo_pago) y estados (tb_estado_comp) desde PostgreSQL
+  const bloqueaMetodoPago = tienePagoMPIniciadoOAprobado(venta);
+  const estadoPagoDerivado = obtenerEstadoPagoDerivado(estadoVenta);
+
+  const opcionesEstado = useMemo(() => {
+    const validas = obtenerTransicionesValidas(venta, metodoPago);
+    return [venta.estadoVenta, ...validas];
+  }, [venta, metodoPago]);
+
+  // Cargar métodos de pago permitidos activos (Efectivo y Mercado Pago) y estados válidos
   useEffect(() => {
     let montado = true;
     obtenerAuxiliaresVenta()
       .then((data) => {
         if (!montado || !data) return;
-        if (Array.isArray(data.metodosPago) && data.metodosPago.length > 0) {
-          const existeActual = data.metodosPago.some(
-            (m) => m.nombre.toLowerCase() === (venta.metodoPago || "").toLowerCase()
+        const permitidos = (Array.isArray(data.metodosPago) ? data.metodosPago : []).filter((m) =>
+          esMetodoPermitidoPanel(m?.nombre)
+        );
+        if (permitidos.length > 0) {
+          const existeActual = permitidos.some(
+            (m) => normalizarNombre(m.nombre) === normalizarNombre(venta.metodoPago)
           );
           const metodos =
             venta.metodoPago && !existeActual
               ? [
-                  ...data.metodosPago,
+                  ...permitidos,
                   {
                     id: venta.idMetodoPago || `actual-${venta.metodoPago}`,
                     nombre: venta.metodoPago,
                     inactivo: true,
                   },
                 ]
-              : data.metodosPago;
+              : permitidos;
           setListaMetodosPago(metodos);
         }
         if (Array.isArray(data.estados) && data.estados.length > 0) {
@@ -1285,34 +1159,35 @@ export function EditarVentaModal({ venta, onClose, onSave }) {
     };
   }, [venta.metodoPago, venta.idMetodoPago]);
 
-  const manejarSubidaComprobante = async (e) => {
-    const archivo = e.target.files?.[0];
-    e.target.value = "";
-    if (!archivo) return;
-    try {
-      setSubiendoComprobante(true);
-      setErrorComprobante("");
-      const res = await subirImagen(archivo, CARPETAS_UPLOAD.COMPROBANTES);
-      setFotoComprobante(res.url);
-    } catch (err) {
-      setErrorComprobante(err.message || "No se pudo subir el comprobante de pago.");
-    } finally {
-      setSubiendoComprobante(false);
+  const handleCambioMetodo = (nuevoMetodo) => {
+    setMetodoPago(nuevoMetodo);
+    const permitidas = [venta.estadoVenta, ...obtenerTransicionesValidas(venta, nuevoMetodo)];
+    if (!permitidas.includes(estadoVenta)) {
+      setEstadoVenta(venta.estadoVenta);
     }
   };
 
+  const cambioMetodo = normalizarNombre(metodoPago) !== normalizarNombre(venta.metodoPago);
+  const cambioEstado = normalizarNombre(estadoVenta) !== normalizarNombre(venta.estadoVenta);
+  const hayCambios = cambioMetodo || cambioEstado;
+
   const handleGuardar = () => {
+    if (!hayCambios) return;
     const mpObj = listaMetodosPago.find((m) => m.nombre === metodoPago);
-    const estObj = listaEstados.find((e) => e.nombre === estadoVenta);
+    const estObj = listaEstados.find((e) => normalizarNombre(e.nombre) === normalizarNombre(estadoVenta));
     onSave({
       ...venta,
-      idEstadoComp: typeof estObj?.id === "number" ? estObj.id : undefined,
-      estadoVenta,
-      estadoPago,
-      idMetodoPago: typeof mpObj?.id === "number" ? mpObj.id : undefined,
-      metodoPago,
-      ...(fotoComprobante !== (venta.fotoComprobante || "")
-        ? { fotoComprobante: fotoComprobante.trim() || null }
+      ...(cambioEstado
+        ? {
+            idEstadoComp: typeof estObj?.id === "number" ? estObj.id : undefined,
+            estadoVenta,
+          }
+        : {}),
+      ...(cambioMetodo
+        ? {
+            idMetodoPago: typeof mpObj?.id === "number" ? mpObj.id : undefined,
+            metodoPago,
+          }
         : {}),
     });
   };
@@ -1325,14 +1200,14 @@ export function EditarVentaModal({ venta, onClose, onSave }) {
       maxWidth="500px"
       footer={
         <>
-          <button type="button" className="btn btn-outline" onClick={onClose} disabled={subiendoComprobante}>Cancelar</button>
+          <button type="button" className="btn btn-outline" onClick={onClose}>Cancelar</button>
           <button
             type="button"
             className="btn btn-primary"
             onClick={handleGuardar}
-            disabled={subiendoComprobante}
+            disabled={!hayCambios}
           >
-            {subiendoComprobante ? "Subiendo..." : "Guardar cambios"}
+            Guardar cambios
           </button>
         </>
       }
@@ -1351,91 +1226,47 @@ export function EditarVentaModal({ venta, onClose, onSave }) {
       <div className="ru-form-grid ru-v-form-top">
         <Field label="ESTADO VENTA" required>
           <select className="ru-form-input" value={estadoVenta} onChange={(e) => setEstadoVenta(e.target.value)}>
-            {listaEstados.map((e) => (
-              <option key={e.id || e.nombre} value={e.nombre}>{e.nombre}</option>
+            {opcionesEstado.map((nombreEst) => (
+              <option key={nombreEst} value={nombreEst}>{nombreEst}</option>
             ))}
           </select>
         </Field>
-        <Field label="ESTADO PAGO" required>
-          <select className="ru-form-input" value={estadoPago} onChange={(e) => setEstadoPago(e.target.value)}>
-            {Object.keys(ESTADO_PAGO_META).map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
+        <Field label="ESTADO PAGO (SOLO LECTURA)">
+          <div className="ru-v-readonly" style={{ display: "flex", alignItems: "center", minHeight: "38px" }}>
+            <Badge plain color={ESTADO_PAGO_META[estadoPagoDerivado]}>{estadoPagoDerivado}</Badge>
+          </div>
         </Field>
         <Field label="MÉTODO DE PAGO" required full>
-          <select className="ru-form-input" value={metodoPago} onChange={(e) => setMetodoPago(e.target.value)}>
+          <select
+            className="ru-form-input"
+            value={metodoPago}
+            onChange={(e) => handleCambioMetodo(e.target.value)}
+            disabled={bloqueaMetodoPago}
+          >
             {listaMetodosPago.map((m) => (
               <option key={m.id || m.nombre} value={m.nombre}>
                 {m.nombre}{m.nroCuenta ? ` (${m.nroCuenta})` : ""}{m.inactivo ? " — actual" : ""}
               </option>
             ))}
           </select>
+          {bloqueaMetodoPago && (
+            <span className="ru-v-hint" style={{ display: "block", marginTop: "6px" }}>
+              No se puede cambiar el método de pago porque la venta ya tiene un cobro de Mercado Pago iniciado o aprobado.
+            </span>
+          )}
         </Field>
-        {esMetodoDigital(metodoPago) && (
-          <Field label="COMPROBANTE DE PAGO (OPCIONAL)" full>
-            <input
-              ref={archivoComprobanteRef}
-              type="file"
-              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-              onChange={manejarSubidaComprobante}
-              style={{ display: "none" }}
-            />
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-              <button
-                type="button"
-                className="btn btn-outline"
-                disabled={subiendoComprobante}
-                onClick={() => archivoComprobanteRef.current?.click()}
-              >
-                <span>
-                  {subiendoComprobante
-                    ? "Subiendo comprobante..."
-                    : fotoComprobante
-                      ? "Cambiar comprobante"
-                      : "Subir comprobante"}
-                </span>
-              </button>
-              {fotoComprobante && (
-                <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-                  <a href={fotoComprobante} target="_blank" rel="noreferrer">
-                    <img
-                      src={fotoComprobante}
-                      alt="Vista previa comprobante"
-                      style={{ width: "44px", height: "44px", objectFit: "cover", borderRadius: "8px", display: "block" }}
-                    />
-                  </a>
-                  <button
-                    type="button"
-                    className="btn btn-outline"
-                    disabled={subiendoComprobante}
-                    onClick={() => setFotoComprobante("")}
-                    aria-label="Quitar comprobante"
-                    style={{ padding: "6px 10px" }}
-                  >
-                    <Icons.Close width={14} height={14} />
-                  </button>
-                </div>
-              )}
-            </div>
-            {errorComprobante && (
-              <p className="ru-v-hint" style={{ color: "#ef4444", marginTop: "6px" }}>
-                {errorComprobante}
-              </p>
-            )}
-          </Field>
-        )}
       </div>
     </ModalShell>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/*  MODAL: CAMBIAR ESTADO (Sincronizado con tb_estado_comp)           */
+/*  MODAL: CAMBIAR ESTADO (Solo transiciones válidas)                 */
 /* ------------------------------------------------------------------ */
 export function CambiarEstadoModal({ venta, onClose, onSave }) {
-  const [seleccion, setSeleccion] = useState(venta.estadoVenta);
-  const [listaEstados, setListaEstados] = useState(() =>
-    venta.estadoVenta ? [{ id: venta.idEstadoComp || venta.estadoVenta, nombre: venta.estadoVenta }] : []
-  );
+  const transicionesValidas = useMemo(() => obtenerTransicionesValidas(venta), [venta]);
+  const [seleccion, setSeleccion] = useState(() => transicionesValidas[0] || "");
+  const [listaEstados, setListaEstados] = useState([]);
 
   useEffect(() => {
     let montado = true;
@@ -1452,8 +1283,29 @@ export function CambiarEstadoModal({ venta, onClose, onSave }) {
     };
   }, []);
 
+  const opcionesVisibles = useMemo(
+    () =>
+      transicionesValidas.map((nombre) => {
+        const match = listaEstados.find(
+          (e) => normalizarNombre(e.nombre) === normalizarNombre(nombre)
+        );
+        return { id: match?.id ?? nombre, nombre };
+      }),
+    [transicionesValidas, listaEstados]
+  );
+
+  const esMPPendiente =
+    normalizarNombre(venta.estadoVenta) === "pendiente" &&
+    esMetodoMercadoPago(venta.metodoPago);
+  const esMPProcesando =
+    normalizarNombre(venta.estadoVenta) === "procesando" &&
+    fuePagadaPorMercadoPago(venta);
+
   const handleAplicar = () => {
-    const estObj = listaEstados.find((e) => e.nombre === seleccion);
+    if (!seleccion || !transicionesValidas.includes(seleccion)) return;
+    const estObj = listaEstados.find(
+      (e) => normalizarNombre(e.nombre) === normalizarNombre(seleccion)
+    );
     onSave({
       ...venta,
       idEstadoComp: typeof estObj?.id === "number" ? estObj.id : undefined,
@@ -1474,45 +1326,79 @@ export function CambiarEstadoModal({ venta, onClose, onSave }) {
             type="button"
             className="btn btn-primary"
             onClick={handleAplicar}
+            disabled={!seleccion || opcionesVisibles.length === 0}
           >
             Aplicar
           </button>
         </>
       }
     >
-      <div className="ru-v-status-list">
-        {listaEstados.map((est) => {
-          const key = est.nombre;
-          const data = ESTADO_VENTA_META[key] || {
-            color: "blue",
-            desc: `Estado registrado en base de datos (${key})`,
-          };
-          return (
-            <div
-              key={est.id || key}
-              className={cx("ru-v-status-row", seleccion === key && "selected")}
-              onClick={() => setSeleccion(key)}
-            >
-              <span className="ru-v-status-main">
-                <span className={cx("ru-v-status-dot", data.color)} />
-                <span className="ru-v-status-name">{key}</span>
-                <span className="ru-v-status-desc">{data.desc}</span>
-              </span>
-              {seleccion === key && <span className="ru-v-status-check"><Icons.Check width={10} height={10} /></span>}
-            </div>
-          );
-        })}
+      <div className="ru-v-kv plain" style={{ marginBottom: "12px" }}>
+        <span>Estado actual</span>
+        <Badge color={ESTADO_VENTA_META[venta.estadoVenta]?.color || "gray"}>{venta.estadoVenta}</Badge>
       </div>
+
+      {opcionesVisibles.length === 0 ? (
+        <div className="ru-v-info-box">
+          <span className="ru-v-info-icon"><Icons.Info width={16} height={16} /></span>
+          <span>
+            La venta está en estado final <strong>{venta.estadoVenta}</strong> y no admite cambios de estado.
+          </span>
+        </div>
+      ) : (
+        <div className="ru-v-status-list">
+          {opcionesVisibles.map((est) => {
+            const key = est.nombre;
+            const data = ESTADO_VENTA_META[key] || {
+              color: "blue",
+              desc: `Transición hacia ${key}`,
+            };
+            return (
+              <div
+                key={est.id || key}
+                className={cx("ru-v-status-row", seleccion === key && "selected")}
+                onClick={() => setSeleccion(key)}
+              >
+                <span className="ru-v-status-main">
+                  <span className={cx("ru-v-status-dot", data.color)} />
+                  <span className="ru-v-status-name">{key}</span>
+                  <span className="ru-v-status-desc">{data.desc}</span>
+                </span>
+                {seleccion === key && <span className="ru-v-status-check"><Icons.Check width={10} height={10} /></span>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {esMPPendiente && (
+        <p className="ru-v-hint" style={{ marginTop: "12px" }}>
+          En ventas con Mercado Pago, el paso a <strong>Procesando</strong> ocurre automáticamente cuando se aprueba el pago (webhook).
+        </p>
+      )}
+      {esMPProcesando && (
+        <p className="ru-v-hint" style={{ marginTop: "12px" }}>
+          Esta venta fue pagada por Mercado Pago y no puede cancelarse directamente; requiere gestionar un reembolso.
+        </p>
+      )}
     </ModalShell>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/*  MODAL: REGISTRAR DEVOLUCIÓN DE UNA VENTA                          */
+/*  MODAL: REGISTRAR DEVOLUCIÓN DE UNA VENTA (Solo Completadas)       */
 /* ------------------------------------------------------------------ */
 export function RegistrarDevolucionModal({ venta, onClose, onDevolucionExitosa }) {
   const [motivos, setMotivos] = useState([]);
-  const [selectedItemIdx, setSelectedItemIdx] = useState(0);
+  const items = useMemo(() => venta?.items || [], [venta?.items]);
+  const [selectedItemIdx, setSelectedItemIdx] = useState(() => {
+    const primeroConDisp = items.findIndex((it) => {
+      const vend = Number(it.cantidad || 0);
+      const dev = Number(it.cantidadDevuelta ?? it.cantidad_devuelta ?? 0);
+      return vend - dev > 0;
+    });
+    return primeroConDisp >= 0 ? primeroConDisp : 0;
+  });
   const [cantidad, setCantidad] = useState(1);
   const [idMotivo, setIdMotivo] = useState("");
   const [observaciones, setObservaciones] = useState("");
@@ -1520,9 +1406,15 @@ export function RegistrarDevolucionModal({ venta, onClose, onDevolucionExitosa }
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const items = venta?.items || [];
+  const ventaEsCompletada = esVentaDevolvible(venta);
   const selectedItem = items[selectedItemIdx] || items[0] || null;
-  const maxCantidad = selectedItem ? Number(selectedItem.cantidad || 1) : 1;
+  const idDetVentaSel = Number(selectedItem?.idDetVenta ?? selectedItem?.id_det_venta ?? 0);
+  const faltaIdDetVenta = !selectedItem || !Number.isInteger(idDetVentaSel) || idDetVentaSel <= 0;
+  const cantidadVendida = selectedItem ? Number(selectedItem.cantidad || 0) : 0;
+  const cantidadYaDevuelta = selectedItem
+    ? Number(selectedItem.cantidadDevuelta ?? selectedItem.cantidad_devuelta ?? 0)
+    : 0;
+  const maxCantidad = Math.max(0, cantidadVendida - cantidadYaDevuelta);
 
   useEffect(() => {
     listarMotivos()
@@ -1554,12 +1446,25 @@ export function RegistrarDevolucionModal({ venta, onClose, onDevolucionExitosa }
   }, []);
 
   const handleSubmit = async () => {
+    if (!ventaEsCompletada) {
+      setErrorMsg("Solo se pueden registrar devoluciones sobre ventas en estado Completada.");
+      return;
+    }
     if (!selectedItem) {
       setErrorMsg("No hay productos disponibles para devolver en esta venta.");
       return;
     }
-    if (cantidad < 1 || cantidad > maxCantidad) {
-      setErrorMsg(`La cantidad debe estar entre 1 y ${maxCantidad}.`);
+    if (faltaIdDetVenta) {
+      setErrorMsg("No se puede registrar la devolución porque falta el identificador del detalle de venta (id_det_venta).");
+      return;
+    }
+    if (maxCantidad <= 0) {
+      setErrorMsg("Todas las unidades de este producto ya fueron devueltas.");
+      return;
+    }
+    const cantNum = Number(cantidad);
+    if (!Number.isInteger(cantNum) || cantNum < 1 || cantNum > maxCantidad) {
+      setErrorMsg(`La cantidad debe ser un entero entre 1 y ${maxCantidad}.`);
       return;
     }
     if (!idMotivo) {
@@ -1572,9 +1477,9 @@ export function RegistrarDevolucionModal({ venta, onClose, onDevolucionExitosa }
 
     try {
       const payload = {
-        id_det_venta: selectedItem.id_det_venta || selectedItem.producto?.id || venta.id,
-        cantidad: Number(cantidad),
-        fecha_devolucion: new Date().toISOString().slice(0, 10),
+        id_det_venta: idDetVentaSel,
+        cantidad: cantNum,
+        fecha_devolucion: obtenerHoyBogotaISO(),
         id_motivo: Number(idMotivo),
         observaciones: observaciones?.trim() || null,
         reintegra_stock: Boolean(reintegraStock),
@@ -1585,7 +1490,7 @@ export function RegistrarDevolucionModal({ venta, onClose, onDevolucionExitosa }
         onDevolucionExitosa({
           venta,
           item: selectedItem,
-          cantidad: Number(cantidad),
+          cantidad: cantNum,
         });
       }
       onClose();
@@ -1611,7 +1516,7 @@ export function RegistrarDevolucionModal({ venta, onClose, onDevolucionExitosa }
             type="button"
             className="btn btn-primary"
             onClick={handleSubmit}
-            disabled={submitting || !selectedItem}
+            disabled={submitting || !ventaEsCompletada || !selectedItem || faltaIdDetVenta || maxCantidad <= 0}
           >
             {submitting ? "Procesando..." : "Confirmar devolución"}
           </button>
@@ -1620,11 +1525,39 @@ export function RegistrarDevolucionModal({ venta, onClose, onDevolucionExitosa }
     >
       <div style={{ marginBottom: "16px" }}>
         <p className="ru-v-hint">
-          Registra la devolución de uno de los productos de esta orden de venta. El stock podrá reintegrarse automáticamente al inventario.
+          Registra la devolución de uno de los productos de esta venta completada. El stock podrá reintegrarse automáticamente al inventario.
         </p>
 
         <ClienteBox cliente={venta?.cliente} />
       </div>
+
+      {faltaIdDetVenta && (
+        <div style={{
+          padding: "10px 14px",
+          background: "rgba(209, 73, 91, 0.12)",
+          border: "1px solid var(--negative)",
+          borderRadius: "8px",
+          color: "var(--negative)",
+          fontSize: "13px",
+          marginBottom: "16px"
+        }}>
+          No se encontró el identificador del detalle de venta (`id_det_venta`) para el producto seleccionado.
+        </div>
+      )}
+
+      {!faltaIdDetVenta && maxCantidad <= 0 && (
+        <div style={{
+          padding: "10px 14px",
+          background: "rgba(217, 119, 6, 0.12)",
+          border: "1px solid var(--warn-amber, #d97706)",
+          borderRadius: "8px",
+          color: "var(--warn-amber, #d97706)",
+          fontSize: "13px",
+          marginBottom: "16px"
+        }}>
+          Ya se devolvieron todas las unidades compradas de este producto ({cantidadYaDevuelta} de {cantidadVendida}).
+        </div>
+      )}
 
       {errorMsg && (
         <div style={{
@@ -1648,17 +1581,27 @@ export function RegistrarDevolucionModal({ venta, onClose, onDevolucionExitosa }
             onChange={(e) => {
               const idx = Number(e.target.value);
               setSelectedItemIdx(idx);
+              setErrorMsg("");
               const item = items[idx];
               if (item) {
-                setCantidad(Math.min(cantidad, Number(item.cantidad || 1)));
+                const disp = Math.max(
+                  0,
+                  Number(item.cantidad || 0) - Number(item.cantidadDevuelta ?? item.cantidad_devuelta ?? 0)
+                );
+                setCantidad(disp > 0 ? Math.min(Math.max(1, cantidad), disp) : 0);
               }
             }}
           >
-            {items.map((it, idx) => (
-              <option key={idx} value={idx}>
-                {it.producto?.nombre} · Talla {it.talla} · {it.color} (Comprados: {it.cantidad} unid. - {formatoMoneda(it.subtotal)})
-              </option>
-            ))}
+            {items.map((it, idx) => {
+              const vend = Number(it.cantidad || 0);
+              const dev = Number(it.cantidadDevuelta ?? it.cantidad_devuelta ?? 0);
+              const disp = Math.max(0, vend - dev);
+              return (
+                <option key={it.idDetVenta ?? it.id_det_venta ?? idx} value={idx}>
+                  {it.producto?.nombre} · Talla {it.talla} · {it.color} (Vendidas: {vend} · Devueltas: {dev} · Disp.: {disp})
+                </option>
+              );
+            })}
           </select>
         </Field>
 
@@ -1667,12 +1610,16 @@ export function RegistrarDevolucionModal({ venta, onClose, onDevolucionExitosa }
             className="ru-form-input"
             type="number"
             min="1"
-            max={maxCantidad}
-            value={cantidad}
-            onChange={(e) => setCantidad(Math.max(1, Math.min(maxCantidad, Number(e.target.value))))}
+            max={Math.max(1, maxCantidad)}
+            disabled={maxCantidad <= 0 || faltaIdDetVenta}
+            value={maxCantidad <= 0 ? 0 : cantidad}
+            onChange={(e) => {
+              const val = Math.trunc(Number(e.target.value));
+              setCantidad(Number.isFinite(val) ? Math.max(1, Math.min(maxCantidad, val)) : 1);
+            }}
           />
           <span style={{ fontSize: "11.5px", color: "var(--muted-text)", marginTop: "4px", display: "block" }}>
-            Máximo a devolver: {maxCantidad} unid.
+            Disponible a devolver: {maxCantidad} unid. (vendidas: {cantidadVendida}, ya devueltas: {cantidadYaDevuelta})
           </span>
         </Field>
 

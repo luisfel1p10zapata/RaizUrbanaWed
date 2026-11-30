@@ -17,3 +17,13 @@ class EstadoVentaInvalidoError(VentaError):
     def __init__(self, estado: str):
         super().__init__(f"El estado '{estado}' no es válido para una venta.")
 
+
+class VentaConflictoError(VentaError):
+    """Conflicto de reglas de negocio sobre una venta (HTTP 409)."""
+    pass
+
+
+class VentaCancelacionNoPermitidaError(VentaConflictoError):
+    """La venta no puede cancelarse por reglas de negocio o del procedimiento almacenado."""
+    pass
+

@@ -23,6 +23,8 @@ from app.modules.pagos.domain.exceptions import (
     PagoPasarelaError,
     PagoVentaNoEncontradaError,
 )
+from app.modules.ventas.domain.exceptions import VentaConflictoError
+from app.modules.ventas.domain.reglas import normalizar_nombre
 from app.modules.ventas.infrastructure.venta_repository import VentaRepository
 
 logger = logging.getLogger(__name__)
@@ -70,22 +72,27 @@ class MercadoPagoService:
                 f"No existe la venta con ID {datos.venta_id}."
             )
 
-        estado_venta = str(venta.get("estado_venta") or "").strip().lower()
+        estado_venta = normalizar_nombre(venta.get("estado_venta"))
         estado_pago_raw = venta.get("estado_pago")
-        estado_pago = str(
+        estado_pago = normalizar_nombre(
             estado_pago_raw.value
             if hasattr(estado_pago_raw, "value")
             else estado_pago_raw or ""
-        ).strip().lower()
+        )
 
         if estado_venta == "cancelada":
             raise PagoInvalidoError(
                 "No se puede iniciar un cobro para una venta cancelada."
             )
 
-        if estado_venta == "completada" or estado_pago == "pagado":
+        if estado_venta in ("procesando", "completada") or estado_pago == "pagado":
             raise PagoConflictoError(
-                "Esta venta ya se encuentra pagada o completada."
+                "Esta venta ya se encuentra pagada, en procesamiento o completada."
+            )
+
+        if estado_venta != "pendiente":
+            raise PagoInvalidoError(
+                "Solo se puede iniciar un cobro de Mercado Pago para una venta en estado Pendiente."
             )
 
         monto_raw = venta.get("total")
@@ -451,8 +458,8 @@ class MercadoPagoService:
                 mensaje=f"Venta {venta_id} no encontrada en PostgreSQL.",
             )
 
-        estado_actual = str(venta.get("estado_venta") or "").strip().lower()
-        if estado_actual == "completada":
+        estado_actual = normalizar_nombre(venta.get("estado_venta"))
+        if estado_actual in ("procesando", "completada"):
             return WebhookMPResponse(
                 recibido=True,
                 procesado=True,
@@ -460,7 +467,7 @@ class MercadoPagoService:
                 payment_id=payment_id,
                 status=mp_status,
                 venta_id=venta_id,
-                mensaje="La venta ya estaba marcada como pagada/completada.",
+                mensaje=f"La venta ya se encontraba pagada en estado '{venta.get('estado_venta')}'.",
             )
 
         if estado_actual == "cancelada":
@@ -474,14 +481,30 @@ class MercadoPagoService:
                 mensaje="La venta está cancelada; no se modificó su estado.",
             )
 
-        # Actualizar estado de venta a Completada (4) -> estadoPago = Pagado en PostgreSQL
-        self._venta_repo.actualizar(
-            venta_id,
-            {
-                "id_estado_comp": 4,
-                "estado_venta": "Completada",
-            },
-        )
+        # Actualizar estado de venta a Procesando (estadoPago = Pagado) vía webhook de Mercado Pago
+        try:
+            if hasattr(self._venta_repo, "cambiar_estado"):
+                self._venta_repo.cambiar_estado(
+                    venta_id,
+                    "Procesando",
+                    origen_operacion="webhook_mp",
+                )
+            else:
+                self._venta_repo.actualizar(
+                    venta_id,
+                    {"estado_venta": "Procesando"},
+                )
+        except VentaConflictoError as err:
+            logger.warning("Conflicto al aplicar webhook MP en venta %s: %s", venta_id, err)
+            return WebhookMPResponse(
+                recibido=True,
+                procesado=True,
+                actualizado=False,
+                payment_id=payment_id,
+                status=mp_status,
+                venta_id=venta_id,
+                mensaje=str(err),
+            )
 
         # Persistir referencia de pago aprobado de Mercado Pago en tb_ventas
         if hasattr(self._venta_repo, "registrar_trazabilidad_mp"):
@@ -502,5 +525,5 @@ class MercadoPagoService:
             payment_id=payment_id,
             status=mp_status,
             venta_id=venta_id,
-            mensaje=f"Pago aprobado confirmado y venta #{venta_id} actualizada a Pagado/Completada.",
+            mensaje=f"Pago aprobado confirmado y venta #{venta_id} actualizada a Procesando (Pagado).",
         )

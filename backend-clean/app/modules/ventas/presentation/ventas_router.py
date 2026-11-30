@@ -27,6 +27,8 @@ from app.modules.ventas.application.schemas import (
 )
 from app.modules.ventas.domain.exceptions import (
     EstadoVentaInvalidoError,
+    VentaCancelacionNoPermitidaError,
+    VentaConflictoError,
     VentaNoEncontradaError,
 )
 
@@ -81,6 +83,11 @@ def registrar_venta(
     caso_uso = RegistrarVenta()
     try:
         return caso_uso.ejecutar(datos)
+    except VentaConflictoError as err:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(err)
+        )
     except Exception as err:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -115,13 +122,18 @@ def actualizar_venta(
     datos: VentaUpdate,
     _usuario: dict[str, Any] = Depends(permiso_ventas),
 ):
-    """Actualiza una venta existente."""
+    """Actualiza una venta existente en estado Pendiente."""
     caso_uso = ActualizarVenta()
     try:
         return caso_uso.ejecutar(venta_id, datos)
     except VentaNoEncontradaError as err:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(err)
+        )
+    except VentaConflictoError as err:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
             detail=str(err)
         )
     except ValueError as err:
@@ -137,7 +149,7 @@ def cambiar_estado(
     datos: VentaEstadoUpdate,
     _usuario: dict[str, Any] = Depends(permiso_ventas),
 ):
-    """Cambia el estado de una venta."""
+    """Cambia el estado de una venta validando las transiciones permitidas."""
     caso_uso = CambiarEstadoVenta()
     try:
         return caso_uso.ejecutar(
@@ -148,6 +160,11 @@ def cambiar_estado(
     except VentaNoEncontradaError as err:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(err)
+        )
+    except VentaConflictoError as err:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
             detail=str(err)
         )
     except ValueError as err:
@@ -162,7 +179,7 @@ def eliminar_venta(
     venta_id: int,
     _usuario: dict[str, Any] = Depends(permiso_ventas),
 ):
-    """Cancela una venta por su ID (solo permitido si fue realizada por Administrador)."""
+    """Cancela una venta por su ID (requiere permiso 'Ventas' o 'Acceso Total')."""
     caso_uso = EliminarVenta()
     try:
         caso_uso.ejecutar(venta_id)
@@ -172,8 +189,8 @@ def eliminar_venta(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(err)
         )
-    except ValueError as err:
+    except VentaCancelacionNoPermitidaError as err:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=status.HTTP_409_CONFLICT,
             detail=str(err)
         )

@@ -12,6 +12,7 @@ Utiliza los procedimientos almacenados y funciones oficiales desplegados en Supa
 - sp_listar_usuarios: Listado y búsqueda global con exclusión de cuentas de sistema.
 """
 from datetime import date
+import hashlib
 import re
 import secrets
 from typing import Any
@@ -19,6 +20,7 @@ import unicodedata
 import psycopg # type: ignore
 from psycopg.rows import dict_row # type: ignore
 
+from app.core.config import settings
 from app.core.database import get_connection
 from app.core.email import enviar_correo_activacion
 from app.modules.usuarios.application.schemas import (
@@ -304,32 +306,40 @@ class UsuarioPostgresRepository:
                 items_paginados = todos_items[offset:offset + filtros.page_size]
                 return items_paginados, total
 
+    @staticmethod
+    def _hash_token(token: str) -> str:
+        """Obtiene el hash SHA-256 de un token de activación."""
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
     def crear_token_activacion(self, usuario_id: int) -> tuple[str, str]:
-        """Genera un token de activación utilizando el procedimiento sp_crear_token_usuario de Supabase."""
+        """Genera un token de activación, guarda su hash SHA-256 en Supabase y arma el enlace con FRONTEND_URL."""
         usr = self.obtener_por_id(usuario_id)
         if not usr:
             raise UsuarioNoEncontradoError(usuario_id)
 
         token = secrets.token_urlsafe(32)
+        token_hash = self._hash_token(token)
         with self._get_connection() as conn:
             with conn.cursor() as cursor:
                 # sp_crear_token_usuario: 2880 minutos = 48 horas
                 cursor.execute(
                     "SELECT * FROM sp_crear_token_usuario(%s, 'Activacion', %s, 2880);",
-                    (usr["correo"], token)
+                    (usr["correo"], token_hash)
                 )
                 conn.commit()
 
-        enlace = f"http://localhost:5173/activar-cuenta?token={token}"
+        frontend_url = (settings.FRONTEND_URL or "http://localhost:5173").strip().rstrip("/")
+        enlace = f"{frontend_url}/activar-cuenta?token={token}"
         return token, enlace
 
     def validar_token_activacion(self, token: str) -> dict[str, Any]:
-        """Valida el token de activación mediante la función sp_validar_token_usuario de Supabase."""
+        """Valida el hash SHA-256 del token de activación mediante sp_validar_token_usuario de Supabase."""
+        token_hash = self._hash_token(token.strip())
         with self._get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
                 cursor.execute(
                     "SELECT * FROM sp_validar_token_usuario(%s, 'Activacion');",
-                    (token.strip(),)
+                    (token_hash,)
                 )
                 fila = cursor.fetchone()
 
@@ -349,13 +359,15 @@ class UsuarioPostgresRepository:
         }
 
     def activar_con_token(self, token: str, contrasena: str) -> dict[str, Any]:
-        """Activa la cuenta y establece la contraseña invocando sp_activar_cuenta de Supabase."""
+        """Activa la cuenta y establece la contraseña invocando sp_activar_cuenta con el hash SHA-256 del token."""
+        token_limpio = token.strip()
         # 1. Obtener el id_usuario antes de activar
-        val = self.validar_token_activacion(token)
+        val = self.validar_token_activacion(token_limpio)
         if not val["valido"]:
             raise TokenInvalidoError(val["mensaje"] or "Enlace de activación inválido o expirado.")
 
         usuario_id = val["usuario_id"]
+        token_hash = self._hash_token(token_limpio)
 
         with self._get_connection() as conn:
             with conn.cursor() as cursor:
@@ -363,7 +375,7 @@ class UsuarioPostgresRepository:
                     # sp_activar_cuenta en Supabase
                     cursor.execute(
                         "SELECT sp_activar_cuenta(%s, %s);",
-                        (token.strip(), contrasena.strip())
+                        (token_hash, contrasena.strip())
                     )
                     conn.commit()
                 except psycopg.errors.RaiseException as e:
@@ -423,17 +435,11 @@ class UsuarioPostgresRepository:
                         raise DocumentoDuplicadoError(numero_doc)
                     raise ValueError(str(e).split("\n")[0])
 
-        enlace_act = None
-        token_act = None
         if not clave:
-            token_act, enlace_act = self.crear_token_activacion(nuevo_id)
+            _, enlace_act = self.crear_token_activacion(nuevo_id)
             enviar_correo_activacion(correo, f"{nombres_val} {apellidos_val}".strip(), enlace_act)
 
-        usuario_dict = self.obtener_por_id(nuevo_id)
-        if usuario_dict:
-            usuario_dict["enlace_activacion"] = enlace_act
-            usuario_dict["token_activacion"] = token_act
-        return usuario_dict
+        return self.obtener_por_id(nuevo_id)
 
     def actualizar(self, usuario_id: int, datos: dict[str, Any]) -> dict[str, Any]:
         """Actualiza un usuario mediante sp_actualizar_usuario y sp_cambiar_estado_usuario de Supabase."""

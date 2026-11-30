@@ -166,7 +166,7 @@ class UsuarioFiltros(CamelModel):
 
 # --------------------------------------------------------------------------
 # SALIDA (lo que DEVUELVE la API)
-# Nunca incluye contraseña ni hash.
+# Nunca incluye contraseña, hash ni tokens/enlaces de activación.
 # --------------------------------------------------------------------------
 class UsuarioResponse(CamelModel):
     id: int
@@ -181,8 +181,6 @@ class UsuarioResponse(CamelModel):
     rol: str
     estado: EstadoUsuario
     fecha_registro: date = Field(default_factory=date.today)
-    enlace_activacion: str | None = None
-    token_activacion: str | None = None
 
 
 class RolAuxiliar(CamelModel):

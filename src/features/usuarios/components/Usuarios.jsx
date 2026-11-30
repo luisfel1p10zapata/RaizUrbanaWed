@@ -5,13 +5,11 @@ import {
   obtenerAuxiliaresUsuarios,
   crearUsuario,
   actualizarUsuario,
-  validarTokenActivacion,
-  activarUsuarioConToken,
 } from "../services/usuariosService";
 import {
-  Eye, EyeOff, Pencil, UserX, UserCheck, X, Mail, Phone, IdCard,
+  Eye, Pencil, UserX, UserCheck, X, Mail, Phone, IdCard,
   MapPin, ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight,
-  CheckCircle2, AlertCircle, Users, UserPlus, Copy, Check, ShieldCheck, KeyRound, Lock, AlertTriangle
+  CheckCircle2, AlertCircle, Users, UserPlus, ShieldCheck, Lock, AlertTriangle
 } from "lucide-react";
 import FiltrarBuscarGlobal from "../../../components/ui/FiltrarBuscarGlobal";
 import AppAlert from "../../../components/ui/AppAlert";
@@ -148,7 +146,7 @@ function TextInput({ icon, error, ...props }) {
 /* ============================================================
    MODAL: CONSULTAR DETALLE DE USUARIO
    ============================================================ */
-function ViewUserModal({ user, index, onClose, onEdit, onActivate }) {
+function ViewUserModal({ user, index, onClose, onEdit }) {
   const isPending = (user.estado || "").toLowerCase() === "pendiente";
 
   return (
@@ -161,16 +159,6 @@ function ViewUserModal({ user, index, onClose, onEdit, onActivate }) {
           <button type="button" className="btn btn-outline" onClick={onClose}>
             Cerrar
           </button>
-          {isPending && onActivate && (
-            <button
-              type="button"
-              className="btn btn-outline"
-              style={{ color: "var(--warn-amber)", borderColor: "var(--warn-amber)" }}
-              onClick={onActivate}
-            >
-              <KeyRound size={15} style={{ marginRight: 6 }} /> Activar Cuenta
-            </button>
-          )}
           <button type="button" className="btn btn-primary" onClick={onEdit}>
             Editar usuario
           </button>
@@ -590,40 +578,18 @@ function CreateUserModal({ nextId, onClose, onCreate, rolesDisponibles = [], tip
 }
 
 /* ============================================================
-   MODAL: CONFIRMACIÓN Y ENLACE DE ACTIVACIÓN
+   MODAL: CONFIRMACIÓN DE REGISTRO Y ENVÍO DE CORREO
    ============================================================ */
-function ActivationSuccessModal({ user, onClose, onActivateNow }) {
-  const [copied, setCopied] = useState(false);
-  const enlace = user.enlaceActivacion || `http://localhost:5173/activar-cuenta?token=${user.tokenActivacion || ""}`;
-
-  const handleCopy = () => {
-    if (navigator?.clipboard) {
-      navigator.clipboard.writeText(enlace);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    }
-  };
-
+function ActivationSuccessModal({ user, onClose }) {
   return (
     <ModalShell
       eyebrow="REGISTRO EXITOSO · SEGURIDAD"
       title="Usuario Registrado"
       onClose={onClose}
       footer={
-        <>
-          <button type="button" className="btn btn-outline" onClick={onClose}>
-            Cerrar
-          </button>
-          {user.tokenActivacion && onActivateNow && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => onActivateNow(user.tokenActivacion, user)}
-            >
-              Configurar Contraseña Ahora
-            </button>
-          )}
-        </>
+        <button type="button" className="btn btn-primary" onClick={onClose}>
+          Entendido
+        </button>
       }
     >
       <div style={{ textAlign: "center", marginBottom: "18px" }}>
@@ -639,226 +605,13 @@ function ActivationSuccessModal({ user, onClose, onActivateNow }) {
       </div>
 
       <div className="ru-activation-banner">
-        <div style={{ fontSize: "13px", color: "var(--primary)", marginBottom: "8px" }}>
-          📧 <strong>Correo de activación enviado:</strong> Se ha despachado el mensaje a <strong>{user.correo}</strong> con el enlace de activación seguro (vigente por 48 horas).
+        <div style={{ fontSize: "13px", color: "var(--primary)", marginBottom: "6px" }}>
+          <strong>Correo de activación enviado:</strong> Se envió un mensaje a <strong>{user.correo}</strong> con el enlace seguro para configurar su contraseña (vigente por 48 horas).
         </div>
         <div style={{ fontSize: "12px", color: "var(--secondary)" }}>
-          El usuario puede activar su cuenta pulsando el botón en su correo, o puedes copiar el enlace directo aquí:
-        </div>
-        <div className="ru-activation-link-box">
-          <input
-            type="text"
-            readOnly
-            value={enlace}
-            className="ru-activation-link-input"
-            onClick={(e) => e.target.select()}
-          />
-          <button
-            type="button"
-            className="btn btn-outline"
-            style={{ padding: "6px 12px", fontSize: "12px", display: "flex", gap: "6px", alignItems: "center" }}
-            onClick={handleCopy}
-          >
-            {copied ? <Check size={14} color="var(--positive)" /> : <Copy size={14} />}
-            {copied ? "¡Copiado!" : "Copiar"}
-          </button>
+          Por seguridad, el enlace de activación solo se entrega al correo registrado del usuario.
         </div>
       </div>
-    </ModalShell>
-  );
-}
-
-/* ============================================================
-   MODAL: ACTIVAR CUENTA Y ESTABLECER CONTRASEÑA
-   ============================================================ */
-function ActivarCuentaModal({ token, user, onClose, onActivated }) {
-  const [loading, setLoading] = useState(true);
-  const [tokenInfo, setTokenInfo] = useState(null);
-  const [errorToken, setErrorToken] = useState("");
-
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState("");
-
-  useEffect(() => {
-    async function validar() {
-      try {
-        const res = await validarTokenActivacion(token);
-        if (res && res.valido) {
-          setTokenInfo(res);
-        } else {
-          setErrorToken(res?.mensaje || "El enlace de activación ya fue utilizado o ha expirado.");
-        }
-      } catch (err) {
-        setErrorToken(err.message || "Error al validar el enlace.");
-      } finally {
-        setLoading(false);
-      }
-    }
-    if (token) validar();
-  }, [token]);
-
-  // Reglas de contraseña en tiempo real
-  const rules = {
-    length: password.length >= 8,
-    upper: /[A-Z]/.test(password),
-    lower: /[a-z]/.test(password),
-    number: /\d/.test(password),
-    match: password.length > 0 && password === confirmPassword,
-  };
-
-  const isFormValid = rules.length && rules.upper && rules.lower && rules.number && rules.match;
-
-  const handleSubmit = async () => {
-    if (!isFormValid || submitting) return;
-    setSubmitting(true);
-    setSubmitError("");
-    try {
-      const resp = await activarUsuarioConToken(token, password);
-      onActivated(resp);
-    } catch (err) {
-      setSubmitError(err.message || "No se pudo activar la cuenta.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <ModalShell
-      eyebrow="CU.14.05 · ACTIVACIÓN DE CUENTA"
-      title="Configurar Contraseña"
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className="btn btn-outline" onClick={onClose} disabled={submitting}>
-            Cancelar
-          </button>
-          {!errorToken && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!isFormValid || submitting}
-              onClick={handleSubmit}
-            >
-              {submitting ? "Activando..." : "Guardar contraseña y activar"}
-            </button>
-          )}
-        </>
-      }
-    >
-      {loading ? (
-        <div style={{ textAlign: "center", padding: "30px 0", color: "var(--muted-text)" }}>
-          Verificando enlace de activación con la base de datos...
-        </div>
-      ) : errorToken ? (
-        <div style={{ textAlign: "center", padding: "20px 0" }}>
-          <AlertCircle size={40} style={{ color: "var(--negative)", margin: "0 auto 10px" }} />
-          <h3 style={{ fontSize: "16px", color: "var(--primary)" }}>Enlace Inválido</h3>
-          <p style={{ fontSize: "13px", color: "var(--muted-text)" }}>{errorToken}</p>
-        </div>
-      ) : (
-        <div>
-          <div
-            style={{
-              background: "var(--background)",
-              borderRadius: "10px",
-              padding: "12px 14px",
-              marginBottom: "16px",
-              fontSize: "12.5px",
-            }}
-          >
-            <div><strong>Usuario:</strong> {tokenInfo?.nombre || user?.nombre || "Usuario"}</div>
-            <div style={{ color: "var(--muted-text)", marginTop: 2 }}>
-              <strong>Correo:</strong> {tokenInfo?.correo || user?.correo}
-            </div>
-          </div>
-
-          {submitError && (
-            <div className="ru-field-error" style={{ marginBottom: "14px", fontSize: "12.5px" }}>
-              <AlertCircle size={15} /> {submitError}
-            </div>
-          )}
-
-          <div style={{ marginBottom: "14px" }}>
-            <label className="ru-form-label">
-              NUEVA CONTRASEÑA <span className="req">*</span>
-            </label>
-            <div className="ru-form-input-wrap">
-              <input
-                type={showPassword ? "text" : "password"}
-                className={`ru-form-input with-toggle ${password && !rules.length ? "is-invalid" : ""}`}
-                placeholder="Mínimo 8 caracteres"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoFocus
-              />
-              <button
-                type="button"
-                className="ru-toggle-eye"
-                onClick={() => setShowPassword((s) => !s)}
-                aria-label="Mostrar contraseña"
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-          </div>
-
-          <div style={{ marginBottom: "14px" }}>
-            <label className="ru-form-label">
-              CONFIRMAR CONTRASEÑA <span className="req">*</span>
-            </label>
-            <div className="ru-form-input-wrap">
-              <input
-                type={showConfirm ? "text" : "password"}
-                className={`ru-form-input with-toggle ${confirmPassword && !rules.match ? "is-invalid" : ""}`}
-                placeholder="Repite la contraseña"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-              />
-              <button
-                type="button"
-                className="ru-toggle-eye"
-                onClick={() => setShowConfirm((s) => !s)}
-                aria-label="Mostrar contraseña"
-              >
-                {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-            {confirmPassword && !rules.match && (
-              <span className="ru-field-error">
-                <AlertCircle size={13} /> Las contraseñas no coinciden.
-              </span>
-            )}
-          </div>
-
-          {/* Checklist de requisitos en tiempo real */}
-          <div className="ru-pwd-rules">
-            <div className={`ru-pwd-rule ${rules.length ? "valid" : ""}`}>
-              {rules.length ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
-              <span>Mínimo 8 caracteres</span>
-            </div>
-            <div className={`ru-pwd-rule ${rules.upper ? "valid" : ""}`}>
-              {rules.upper ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
-              <span>Al menos una letra mayúscula (A-Z)</span>
-            </div>
-            <div className={`ru-pwd-rule ${rules.lower ? "valid" : ""}`}>
-              {rules.lower ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
-              <span>Al menos una letra minúscula (a-z)</span>
-            </div>
-            <div className={`ru-pwd-rule ${rules.number ? "valid" : ""}`}>
-              {rules.number ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
-              <span>Al menos un número (0-9)</span>
-            </div>
-            <div className={`ru-pwd-rule ${rules.match ? "valid" : ""}`}>
-              {rules.match ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
-              <span>Las contraseñas coinciden exactamente</span>
-            </div>
-          </div>
-        </div>
-      )}
     </ModalShell>
   );
 }
@@ -1396,7 +1149,7 @@ export default function Usuarios() {
       const creado = await crearUsuario(newUser);
       await cargarUsuarios();
 
-      // Abrir modal de éxito con el enlace de activación generado
+      // Abrir modal de confirmación de envío de correo de activación
       setModal({
         type: "activationSuccess",
         user: {
@@ -1404,8 +1157,6 @@ export default function Usuarios() {
           nombres: creado.nombres || newUser.nombres,
           apellidos: creado.apellidos || newUser.apellidos,
           correo: creado.correo || newUser.correo,
-          tokenActivacion: creado.tokenActivacion,
-          enlaceActivacion: creado.enlaceActivacion,
         },
       });
 
@@ -1440,16 +1191,6 @@ export default function Usuarios() {
         message: error.message || "No se pudieron actualizar los datos en la base de datos.",
       });
     }
-  };
-
-  const handleAccountActivated = async (usuarioActivado) => {
-    setModal(null);
-    await cargarUsuarios();
-    setAlertMessage({
-      type: "success",
-      title: "¡Cuenta Activada!",
-      message: `La cuenta de "${usuarioActivado.nombres || usuarioActivado.nombre}" ya está activa con contraseña configurada.`,
-    });
   };
 
   const columns = [
@@ -1511,24 +1252,9 @@ export default function Usuarios() {
       className: "ru-col-acciones",
       render: (u) => {
         const estadoNorm = (u.estado || "").toLowerCase();
-        const isPending = estadoNorm === "pendiente";
         const isInactive = estadoNorm === "inactivo";
         return (
           <div className="ru-actions">
-            {isPending && (
-              <button
-                className="ru-icon-btn edit"
-                style={{ color: "var(--warn-amber)" }}
-                onClick={() => setModal({
-                  type: "activateAccount",
-                  token: u.tokenActivacion || "",
-                  user: u
-                })}
-                title="Configurar contraseña / Activar"
-              >
-                <KeyRound size={15} />
-              </button>
-            )}
             <button className="ru-icon-btn view" onClick={() => setModal({ type: "view", userId: u.id })} title="Ver">
               <Eye size={15} />
             </button>
@@ -1695,11 +1421,6 @@ export default function Usuarios() {
           index={activeIndex}
           onClose={() => setModal(null)}
           onEdit={() => setModal({ type: "edit", userId: activeUser.id })}
-          onActivate={() => setModal({
-            type: "activateAccount",
-            token: activeUser.tokenActivacion || "",
-            user: activeUser,
-          })}
         />
       )}
 
@@ -1718,16 +1439,6 @@ export default function Usuarios() {
         <ActivationSuccessModal
           user={modal.user}
           onClose={() => setModal(null)}
-          onActivateNow={(tok, usr) => setModal({ type: "activateAccount", token: tok, user: usr })}
-        />
-      )}
-
-      {modal?.type === "activateAccount" && (
-        <ActivarCuentaModal
-          token={modal.token}
-          user={modal.user}
-          onClose={() => setModal(null)}
-          onActivated={handleAccountActivated}
         />
       )}
 

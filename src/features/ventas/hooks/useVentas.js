@@ -12,6 +12,7 @@ import {
   crearPreferenciaMercadoPago,
   tieneClavePublicaMP,
 } from "../services/mercadoPagoService";
+import { consultarSesion } from "../../usuarios/services/authService";
 
 export function useVentas(pageSize = PAGE_SIZE) {
   const [ventas, setVentas] = useState([]);
@@ -28,8 +29,27 @@ export function useVentas(pageSize = PAGE_SIZE) {
   const [modal, setModal] = useState(null); // { type: "create" | "view" | "edit" | "status", ventaId? }
   const [cancelTarget, setCancelTarget] = useState(null);
   const [alertMessage, setAlertMessage] = useState(null);
+  const [puedeCancelarVentas, setPuedeCancelarVentas] = useState(false);
 
   const requestSeqRef = useRef(0);
+
+  useEffect(() => {
+    let activo = true;
+    consultarSesion()
+      .then((usuario) => {
+        if (!activo) return;
+        const permisos = Array.isArray(usuario?.permisos) ? usuario.permisos : [];
+        setPuedeCancelarVentas(
+          permisos.includes("Ventas") || permisos.includes("Acceso Total")
+        );
+      })
+      .catch(() => {
+        if (activo) setPuedeCancelarVentas(false);
+      });
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   // Debounce para optimizar búsqueda en tiempo real
   useEffect(() => {
@@ -304,11 +324,9 @@ export function useVentas(pageSize = PAGE_SIZE) {
     if (!cancelTarget) return;
     const codigo = cancelTarget.codigo;
     try {
-      const rol = (cancelTarget.cliente?.rol || cancelTarget.rolUsuario || "").toLowerCase();
-      const esAdmin = Boolean(cancelTarget.creadoPorAdmin || rol === "administrador");
-      if (!esAdmin) {
+      if (!puedeCancelarVentas) {
         throw new Error(
-          `Solo se puede cancelar una venta si el usuario que la realizó es Administrador. Esta venta fue realizada por un ${cancelTarget.cliente?.rol || "Cliente"}.`
+          "No tienes permiso para cancelar ventas (requiere permiso 'Ventas' o 'Acceso Total')."
         );
       }
 
@@ -321,18 +339,20 @@ export function useVentas(pageSize = PAGE_SIZE) {
         message: `La venta "${codigo}" fue cancelada exitosamente y sus existencias fueron reintegradas al inventario.`,
       });
     } catch (error) {
+      setCancelTarget(null);
       setAlertMessage({
         type: "error",
         title: "No se pudo cancelar",
         message: error.message || "No se pudo cancelar la venta en la base de datos.",
       });
     }
-  }, [cancelTarget, cargarDatos]);
+  }, [cancelTarget, cargarDatos, puedeCancelarVentas]);
 
   return {
     ventas,
     loading,
     backendConectado,
+    puedeCancelarVentas,
     metricas,
     search,
     estadoFilter,

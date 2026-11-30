@@ -84,10 +84,7 @@ export async function crearVenta(datos) {
     idMetodoPago: datos.idMetodoPago || (datos.metodoPago?.id ? datos.metodoPago.id : undefined),
     metodoPago: typeof datos.metodoPago === 'string' ? datos.metodoPago : (datos.metodoPago?.nombre || 'Efectivo'),
     ...(datos.idEstadoComp ? { idEstadoComp: Number(datos.idEstadoComp) } : {}),
-    estadoVenta: datos.estadoVenta || 'Pendiente',
-    estadoPago: datos.estadoPago || 'Pendiente',
-    ...(datos.fotoComprobante ? { fotoComprobante: String(datos.fotoComprobante).trim() } : {}),
-    ...(datos.fechaEntrega ? { fechaEntrega: datos.fechaEntrega } : {}),
+    estadoVenta: 'Pendiente',
     items: (datos.items || []).map((it) => ({
       idProductoVari: it.idProductoVari || it.id_producto_vari || undefined,
       productoId: it.productoId || it.producto?.id || undefined,
@@ -111,17 +108,14 @@ export async function crearVenta(datos) {
 }
 
 /**
- * Actualizar datos de una venta (estados o método de pago).
+ * Actualizar datos de una venta en estado Pendiente (método de pago y/o estado de venta).
  */
 export async function actualizarVenta(id, datos) {
   const payload = {
     ...(datos.idEstadoComp ? { idEstadoComp: Number(datos.idEstadoComp) } : {}),
     ...(datos.estadoVenta ? { estadoVenta: datos.estadoVenta } : {}),
-    ...(datos.estadoPago ? { estadoPago: datos.estadoPago } : {}),
     ...(datos.idMetodoPago ? { idMetodoPago: Number(datos.idMetodoPago) } : {}),
     ...(datos.metodoPago ? { metodoPago: datos.metodoPago } : {}),
-    ...(datos.fotoComprobante !== undefined ? { fotoComprobante: datos.fotoComprobante } : {}),
-    ...(datos.fechaEntrega !== undefined ? { fechaEntrega: datos.fechaEntrega } : {}),
   };
 
   return solicitar(`/${encodeURIComponent(id)}`, {

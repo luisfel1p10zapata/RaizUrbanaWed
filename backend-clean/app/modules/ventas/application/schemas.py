@@ -109,6 +109,7 @@ class ItemVentaResponse(CamelModel):
     id_producto_vari: int | None = None
     producto: ProductoResumen
     cantidad: int
+    cantidad_devuelta: int = 0
     talla: str
     color: str
     subtotal: float
