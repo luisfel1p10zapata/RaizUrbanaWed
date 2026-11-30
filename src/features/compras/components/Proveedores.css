@@ -1,1377 +1,895 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Montserrat:wght@400;500;600;700&display=swap');
+/* =========================================================
+   PROVEEDORES - RAÍZ URBANA
+   Estética unificada con los módulos de Insumos, Productos y Subcategorías
+   ========================================================= */
 
-/* ============================================
-   RAÍZ URBANA — GESTIÓN DE PROVEEDORES
-   Estética unificada con Gestión de Usuarios
-   ============================================ */
+@import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap");
+
+/* =========================================================
+   VARIABLES DEL MÓDULO
+   ========================================================= */
+
 .proveedores-page,
-.modal-overlay:has(.modal-container) {
-  --pr-primary: #22223B;
-  --pr-secondary: #4A4E69;
-  --pr-accent: #9A8C98;
-  --pr-soft: #C9ADA7;
-  --pr-background: #F2E9E4;
-  --pr-panel: #FFFFFF;
-  --pr-border: #EAD9CF;
-  --pr-divider: #ECE1D8;
-  --pr-muted: #9691A0;
-  --pr-label: #8D8A96;
-  --pr-positive: #2E9E5B;
-  --pr-negative: #D1495B;
-  --pr-blue: #4A76A8;
-  --pr-amber: #C9973F;
-  --pr-input: #FFFFFF;
-  --pr-hover: rgba(242, 233, 228, 0.35);
-  --pr-shadow: 0 30px 60px rgba(20, 16, 30, 0.35);
-  --pr-font-title: 'Playfair Display', Georgia, serif;
-  --pr-font-ui: 'Montserrat', sans-serif;
-  color: var(--pr-primary);
-  font-family: var(--pr-font-ui);
-}
+.prov-modal-overlay {
+  --prov-panel: #ffffff;
+  --prov-border: #c9aea7;
+  --prov-line: #e6dcd8;
 
-.proveedores-page *,
-.modal-overlay:has(.modal-container) * {
-  box-sizing: border-box;
+  --prov-text: #1c1d36;
+  --prov-text-secondary: #4b4b5a;
+  --prov-muted: #7b7a88;
+
+  --prov-soft-bg: #eceaee;
+  --prov-field-bg: #ffffff;
+  --prov-hover: #f4eeeb;
+
+  --prov-primary: #1f2038;
+  --prov-primary-hover: #2e2f4d;
+
+  --prov-green-bg: #e3f7ea;
+  --prov-green-text: #1f9d55;
+  --prov-green-border: #a9e3c0;
+
+  --prov-red-bg: #fde6e3;
+  --prov-red-text: #d8483a;
+  --prov-red-border: #f5b8b1;
+
+  --prov-gray-bg: #f0eff1;
+  --prov-gray-text: #6b6a72;
+  --prov-gray-border: #dcdadf;
+
+  --prov-blue: #2f6fed;
+  --prov-yellow: #f0a020;
+
+  --prov-overlay: rgba(60, 50, 55, 0.35);
+  --prov-shadow: rgba(20, 16, 10, 0.25);
+
+  --prov-title-font: "Playfair Display", Georgia, serif;
+  --prov-body-font: "Montserrat", Arial, sans-serif;
+
+  color: var(--prov-text);
+  font-family: var(--prov-body-font);
 }
 
 .proveedores-page {
   width: 100%;
   min-height: 100vh;
-  padding: 48px 10px 90px;
-}
-
-/* ============================================
-   ENCABEZADO
-   ============================================ */
-.proveedores-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 34px;
-}
-
-.proveedores-header-info {
-  min-width: 0;
-}
-
-.proveedores-eyebrow {
-  display: block;
-  margin-bottom: 9px;
-  color: var(--pr-accent);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.proveedores-page .proveedores-title {
-  margin: 0 0 9px;
-  color: var(--pr-primary);
-  font-family: var(--pr-font-title);
-  font-size: 44px;
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: 0;
-}
-
-.proveedores-description {
   margin: 0;
-  color: var(--pr-secondary);
-  font-size: 14.5px;
-  line-height: 1.5;
+  padding: 0;
+  box-sizing: border-box;
 }
 
-.proveedores-register-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  padding: 16px 26px;
-  border: 0;
-  border-radius: 11px;
-  background: var(--pr-secondary);
-  color: #FFFFFF;
-  font-family: var(--pr-font-ui);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.15s, transform 0.15s;
+.proveedores-page *,
+.proveedores-page *::before,
+.proveedores-page *::after,
+.prov-modal-overlay *,
+.prov-modal-overlay *::before,
+.prov-modal-overlay *::after {
+  box-sizing: border-box;
 }
 
-.proveedores-register-button:hover {
-  background: #33334F;
-}
-
-.proveedores-register-button:active {
-  transform: scale(0.99);
-}
-
-/* ============================================
-   TARJETAS DE ESTADÍSTICAS
-   ============================================ */
-.proveedores-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 26px;
-}
-
-.proveedores-stat-card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-  padding: 22px 24px;
-  background: var(--pr-panel);
-  border: 1px solid var(--pr-border);
-  border-radius: 18px;
-  box-shadow: 0 1px 2px rgba(34, 34, 59, 0.04);
-}
-
-.proveedores-stat-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 46px;
-  flex-shrink: 0;
-  border-radius: 12px;
-  background: var(--pr-background);
-  color: var(--pr-secondary);
-}
-
-.proveedores-stat-info {
-  min-width: 0;
-}
-
-.proveedores-stat-label {
-  margin: 0 0 4px;
-  color: var(--pr-muted);
-  font-size: 12px;
-}
-
-.proveedores-stat-value {
-  margin: 0;
-  color: var(--pr-primary);
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.25;
-}
-
-.proveedores-stat-description {
-  color: var(--pr-muted);
-  font-size: 11px;
-}
-
-/* ============================================
-   FILTROS Y BÚSQUEDA
-   ============================================ */
-.proveedores-filters-card {
-  margin-bottom: 26px;
-  padding: 24px 26px;
-  background: var(--pr-panel);
-  border: 1px solid var(--pr-border);
-  border-radius: 18px;
-  box-shadow: 0 1px 2px rgba(34, 34, 59, 0.04);
-}
-
-.proveedores-filter-header {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-bottom: 20px;
-  color: var(--pr-primary);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.proveedores-filter-header svg {
-  color: var(--pr-secondary);
-}
-
-.proveedores-filters {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(180px, 1fr);
-  gap: 16px;
-  align-items: center;
-}
-
-.proveedores-search {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.proveedores-search-icon {
-  position: absolute;
-  left: 14px;
-  width: 16px;
-  height: 16px;
-  color: var(--pr-muted);
-  pointer-events: none;
-}
-
-.proveedores-search-input,
-.proveedores-filter-select {
-  width: 100%;
-  min-width: 0;
-  min-height: 45px;
-  padding: 12px 16px;
-  border: 1px solid var(--pr-border);
-  border-radius: 10px;
-  outline: none;
-  background: var(--pr-input);
-  color: var(--pr-primary);
-  font-family: var(--pr-font-ui);
-  font-size: 13px;
-  transition: border-color 0.15s;
-}
-
-.proveedores-search-input {
-  padding-left: 42px;
-}
-
-.proveedores-search-input::placeholder {
-  color: var(--pr-muted);
-}
-
-.proveedores-search-input:focus,
-.proveedores-filter-select:focus {
-  border-color: var(--pr-soft);
-}
-
-.proveedores-filter-select {
-  cursor: pointer;
-}
-
-/* ============================================
-   LISTADO DE PROVEEDORES
-   ============================================ */
-.proveedores-page .proveedores-table-card {
-  overflow: hidden;
-  border-radius: 10px;
-  background: #fff;
-  border: 1px solid var(--pr-border);
-  box-shadow: 0 1px 2px rgba(34, 34, 59, 0.04);
-}
-
-.proveedores-page .proveedores-table-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 46px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--pr-divider);
-}
-
-.proveedores-page .proveedores-table-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--pr-primary);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.proveedores-page .proveedores-table-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px 8px;
-  border-radius: 20px;
-  background: #f0eff4;
-  color: var(--pr-secondary);
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.proveedores-page .proveedores-table-page {
-  color: var(--pr-muted);
-  font-size: 11px;
-}
-
-.proveedores-page .proveedores-table-wrapper {
-  width: 100%;
-  overflow-x: hidden;
-}
-
-.proveedores-page .proveedores-table {
-  width: 100%;
-  min-width: 0;
-  table-layout: fixed;
-  border-collapse: collapse;
-}
-
-.proveedores-page .proveedores-table thead,
-.proveedores-page .proveedores-table th {
-  background: #f1f1f3;
-}
-
-.proveedores-page .proveedores-table th {
-  height: 35px;
-  padding: 9px 8px;
-  color: #858393;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.035em;
-  text-align: left;
-  text-transform: uppercase;
-  white-space: normal;
-}
-
-.proveedores-page .proveedores-table td {
-  height: 55px;
-  padding: 9px 8px;
-  border-bottom: 1px solid var(--pr-divider);
-  color: var(--pr-primary);
-  font-size: 11px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-  vertical-align: middle;
-}
-
-.proveedores-page .proveedores-table th:first-child,
-.proveedores-page .proveedores-table td:first-child {
-  padding-left: 14px;
-}
-
-.proveedores-page .proveedores-table th:last-child,
-.proveedores-page .proveedores-table td:last-child {
-  padding-right: 12px;
-}
-
-.proveedores-page .proveedores-table th:last-child {
-  text-align: center !important;
-}
-
-.proveedores-page .proveedores-table th:nth-child(1) { width: 5%; }
-.proveedores-page .proveedores-table th:nth-child(2) { width: 21%; }
-.proveedores-page .proveedores-table th:nth-child(3) { width: 12%; }
-.proveedores-page .proveedores-table th:nth-child(4) { width: 12%; }
-.proveedores-page .proveedores-table th:nth-child(5) { width: 14%; }
-.proveedores-page .proveedores-table th:nth-child(6) { width: 16%; }
-.proveedores-page .proveedores-table th:nth-child(7) { width: 11%; }
-.proveedores-page .proveedores-table th:nth-child(8) { width: 9%; }
-
-.proveedores-table tbody tr:hover td {
-  background: var(--pr-hover);
-}
-
-.proveedores-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-/* ============================================
-   CONTENIDO DE LAS CELDAS
-   ============================================ */
-.proveedores-id span {
-  color: var(--pr-muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.proveedores-page .proveedores-name-wrapper {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-
-.proveedores-page .proveedores-name-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 31px;
-  height: 31px;
-  flex-shrink: 0;
-  border-radius: 7px;
-  background: #f0edf0;
-  color: var(--pr-secondary);
-}
-
-.proveedores-page .proveedores-name-icon svg {
-  width: 16px;
-  height: 16px;
-}
-
-.proveedores-info-text {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.proveedores-page .proveedores-name {
-  color: var(--pr-primary);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.35;
-  white-space: normal;
-}
-
-.proveedores-page .proveedores-subtext {
-  color: var(--pr-muted);
-  font-size: 9px;
-}
-
-.proveedores-page .proveedores-icon-cell {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--pr-secondary);
-  font-size: 10px;
-  min-width: 0;
-}
-
-.proveedores-page .proveedores-icon-cell span {
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-
-.proveedores-page .proveedores-icon-cell .cell-icon {
-  width: 13px;
-  height: 13px;
-  flex-shrink: 0;
-  color: var(--pr-muted);
-}
-
-.proveedores-icon-cell.phone-multiline span {
-  white-space: pre-line;
-}
-
-/* ============================================
-   ESTADOS
-   ============================================ */
-.proveedores-page .proveedores-status {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  width: 100%;
-  max-width: 95px;
-  min-height: 27px;
-  padding: 4px 7px;
-  border: 1px solid #28a45c !important;
-  border-radius: 999px;
-  background: #f7fdf9;
-  color: #22954e;
-  font-size: 10px;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.proveedores-status-dot {
-  width: 7px;
-  height: 7px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: currentColor;
-}
+/* =========================================================
+   MODO OSCURO
+   ========================================================= */
 
-.proveedores-page .proveedores-status.inactive {
-  border-color: #d1495b !important;
-  background: #fff7f8;
-  color: #c43e50;
-}
-
-.proveedores-page .proveedores-status:disabled {
-  cursor: wait;
-  opacity: 0.65;
-}
-
-/* ============================================
-   ACCIONES
-   ============================================ */
-.proveedores-page .proveedores-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  flex-wrap: nowrap;
-}
-
-.proveedores-page .proveedores-action-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 23px;
-  height: 27px;
-  flex-shrink: 0;
-  padding: 3px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-
-.proveedores-page .proveedores-action-button svg {
-  width: 14px;
-  height: 14px;
-}
-
-.proveedores-action-button:hover {
-  opacity: 0.65;
-}
-
-.proveedores-action-view {
-  color: var(--pr-blue);
-}
-
-.proveedores-action-edit {
-  color: var(--pr-amber);
-}
-
-.proveedores-action-delete {
-  color: var(--pr-negative);
-}
-
-.proveedores-page .proveedores-action-delete:disabled {
-  color: var(--pr-negative, #d1495b);
-  opacity: 0.4;
-  cursor: not-allowed;
-  pointer-events: none;
-  background: transparent;
-}
-
-.proveedores-page .proveedores-action-delete:disabled:hover {
-  opacity: 0.4;
-  transform: none;
-  background: transparent;
-}
-
-.proveedores-empty {
-  padding: 40px 24px !important;
-  text-align: center;
-  color: var(--pr-muted) !important;
-}
-
-/* ============================================
-   PAGINACIÓN
-   ============================================ */
-.proveedores-page .proveedores-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  min-height: 46px;
-  padding: 12px 16px;
-  border-top: 0;
-}
+html[data-theme="dark"] .proveedores-page,
+[data-theme="dark"] .proveedores-page,
+.dark .proveedores-page,
+.dark-mode .proveedores-page,
+html[data-theme="dark"] .prov-modal-overlay,
+[data-theme="dark"] .prov-modal-overlay,
+.dark .prov-modal-overlay,
+.dark-mode .prov-modal-overlay {
+  --prov-panel: #1c1e2e;
+  --prov-border: #3a3d57;
+  --prov-line: #2a2c40;
 
-.proveedores-page .proveedores-pagination-info {
-  margin: 0;
-  color: var(--pr-muted);
-  font-size: 10px;
-}
+  --prov-text: #f2e9e4;
+  --prov-text-secondary: #c9ada7;
+  --prov-muted: #9a8c98;
 
-.proveedores-pagination-controls {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
+  --prov-soft-bg: #252839;
+  --prov-field-bg: #161722;
+  --prov-hover: #252839;
 
-.proveedores-page .proveedores-pagination-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 6px;
-  border: 1px solid var(--pr-border);
-  border-radius: 6px;
-  background: var(--pr-panel);
-  color: var(--pr-secondary);
-  font-family: var(--pr-font-ui);
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-}
+  --prov-primary: #4a4e69;
+  --prov-primary-hover: #5b6082;
 
-.proveedores-pagination-button:hover:not(:disabled) {
-  background: var(--pr-background);
-}
+  --prov-green-bg: rgba(34, 197, 94, 0.12);
+  --prov-green-text: #4ade80;
+  --prov-green-border: rgba(34, 197, 94, 0.3);
 
-.proveedores-pagination-button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
+  --prov-red-bg: rgba(239, 68, 68, 0.12);
+  --prov-red-text: #fca5a5;
+  --prov-red-border: rgba(239, 68, 68, 0.3);
 
-.proveedores-pagination-button.active {
-  background: var(--pr-primary);
-  border-color: var(--pr-primary);
-  color: #FFFFFF;
-}
+  --prov-gray-bg: rgba(154, 140, 152, 0.14);
+  --prov-gray-text: #c9ada7;
+  --prov-gray-border: rgba(154, 140, 152, 0.25);
 
-/* ============================================
-   MODALES — ESTILOS AISLADOS
-   ============================================ */
-.modal-overlay:has(.modal-container) {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(18, 15, 24, 0.55);
-  backdrop-filter: blur(3px);
-}
+  --prov-blue: #60a5fa;
+  --prov-yellow: #fbbf24;
 
-.modal-overlay:has(.modal-container) .modal-container {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: 760px;
-  max-height: 90vh;
-  max-height: 90dvh;
-  min-height: 0;
-  overflow: hidden;
-  border-radius: 22px;
-  background: var(--pr-panel);
-  box-shadow: var(--pr-shadow);
+  --prov-overlay: rgba(10, 11, 18, 0.75);
+  --prov-shadow: rgba(0, 0, 0, 0.6);
 }
 
-.modal-overlay:has(.modal-container) .modal-view-container,
-.modal-overlay:has(.modal-container) .modal-delete-container {
-  max-width: 560px;
-}
+/* =========================================================
+   ENCABEZADO (IGUAL A INSUMOS, PRODUCTOS Y SUBCATEGORÍAS)
+   ========================================================= */
 
-.modal-overlay:has(.modal-container) .modal-header {
+.proveedores-page .prov-page-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
-  flex-shrink: 0;
-  padding: 26px 30px 18px;
-  border-bottom: 1px solid var(--pr-divider);
+  margin-bottom: clamp(10px, 1.3vh, 14px);
 }
 
-.modal-overlay:has(.modal-container) .modal-tag {
+.proveedores-page .prov-module-label {
   display: block;
-  margin-bottom: 7px;
-  color: var(--pr-accent);
+  margin-bottom: 3px;
+  color: #9a8c98;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
-.modal-overlay:has(.modal-container) .modal-title {
-  margin: 0;
-  color: var(--pr-primary);
-  font-family: var(--pr-font-title);
-  font-size: 26px;
+.proveedores-page .prov-page-header h1 {
+  margin: 0 0 4px;
+  color: var(--prov-text);
+  font-family: var(--prov-title-font);
+  font-size: clamp(23px, 2.2vw, 34px);
   font-weight: 600;
+  line-height: 1.12;
 }
 
-.modal-overlay:has(.modal-container) .modal-close-btn {
+.proveedores-page .prov-page-header p {
+  margin: 0;
+  color: var(--prov-text-secondary);
+  font-size: clamp(12px, 0.95vw, 13.5px);
+  line-height: 1.35;
+}
+
+@media (max-width: 480px) {
+  .proveedores-page .prov-page-header h1 {
+    font-size: 25px;
+  }
+}
+
+/* =========================================================
+   BOTONES
+   ========================================================= */
+
+.proveedores-page .prov-primary-button,
+.proveedores-page .prov-secondary-button,
+.prov-modal-overlay .btn-cancel-custom,
+.prov-modal-overlay .btn-submit-custom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 22px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.proveedores-page .prov-primary-button,
+.prov-modal-overlay .btn-submit-custom {
+  color: #ffffff;
+  background-color: var(--prov-primary);
+  border-color: var(--prov-primary);
+}
+
+.proveedores-page .prov-primary-button:hover:not(:disabled),
+.prov-modal-overlay .btn-submit-custom:hover:not(:disabled) {
+  background-color: var(--prov-primary-hover);
+}
+
+.proveedores-page .prov-secondary-button,
+.prov-modal-overlay .btn-cancel-custom {
+  color: var(--prov-text);
+  background-color: var(--prov-panel);
+  border-color: var(--prov-border);
+}
+
+.proveedores-page .prov-secondary-button:hover:not(:disabled),
+.prov-modal-overlay .btn-cancel-custom:hover:not(:disabled) {
+  background-color: var(--prov-hover);
+}
+
+.proveedores-page button:disabled,
+.prov-modal-overlay button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.proveedores-page button:focus-visible,
+.proveedores-page input:focus-visible,
+.proveedores-page select:focus-visible,
+.prov-modal-overlay button:focus-visible,
+.prov-modal-overlay input:focus-visible,
+.prov-modal-overlay select:focus-visible {
+  outline: 2px solid var(--prov-text-secondary);
+  outline-offset: 2px;
+}
+
+/* =========================================================
+   FILTROS SECUNDARIOS
+   ========================================================= */
+
+.proveedores-page .prov-filtros-estandar {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 14px;
+  margin-bottom: 14px;
+  background: var(--prov-panel);
+  border: 1px solid var(--prov-border);
+  border-radius: 12px;
+}
+
+.proveedores-page .prov-filtro-grupo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.proveedores-page .prov-filtro-grupo label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--prov-text-secondary);
+}
+
+.proveedores-page .prov-filtro-grupo select {
+  height: 32px;
+  padding: 4px 28px 4px 10px;
+  font-size: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--prov-border);
+  background-color: var(--prov-field-bg);
+  color: var(--prov-text);
+  cursor: pointer;
+}
+
+.proveedores-page .prov-limpiar-filtros {
+  background: none;
+  border: 0;
+  color: var(--info-blue, #4a76a8);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+/* =========================================================
+   TABLA GLOBAL (SLOT ESTÁNDAR)
+   ========================================================= */
+
+.proveedores-page .prov-standard-table-slot {
+  width: 100%;
+  min-width: 0;
+}
+
+.proveedores-page .prov-standard-table-slot .produccion-table-card {
+  width: 100%;
+  border-radius: 12px;
+  --tg-radius: 12px;
+}
+
+.proveedores-page .prov-standard-table-slot .produccion-table-header {
+  padding: clamp(10px, 1.2vh, 14px) clamp(16px, 1.6vw, 22px);
+}
+
+.proveedores-page .prov-standard-table-slot .produccion-table-title {
+  font-size: 14.5px;
+}
+
+.proveedores-page .prov-standard-table-slot .produccion-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.proveedores-page .prov-standard-table-slot .produccion-table thead th {
+  padding: 11px 12px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.proveedores-page .prov-standard-table-slot .produccion-table tbody tr:not(.produccion-empty-tr) {
+  height: 54px;
+}
+
+.proveedores-page .prov-standard-table-slot .produccion-table tbody td {
+  padding: 6px 12px;
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.proveedores-page .prov-standard-table-slot .produccion-pagination {
+  padding: clamp(9px, 1.1vh, 13px) clamp(16px, 1.6vw, 22px);
+}
+
+.proveedores-page .prov-standard-table-slot .produccion-pagination-info {
+  font-size: 12.5px;
+}
+
+.proveedores-page .prov-standard-table-slot button.produccion-pagination-button {
+  min-width: 31px;
+  height: 31px;
+  font-size: 13.5px;
+}
+
+/* =========================================================
+   CELDAS DE LA TABLA DE PROVEEDORES
+   ========================================================= */
+
+.proveedores-page .prov-ref-item-cell {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.proveedores-page .prov-ref-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  color: var(--prov-text);
+  background-color: var(--prov-soft-bg);
+  border-radius: 10px;
+}
+
+.proveedores-page .prov-ref-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.proveedores-page .prov-ref-item-info strong {
+  color: var(--prov-text);
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.proveedores-page .prov-ref-item-info small {
+  color: var(--prov-muted);
+  font-size: 11.5px;
+}
+
+.proveedores-page .prov-nit-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  color: var(--prov-text-secondary);
+  background-color: var(--prov-soft-bg);
+  border: 1px solid var(--prov-border);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.proveedores-page .prov-icon-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--prov-text-secondary);
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.proveedores-page .prov-icon-cell svg {
+  color: var(--prov-muted);
+  flex-shrink: 0;
+}
+
+.proveedores-page .prov-icon-cell span {
+  overflow-wrap: anywhere;
+}
+
+/* =========================================================
+   ESTADO (PILL ESTÁNDAR)
+   ========================================================= */
+
+.proveedores-page .prov-status-toggle {
+  padding: 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.proveedores-page .prov-status-pill,
+.prov-modal-overlay .prov-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 13px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.proveedores-page .prov-status-dot,
+.prov-modal-overlay .prov-status-dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  background-color: currentColor;
+  border-radius: 50%;
+}
+
+.proveedores-page .prov-status-pill.active,
+.prov-modal-overlay .prov-status-pill.active {
+  color: var(--prov-green-text);
+  background-color: var(--prov-green-bg);
+  border-color: var(--prov-green-border);
+}
+
+.proveedores-page .prov-status-pill.inactive,
+.prov-modal-overlay .prov-status-pill.inactive {
+  color: var(--prov-red-text);
+  background-color: var(--prov-red-bg);
+  border-color: var(--prov-red-border);
+}
+
+/* =========================================================
+   BOTONES DE ACCIONES
+   ========================================================= */
+
+.proveedores-page .prov-ref-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.proveedores-page .prov-ref-actions .btn-icon {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 32px;
   height: 32px;
-  flex-shrink: 0;
   padding: 0;
-  border: none;
-  border-radius: 50%;
   background: transparent;
-  color: var(--pr-secondary);
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.proveedores-page .prov-ref-actions .btn-icon:hover:not(:disabled) {
+  background-color: var(--prov-hover);
+}
+
+.proveedores-page .prov-ref-actions .btn-icon.view {
+  color: var(--prov-blue);
+}
+
+.proveedores-page .prov-ref-actions .btn-icon.edit {
+  color: var(--prov-yellow);
+}
+
+.proveedores-page .prov-ref-actions .btn-icon.delete {
+  color: var(--prov-red-text);
+}
+
+.proveedores-page .prov-ref-actions .btn-icon.delete:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  background-color: transparent;
+}
+
+/* =========================================================
+   MODALES (ESTÉTICA ESTÁNDAR)
+   ========================================================= */
+
+.prov-modal-overlay {
+  position: fixed;
+  z-index: 9990;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--prov-text);
+  background-color: var(--prov-overlay);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.prov-modal-overlay .prov-modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 680px;
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow: hidden;
+  color: var(--prov-text);
+  background-color: var(--prov-panel);
+  border: 1px solid var(--prov-border);
+  border-radius: 22px;
+  box-shadow: 0 24px 60px var(--prov-shadow);
+}
+
+.prov-modal-overlay .prov-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 26px 30px 18px;
+  background-color: var(--prov-panel);
+}
+
+.prov-modal-overlay .prov-modal-eyebrow {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--prov-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.prov-modal-overlay .prov-modal-title {
+  margin: 0;
+  color: var(--prov-text);
+  font-family: var(--prov-title-font);
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.prov-modal-overlay .prov-close-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--prov-text);
+  background: transparent;
+  border: none;
+  border-radius: 7px;
   cursor: pointer;
 }
 
-.modal-overlay:has(.modal-container) .modal-close-btn:hover {
-  background: var(--pr-background);
+.prov-modal-overlay .prov-close-button:hover {
+  background-color: var(--prov-hover);
 }
 
-/* ============================================
-   CUERPO DEL MODAL Y SCROLL
-   ============================================ */
-.modal-overlay:has(.modal-container) .modal-body {
+.prov-modal-overlay .prov-form-modal-custom form {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  flex: 1 1 auto;
   min-height: 0;
-  gap: 16px;
-  padding: 24px 30px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
 }
 
-.modal-overlay:has(.modal-container) .modal-body-view {
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.modal-overlay:has(.modal-container) .modal-footer {
+.prov-modal-overlay .prov-form-body-custom {
   display: flex;
-  gap: 12px;
-  flex-shrink: 0;
-  padding: 18px 30px 26px;
-  border-top: 1px solid var(--pr-divider);
-  background: var(--pr-panel);
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 24px 30px 22px;
+  overflow-y: auto;
+  border-top: 1px solid var(--prov-border);
+  background-color: var(--prov-panel);
+  scrollbar-width: thin;
+  scrollbar-color: var(--prov-border) transparent;
 }
 
-/* ============================================
-   FORMULARIO Y VALIDACIONES EN TIEMPO REAL
-   ============================================ */
-.modal-overlay:has(.modal-container) .section-divider {
+.prov-modal-overlay .prov-custom-modal-footer {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: stretch;
+  gap: 12px;
+  padding: 18px 30px 26px;
+  background-color: var(--prov-panel);
+  border-top: 1px solid var(--prov-border);
+}
+
+.prov-modal-overlay .prov-custom-modal-footer > * {
+  flex: 1;
+  min-width: 120px;
+}
+
+/* =========================================================
+   FORMULARIO Y CAMPOS
+   ========================================================= */
+
+.prov-modal-overlay .prov-section-divider {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 8px 0;
-}
-
-.modal-overlay:has(.modal-container) .section-divider::before,
-.modal-overlay:has(.modal-container) .section-divider::after {
-  content: "";
-  height: 1px;
-  background: var(--pr-soft);
-}
-
-.modal-overlay:has(.modal-container) .section-divider::before {
-  width: 14px;
-  flex-shrink: 0;
-}
-
-.modal-overlay:has(.modal-container) .section-divider::after {
-  flex: 1;
-}
-
-.modal-overlay:has(.modal-container) .section-divider span {
-  color: var(--pr-label);
+  margin: 4px 0 0;
+  color: var(--prov-text-secondary);
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
-.modal-overlay:has(.modal-container) .form-group {
+.prov-modal-overlay .prov-section-divider:first-child {
+  margin-top: 0;
+}
+
+.prov-modal-overlay .prov-section-divider::before {
+  content: "";
+  width: 14px;
+  height: 1px;
+  background-color: var(--prov-border);
+}
+
+.prov-modal-overlay .prov-section-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: var(--prov-border);
+}
+
+.prov-modal-overlay .prov-form-row-2 {
   display: flex;
+  gap: 13px;
+}
+
+.prov-modal-overlay .prov-form-row-2 > * {
+  min-width: 0;
+}
+
+.prov-modal-overlay .prov-field-group {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 7px;
   min-width: 0;
 }
 
-.modal-overlay:has(.modal-container) .grid-2-cols {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+.prov-modal-overlay .prov-field-group.full {
+  width: 100%;
 }
 
-.modal-overlay:has(.modal-container) .form-label {
-  color: var(--pr-label);
+.prov-modal-overlay .prov-field-group label {
+  color: var(--prov-text-secondary);
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.modal-overlay:has(.modal-container) .modal-input {
+.prov-modal-overlay .prov-field-group input,
+.prov-modal-overlay .prov-field-group select {
   width: 100%;
-  min-height: 44px;
-  padding: 12px 14px;
-  border: 1px solid var(--pr-border);
+  padding: 12px 15px;
+  color: var(--prov-text);
+  background-color: var(--prov-field-bg);
+  border: 1px solid var(--prov-border);
   border-radius: 10px;
-  outline: none;
-  background: var(--pr-input);
-  color: var(--pr-primary);
-  font-family: var(--pr-font-ui);
-  font-size: 13.5px;
+  font-family: inherit;
+  font-size: 14px;
 }
 
-.modal-overlay:has(.modal-container) .modal-input:focus {
-  border-color: var(--pr-soft);
+.prov-modal-overlay .prov-field-group input::placeholder {
+  color: var(--prov-muted);
+  opacity: 1;
 }
 
-.modal-overlay:has(.modal-container) .modal-input::placeholder {
-  color: var(--pr-muted);
+.prov-modal-overlay [aria-invalid="true"] {
+  border-color: var(--prov-red-text);
 }
 
-.proveedores-field-error {
-  display: block;
-  width: 100%;
-  margin-top: 6px;
-  color: #c0392b;
+.prov-modal-overlay .prov-field-error {
+  color: var(--prov-red-text);
   font-size: 12px;
-  font-weight: 500;
   line-height: 1.4;
-  text-align: left;
-  overflow-wrap: anywhere;
 }
 
-.modal-input.proveedores-input-error {
-  border-color: #c0392b !important;
+/* =========================================================
+   SELECTOR DE ESTADO EN FORMULARIO
+   ========================================================= */
+
+.prov-modal-overlay .prov-estado-opciones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
-.modal-input.proveedores-input-error:focus {
-  border-color: #c0392b !important;
-  outline: 2px solid rgba(192, 57, 43, 0.15);
-  outline-offset: 1px;
-}
-
-/* ============================================
-   SELECTOR DE ESTADO
-   ============================================ */
-.modal-overlay:has(.modal-container) .estado-options-row {
-  display: flex;
-  gap: 12px;
-}
-
-.modal-overlay:has(.modal-container) .estado-card {
+.prov-modal-overlay .prov-estado-opcion {
+  min-height: 44px;
+  padding: 10px 15px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex: 1;
-  gap: 8px;
-  min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--pr-border);
+  border: 1px solid var(--prov-border);
   border-radius: 10px;
-  background: var(--pr-panel);
-  color: var(--pr-secondary);
-  font-family: var(--pr-font-ui);
-  font-size: 13px;
-  font-weight: 600;
+  background-color: var(--prov-field-bg);
+  color: var(--prov-text);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.modal-overlay:has(.modal-container) .estado-card.selected {
-  border-color: var(--pr-primary);
-  background: var(--pr-background);
-  color: var(--pr-primary);
+.prov-modal-overlay .prov-estado-opcion:hover {
+  background-color: var(--prov-hover);
 }
 
-.modal-overlay:has(.modal-container) .estado-content {
+.prov-modal-overlay .prov-estado-opcion.activo {
+  background-color: var(--prov-soft-bg);
+  border-color: var(--prov-primary);
+  font-weight: 600;
+}
+
+.prov-modal-overlay .prov-estado-opcion-info {
   display: flex;
   align-items: center;
   gap: 9px;
 }
 
-.modal-overlay:has(.modal-container) .dot-green,
-.modal-overlay:has(.modal-container) .dot-gray {
+.prov-modal-overlay .prov-punto {
   width: 8px;
   height: 8px;
   border-radius: 50%;
 }
 
-.modal-overlay:has(.modal-container) .dot-green {
-  background: var(--pr-positive);
+.prov-modal-overlay .prov-punto.verde {
+  background: var(--prov-green-text);
 }
 
-.modal-overlay:has(.modal-container) .dot-gray {
-  background: var(--pr-muted);
+.prov-modal-overlay .prov-punto.rojo {
+  background: var(--prov-red-text);
 }
 
-.modal-overlay:has(.modal-container) .check-icon {
-  color: var(--pr-primary);
-}
+/* =========================================================
+   CONSULTAR PROVEEDOR
+   ========================================================= */
 
-/* ============================================
-   BOTONES DE MODALES
-   ============================================ */
-.modal-overlay:has(.modal-container) .btn-modal-cancel,
-.modal-overlay:has(.modal-container) .btn-modal-submit,
-.modal-overlay:has(.modal-container) .btn-delete-submit {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1;
-  min-width: 0;
-  padding: 14px;
-  border-radius: 10px;
-  font-family: var(--pr-font-ui);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.modal-overlay:has(.modal-container) .btn-modal-cancel {
-  border: 1px solid var(--pr-border);
-  background: var(--pr-panel);
-  color: var(--pr-primary);
-}
-
-.modal-overlay:has(.modal-container) .btn-modal-cancel:hover {
-  background: var(--pr-background);
-}
-
-.modal-overlay:has(.modal-container) .btn-modal-submit {
-  border: 1px solid var(--pr-primary);
-  background: var(--pr-primary);
-  color: #FFFFFF;
-}
-
-.modal-overlay:has(.modal-container) .btn-modal-submit:hover {
-  background: #33334F;
-}
-
-.modal-overlay:has(.modal-container) .btn-delete-submit {
-  border: 1px solid var(--pr-negative);
-  background: var(--pr-negative);
-  color: #FFFFFF;
-}
-
-/* ============================================
-   CONSULTAR Y ELIMINAR PROVEEDOR (MODALES ENCAPSULADOS)
-   ============================================ */
-.modal-overlay:has(.modal-container) .view-card-hero {
+.prov-modal-overlay .prov-view-hero-card {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 24px 30px;
-  background: var(--pr-background);
-  border-bottom: 1px solid var(--pr-divider);
-}
-
-.modal-overlay:has(.modal-container) .view-icon-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 58px;
-  height: 58px;
-  flex-shrink: 0;
-  border-radius: 16px;
-  background: var(--pr-secondary);
-  color: #FFFFFF;
-}
-
-.modal-overlay:has(.modal-container) .view-package-icon {
-  color: inherit;
-}
-
-.modal-overlay:has(.modal-container) .view-product-title {
-  margin: 0 0 8px;
-  color: var(--pr-primary);
-  font-family: var(--pr-font-title);
-  font-size: 21px;
-  font-weight: 600;
-}
-
-.modal-overlay:has(.modal-container) .view-badges-row {
-  display: flex;
-  gap: 10px;
-}
-
-.modal-overlay:has(.modal-container) .view-info-list {
-  padding: 18px 30px 24px;
-}
-
-.modal-overlay:has(.modal-container) .view-info-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--pr-divider);
-}
-
-.modal-overlay:has(.modal-container) .view-info-row:last-child {
-  border-bottom: none;
-}
-
-.modal-overlay:has(.modal-container) .view-label-icon {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--pr-muted);
-  font-size: 12px;
-}
-
-.modal-overlay:has(.modal-container) .view-value {
-  color: var(--pr-primary);
-  font-size: 13px;
-  font-weight: 600;
-  text-align: right;
-  overflow-wrap: anywhere;
-}
-
-.modal-overlay:has(.modal-container) .modal-delete-body {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 32px 30px 24px;
-  text-align: center;
-}
-
-.modal-overlay:has(.modal-container) .delete-icon-circle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 54px;
-  height: 54px;
-  margin-bottom: 18px;
-  border-radius: 50%;
-  background: #FCEAEC;
-}
-
-.modal-overlay:has(.modal-container) .delete-icon {
-  color: var(--pr-negative);
-}
-
-.modal-overlay:has(.modal-container) .delete-title {
-  margin: 0 0 10px;
-  color: var(--pr-primary);
-  font-family: var(--pr-font-title);
-  font-size: 23px;
-  font-weight: 600;
-}
-
-.modal-overlay:has(.modal-container) .delete-text {
-  margin: 0;
-  color: var(--pr-secondary);
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal,
-.modal-overlay:has(.proveedores-confirm-modal) .proveedores-confirm-modal {
-  width: min(520px, calc(100vw - 32px));
-  max-width: 520px;
-  border-radius: 16px;
-  overflow: hidden;
-  box-sizing: border-box;
-}
-
-.modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .modal-header {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: flex-start !important;
-  justify-content: space-between !important;
-  gap: 12px;
-  padding: 22px 26px !important;
-}
-
-.modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .modal-header > div {
-  min-width: 0;
-  flex: 1;
-}
-
-.modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .modal-close-btn,
-.modal-overlay:has(.proveedores-confirm-modal) .proveedores-confirm-modal .modal-close-btn {
-  position: static !important;
-  inset: auto !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  flex: 0 0 34px !important;
-  width: 34px !important;
-  height: 34px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border: 1px solid var(--pr-border) !important;
-  border-radius: 9px !important;
-  background: transparent !important;
-  color: var(--pr-primary) !important;
-  cursor: pointer;
-}
-
-.modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .modal-title {
-  font-size: 24px;
-  line-height: 1.25;
-}
-
-.modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .view-card-hero {
-  padding: 20px 26px;
-  gap: 14px;
-}
-
-.modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .view-icon-box {
-  width: 54px;
-  height: 54px;
+  padding: 18px;
+  background-color: var(--prov-soft-bg);
+  border: 1px solid var(--prov-border);
   border-radius: 12px;
 }
 
-.modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .view-info-list {
-  padding: 10px 26px 18px;
-}
-
-.modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .view-info-row {
+.prov-modal-overlay .prov-view-avatar {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 0;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 60px;
+  height: 60px;
+  color: var(--prov-text);
+  background-color: var(--prov-panel);
+  border: 1px solid var(--prov-border);
+  border-radius: 12px;
 }
 
-.modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .view-label-icon {
-  flex: 0 0 40%;
+.prov-modal-overlay .prov-view-hero-details {
   min-width: 0;
 }
 
-.modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .view-value {
-  flex: 1;
-  min-width: 0;
+.prov-modal-overlay .prov-view-hero-details h3 {
+  margin: 0 0 6px;
+  color: var(--prov-text);
+  font-size: 17px;
+  font-weight: 700;
   overflow-wrap: anywhere;
-  text-align: right;
 }
 
-.modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .modal-footer,
-.modal-overlay:has(.proveedores-confirm-modal) .proveedores-confirm-modal .modal-footer {
-  display: flex !important;
-  flex-direction: row !important;
-  gap: 12px;
-  padding: 18px 26px 22px !important;
-}
-
-.modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .modal-footer button,
-.modal-overlay:has(.proveedores-confirm-modal) .proveedores-confirm-modal .modal-footer button {
-  flex: 1;
-  min-height: 44px;
-}
-
-.modal-overlay:has(.proveedores-confirm-modal) .proveedores-confirm-modal .proveedores-confirm-top {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 12px;
-  padding: 18px 24px 0;
-}
-
-.modal-overlay:has(.proveedores-confirm-modal) .proveedores-confirm-modal .proveedores-confirm-top .modal-tag {
+.prov-modal-overlay .prov-view-hero-details p {
   margin: 0;
+  color: var(--prov-text-secondary);
+  font-size: 13px;
 }
 
-.modal-overlay:has(.proveedores-confirm-modal) .proveedores-confirm-modal .modal-delete-body {
-  padding: 12px 26px 24px;
+.prov-modal-overlay .prov-view-details-table {
+  overflow: hidden;
+  background-color: var(--prov-panel);
+  border: 1px solid var(--prov-border);
+  border-radius: 12px;
 }
 
-.modal-overlay:has(.proveedores-confirm-modal) .proveedores-confirm-modal .delete-icon-circle {
-  margin: 8px auto 16px;
+.prov-modal-overlay .prov-view-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--prov-line);
+  font-size: 13px;
 }
 
-.modal-overlay:has(.proveedores-confirm-modal) .proveedores-confirm-modal .delete-text {
+.prov-modal-overlay .prov-view-row:last-child {
+  border-bottom: 0;
+}
+
+.prov-modal-overlay .prov-view-row .lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--prov-text-secondary);
+  font-weight: 600;
+}
+
+.prov-modal-overlay .prov-view-row .val {
+  color: var(--prov-text);
+  font-weight: 600;
+  text-align: right;
   overflow-wrap: anywhere;
 }
 
-/* ============================================
-   MODO OSCURO
-   ============================================ */
-:root[data-theme="dark"] .proveedores-page,
-:root[data-theme="dark"] .modal-overlay:has(.modal-container),
-[data-theme="dark"] .proveedores-page,
-[data-theme="dark"] .modal-overlay:has(.modal-container) {
-  --pr-primary: #F2E9E4;
-  --pr-secondary: #C9ADA7;
-  --pr-accent: #9A8C98;
-  --pr-background: #252839;
-  --pr-panel: #1C1E2E;
-  --pr-border: #3A3D57;
-  --pr-divider: #2A2C40;
-  --pr-muted: #9A8C98;
-  --pr-label: #C9ADA7;
-  --pr-positive: #4ADE80;
-  --pr-negative: #FCA5A5;
-  --pr-blue: #60A5FA;
-  --pr-amber: #FBBF24;
-  --pr-input: #161722;
-  --pr-hover: rgba(255, 255, 255, 0.035);
-  --pr-shadow: 0 30px 60px rgba(0, 0, 0, 0.55);
-}
-
-:root[data-theme="dark"] .proveedores-register-button,
-[data-theme="dark"] .proveedores-register-button {
-  background: #4A4E69;
-  color: #FFFFFF;
-}
-
-:root[data-theme="dark"] .proveedores-pagination-button.active,
-:root[data-theme="dark"] .modal-overlay:has(.modal-container) .btn-modal-submit,
-[data-theme="dark"] .proveedores-pagination-button.active,
-[data-theme="dark"] .modal-overlay:has(.modal-container) .btn-modal-submit {
-  background: #4A4E69;
-  border-color: #4A4E69;
-  color: #FFFFFF;
-}
-
-:root[data-theme="dark"] .modal-overlay:has(.modal-container) .estado-card.selected,
-[data-theme="dark"] .modal-overlay:has(.modal-container) .estado-card.selected {
-  background: #252839;
-  border-color: #C9ADA7;
-}
-
-:root[data-theme="dark"] .modal-overlay:has(.modal-container) .view-icon-box,
-[data-theme="dark"] .modal-overlay:has(.modal-container) .view-icon-box {
-  background: #4A4E69;
-}
-
-:root[data-theme="dark"] .modal-overlay:has(.modal-container) .delete-icon-circle,
-[data-theme="dark"] .modal-overlay:has(.modal-container) .delete-icon-circle {
-  background: rgba(209, 73, 91, 0.15);
-}
-
-/* ============================================
+/* =========================================================
    RESPONSIVE
-   ============================================ */
-@media (max-width: 1100px) {
-  .proveedores-page .proveedores-table th,
-  .proveedores-page .proveedores-table td {
-    padding-left: 5px;
-    padding-right: 5px;
-    font-size: 10px;
-  }
-
-  .proveedores-page .proveedores-name-icon,
-  .proveedores-page .proveedores-icon-cell .cell-icon {
-    display: none;
-  }
-
-  .proveedores-page .proveedores-table th:nth-child(2) { width: 20%; }
-  .proveedores-page .proveedores-table th:nth-child(8) { width: 10%; }
-}
-
-@media (max-width: 980px) {
-  .proveedores-page {
-    padding: 32px 20px 70px;
-  }
-
-  .proveedores-stats {
-    grid-template-columns: 1fr;
-  }
-}
+   ========================================================= */
 
 @media (max-width: 780px) {
-  .proveedores-page {
-    padding: 26px 16px 60px;
-  }
-
-  .proveedores-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .proveedores-page .proveedores-title {
-    font-size: 34px;
-  }
-
-  .proveedores-register-button {
-    width: 100%;
-  }
-
-  .proveedores-filters {
-    grid-template-columns: 1fr;
-  }
-
-  .proveedores-filters-card {
-    padding: 18px;
-  }
-
-  .proveedores-table-header {
-    padding: 20px 18px 16px;
-  }
-
-  .modal-overlay:has(.modal-container) {
+  .prov-modal-overlay {
     align-items: flex-end;
     padding: 14px;
   }
 
-  .modal-overlay:has(.modal-container) .modal-container {
+  .prov-modal-overlay .prov-modal {
     max-width: 100%;
     max-height: 94vh;
     max-height: 94dvh;
     border-radius: 22px 22px 0 0;
   }
 
-  .modal-overlay:has(.modal-container) .modal-header {
+  .prov-modal-overlay .prov-modal-header {
     padding: 22px 20px 14px;
   }
 
-  .modal-overlay:has(.modal-container) .modal-body {
-    padding: 18px 20px;
+  .prov-modal-overlay .prov-form-body-custom {
+    padding-right: 20px;
+    padding-left: 20px;
   }
 
-  .modal-overlay:has(.modal-container) .modal-footer {
+  .prov-modal-overlay .prov-custom-modal-footer {
     padding: 14px 20px 20px;
+  }
+
+  .prov-modal-overlay .prov-form-row-2,
+  .prov-modal-overlay .prov-estado-opciones {
+    grid-template-columns: 1fr;
+    flex-direction: column;
   }
 }
 
 @media (max-width: 640px) {
-  .modal-overlay:has(.modal-container) .grid-2-cols {
-    grid-template-columns: 1fr;
-  }
-
-  .proveedores-pagination {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .proveedores-pagination-controls {
-    flex-wrap: wrap;
-  }
-
-  .modal-overlay:has(.modal-container) .view-info-row {
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .modal-overlay:has(.modal-container) .view-value {
-    text-align: left;
-  }
-}
-
-@media (max-width: 520px) {
-  .modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .modal-header,
-  .modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .view-card-hero,
-  .modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .view-info-list,
-  .modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .modal-footer,
-  .modal-overlay:has(.proveedores-confirm-modal) .proveedores-confirm-modal .modal-footer {
-    padding-left: 16px !important;
-    padding-right: 16px !important;
-  }
-
-  .modal-overlay:has(.proveedores-detail-modal) .proveedores-detail-modal .view-info-row {
-    align-items: flex-start;
-  }
-}
-
-@media (max-width: 480px) {
-  .proveedores-page {
-    padding: 20px 12px 50px;
-  }
-
-  .proveedores-page .proveedores-title {
-    font-size: 28px;
-  }
-
-  .proveedores-eyebrow {
-    font-size: 11px;
-  }
-
-  .proveedores-stat-card {
-    padding: 16px;
-  }
-
-  .proveedores-table-header {
-    flex-wrap: wrap;
-  }
-
-  .proveedores-table-page {
-    font-size: 11px;
-  }
-
-  .proveedores-pagination-button {
-    min-width: 30px;
-    height: 32px;
-    padding: 0 6px;
-  }
-
-  .modal-overlay:has(.modal-container) .estado-options-row {
+  .prov-modal-overlay .prov-custom-modal-footer {
     flex-direction: column;
   }
 
-  .modal-overlay:has(.modal-container) .modal-footer {
-    flex-direction: column;
-  }
-
-  .modal-overlay:has(.modal-container) .view-card-hero {
-    padding: 18px 20px;
-  }
-
-  .modal-overlay:has(.modal-container) .view-info-list {
-    padding: 16px 20px;
+  .prov-modal-overlay .prov-custom-modal-footer > * {
+    width: 100%;
   }
 }
