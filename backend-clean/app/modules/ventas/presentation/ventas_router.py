@@ -1,6 +1,9 @@
 """Controlador / Router de presentación para ventas."""
-from fastapi import APIRouter, HTTPException, Query, status
+from typing import Any
 
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from app.modules.accesos.presentation.dependencies import exigir_permiso
 from app.modules.ventas.application.actualizar_venta import ActualizarVenta
 from app.modules.ventas.application.cambiar_estado_venta import CambiarEstadoVenta
 from app.modules.ventas.application.eliminar_venta import EliminarVenta
@@ -29,6 +32,8 @@ from app.modules.ventas.domain.exceptions import (
 
 router = APIRouter(prefix="/ventas", tags=["Ventas"])
 
+permiso_ventas = exigir_permiso("Ventas")
+
 
 @router.get("", response_model=VentaPagina, status_code=status.HTTP_200_OK)
 def listar_ventas(
@@ -36,6 +41,7 @@ def listar_ventas(
     estado_venta: str | None = Query(default=None, alias="estadoVenta", description="Filtrar por estado"),
     page: int = Query(default=1, ge=1, description="Número de página"),
     page_size: int = Query(default=8, ge=1, le=100, alias="pageSize", description="Registros por página"),
+    _usuario: dict[str, Any] = Depends(permiso_ventas),
 ):
     """Obtiene la lista de ventas ordenadas por fecha descendente."""
     filtros = VentaFiltros(
@@ -49,21 +55,28 @@ def listar_ventas(
 
 
 @router.get("/metricas", response_model=VentasMetricas, status_code=status.HTTP_200_OK)
-def obtener_metricas():
+def obtener_metricas(
+    _usuario: dict[str, Any] = Depends(permiso_ventas),
+):
     """Obtiene las 4 métricas KPI para el módulo de ventas."""
     caso_uso = ObtenerMetricasVentas()
     return caso_uso.ejecutar()
 
 
 @router.get("/auxiliares", response_model=VentasAuxiliaresResponse, status_code=status.HTTP_200_OK)
-def obtener_auxiliares():
+def obtener_auxiliares(
+    _usuario: dict[str, Any] = Depends(permiso_ventas),
+):
     """Obtiene los datos maestros necesarios para crear y editar ventas (clientes, métodos de pago, productos con variantes)."""
     caso_uso = ObtenerAuxiliaresVentas()
     return caso_uso.ejecutar()
 
 
 @router.post("", response_model=VentaResponse, status_code=status.HTTP_201_CREATED)
-def registrar_venta(datos: VentaCreate):
+def registrar_venta(
+    datos: VentaCreate,
+    _usuario: dict[str, Any] = Depends(permiso_ventas),
+):
     """Registra una nueva venta."""
     caso_uso = RegistrarVenta()
     try:
@@ -76,7 +89,10 @@ def registrar_venta(datos: VentaCreate):
 
 
 @router.get("/{venta_id}", response_model=VentaResponse, status_code=status.HTTP_200_OK)
-def obtener_venta(venta_id: int):
+def obtener_venta(
+    venta_id: int,
+    _usuario: dict[str, Any] = Depends(permiso_ventas),
+):
     """Obtiene el detalle de una venta por su ID."""
     caso_uso = ObtenerVenta()
     try:
@@ -94,7 +110,11 @@ def obtener_venta(venta_id: int):
 
 
 @router.put("/{venta_id}", response_model=VentaResponse, status_code=status.HTTP_200_OK)
-def actualizar_venta(venta_id: int, datos: VentaUpdate):
+def actualizar_venta(
+    venta_id: int,
+    datos: VentaUpdate,
+    _usuario: dict[str, Any] = Depends(permiso_ventas),
+):
     """Actualiza una venta existente."""
     caso_uso = ActualizarVenta()
     try:
@@ -112,7 +132,11 @@ def actualizar_venta(venta_id: int, datos: VentaUpdate):
 
 
 @router.patch("/{venta_id}/estado", response_model=VentaResponse, status_code=status.HTTP_200_OK)
-def cambiar_estado(venta_id: int, datos: VentaEstadoUpdate):
+def cambiar_estado(
+    venta_id: int,
+    datos: VentaEstadoUpdate,
+    _usuario: dict[str, Any] = Depends(permiso_ventas),
+):
     """Cambia el estado de una venta."""
     caso_uso = CambiarEstadoVenta()
     try:
@@ -134,7 +158,10 @@ def cambiar_estado(venta_id: int, datos: VentaEstadoUpdate):
 
 
 @router.delete("/{venta_id}", status_code=status.HTTP_204_NO_CONTENT)
-def eliminar_venta(venta_id: int):
+def eliminar_venta(
+    venta_id: int,
+    _usuario: dict[str, Any] = Depends(permiso_ventas),
+):
     """Cancela una venta por su ID (solo permitido si fue realizada por Administrador)."""
     caso_uso = EliminarVenta()
     try:

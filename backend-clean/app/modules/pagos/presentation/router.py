@@ -5,8 +5,9 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request, status  # type: ignore
+from fastapi import APIRouter, Depends, HTTPException, Request, status  # type: ignore
 
+from app.modules.accesos.presentation.dependencies import exigir_permiso
 from app.modules.pagos.application.schemas import (
     CrearPreferenciaMPRequest,
     CrearPreferenciaMPResponse,
@@ -25,6 +26,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/pagos/mercadopago", tags=["Pagos - Mercado Pago"])
 
+permiso_ventas = exigir_permiso("Ventas")
+
 
 @router.post(
     "/crear",
@@ -34,6 +37,7 @@ router = APIRouter(prefix="/pagos/mercadopago", tags=["Pagos - Mercado Pago"])
 )
 def crear_preferencia_mercadopago(
     datos: CrearPreferenciaMPRequest,
+    _usuario: dict[str, Any] = Depends(permiso_ventas),
 ) -> CrearPreferenciaMPResponse:
     """Crea una preferencia Checkout Pro en modo prueba vinculada por external_reference al ID de la venta."""
     servicio = MercadoPagoService()

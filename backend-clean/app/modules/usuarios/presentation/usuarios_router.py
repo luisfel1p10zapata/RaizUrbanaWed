@@ -1,6 +1,9 @@
 """Controlador / Router de presentación para la gestión de usuarios."""
-from fastapi import APIRouter, HTTPException, Query, status # type: ignore
+from typing import Any
 
+from fastapi import APIRouter, Depends, HTTPException, Query, status # type: ignore
+
+from app.modules.accesos.presentation.dependencies import exigir_permiso
 from app.modules.usuarios.application.actualizar_usuario import ActualizarUsuario
 from app.modules.usuarios.application.activar_usuario import ActivarUsuario
 from app.modules.usuarios.application.asignar_rol_usuario import AsignarRolUsuario
@@ -33,6 +36,8 @@ from app.modules.usuarios.domain.exceptions import (
 
 router = APIRouter(prefix="/usuarios", tags=["Usuarios"])
 
+permiso_usuarios = exigir_permiso("Usuarios")
+
 
 @router.get("", response_model=UsuarioPagina, status_code=status.HTTP_200_OK)
 def listar_usuarios(
@@ -41,6 +46,7 @@ def listar_usuarios(
     estado: EstadoUsuario | None = Query(default=None, description="Filtrar por estado"),
     page: int = Query(default=1, ge=1, description="Número de página"),
     page_size: int = Query(default=8, ge=1, le=100, alias="pageSize", description="Registros por página"),
+    _usuario: dict[str, Any] = Depends(permiso_usuarios),
 ):
     """Obtiene la lista paginada de usuarios con soporte de filtros."""
     filtros = UsuarioFiltros(
@@ -55,7 +61,10 @@ def listar_usuarios(
 
 
 @router.post("", response_model=UsuarioResponse, status_code=status.HTTP_201_CREATED)
-def registrar_usuario(datos: UsuarioCreate):
+def registrar_usuario(
+    datos: UsuarioCreate,
+    _usuario: dict[str, Any] = Depends(permiso_usuarios),
+):
     """Registra un nuevo usuario con hashing seguro de contraseña."""
     caso_uso = RegistrarUsuario()
     try:
@@ -83,7 +92,9 @@ def registrar_usuario(datos: UsuarioCreate):
 
 
 @router.get("/auxiliares", response_model=UsuariosAuxiliaresResponse, status_code=status.HTTP_200_OK)
-def obtener_auxiliares_usuarios():
+def obtener_auxiliares_usuarios(
+    _usuario: dict[str, Any] = Depends(permiso_usuarios),
+):
     """Obtiene los catálogos activos desde PostgreSQL (tb_roles y tb_tipodoc) para registrar y editar usuarios."""
     datos = UsuarioRepository().obtener_auxiliares()
     return UsuariosAuxiliaresResponse(**datos)
@@ -121,7 +132,10 @@ def activar_usuario(datos: ActivarUsuarioRequest):
 
 
 @router.get("/{usuario_id}", response_model=UsuarioResponse, status_code=status.HTTP_200_OK)
-def obtener_usuario(usuario_id: int):
+def obtener_usuario(
+    usuario_id: int,
+    _usuario: dict[str, Any] = Depends(permiso_usuarios),
+):
     """Obtiene el detalle de un usuario por su ID."""
     caso_uso = ObtenerUsuario()
     try:
@@ -140,7 +154,11 @@ def obtener_usuario(usuario_id: int):
 
 @router.put("/{usuario_id}", response_model=UsuarioResponse, status_code=status.HTTP_200_OK)
 @router.patch("/{usuario_id}", response_model=UsuarioResponse, status_code=status.HTTP_200_OK)
-def actualizar_usuario(usuario_id: int, datos: UsuarioUpdate):
+def actualizar_usuario(
+    usuario_id: int,
+    datos: UsuarioUpdate,
+    _usuario: dict[str, Any] = Depends(permiso_usuarios),
+):
     """Actualiza la información de un usuario."""
     caso_uso = ActualizarUsuario()
     try:
@@ -173,7 +191,11 @@ def actualizar_usuario(usuario_id: int, datos: UsuarioUpdate):
 
 
 @router.patch("/{usuario_id}/rol", response_model=UsuarioResponse, status_code=status.HTTP_200_OK)
-def asignar_rol(usuario_id: int, datos: AsignarRolRequest):
+def asignar_rol(
+    usuario_id: int,
+    datos: AsignarRolRequest,
+    _usuario: dict[str, Any] = Depends(permiso_usuarios),
+):
     """Asigna o reemplaza el rol de un usuario existente."""
     caso_uso = AsignarRolUsuario()
     try:
@@ -201,7 +223,10 @@ def asignar_rol(usuario_id: int, datos: AsignarRolRequest):
 
 
 @router.delete("/{usuario_id}", status_code=status.HTTP_204_NO_CONTENT)
-def eliminar_usuario(usuario_id: int):
+def eliminar_usuario(
+    usuario_id: int,
+    _usuario: dict[str, Any] = Depends(permiso_usuarios),
+):
     """Elimina un usuario por su ID."""
     caso_uso = EliminarUsuario()
     try:

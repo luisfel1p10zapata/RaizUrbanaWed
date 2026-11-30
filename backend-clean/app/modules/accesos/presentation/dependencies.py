@@ -71,7 +71,7 @@ def exigir_permiso(
     ) -> dict[str, Any]:
         permisos = usuario.get("permisos", [])
 
-        if permiso not in permisos:
+        if permiso not in permisos and "Acceso Total" not in permisos:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="No tienes permiso para realizar esta acción.",
