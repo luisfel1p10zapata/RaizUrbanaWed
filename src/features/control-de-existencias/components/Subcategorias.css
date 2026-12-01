@@ -114,50 +114,8 @@ html[data-theme="dark"] .sub-modal-overlay,
   --sub-shadow: rgba(0, 0, 0, 0.6);
 }
 
-/* =========================================================
-   ENCABEZADO (IGUAL A INSUMOS Y PRODUCTOS)
-   ========================================================= */
-
-.subcategorias-page .sub-page-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: clamp(10px, 1.3vh, 14px);
-}
-
-.subcategorias-page .sub-module-label {
-  display: block;
-  margin-bottom: 3px;
-  color: #9a8c98;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.subcategorias-page .sub-page-header h1 {
-  margin: 0 0 4px;
-  color: var(--sub-text);
-  font-family: var(--sub-title-font);
-  font-size: clamp(23px, 2.2vw, 34px);
-  font-weight: 600;
-  line-height: 1.12;
-}
-
-.subcategorias-page .sub-page-header p {
-  margin: 0;
-  color: var(--sub-text-secondary);
-  font-size: clamp(12px, 0.95vw, 13.5px);
-  line-height: 1.35;
-}
-
-@media (max-width: 480px) {
-  .subcategorias-page .sub-page-header h1 {
-    font-size: 25px;
-  }
-}
+/* Encabezado, contenedor de tabla y responsive: patrón compartido
+   de vistas de listado (src/styles/listview.css). */
 
 /* =========================================================
    BOTONES
@@ -274,63 +232,21 @@ html[data-theme="dark"] .sub-modal-overlay,
   padding: 4px 6px;
 }
 
-/* =========================================================
-   TABLA GLOBAL (SLOT IDÉNTICO A INSUMOS Y PRODUCTOS)
-   ========================================================= */
+/* Filtros secundarios en móvil: apilados a lo ancho, sin desbordarse */
+@media (max-width: 480px) {
+  .subcategorias-page .sub-filtros-estandar {
+    flex-direction: column;
+    align-items: stretch;
+  }
 
-.subcategorias-page .sub-standard-table-slot {
-  width: 100%;
-  min-width: 0;
-}
+  .subcategorias-page .sub-filtro-grupo {
+    justify-content: space-between;
+  }
 
-.subcategorias-page .sub-standard-table-slot .produccion-table-card {
-  width: 100%;
-  border-radius: 12px;
-  --tg-radius: 12px;
-}
-
-.subcategorias-page .sub-standard-table-slot .produccion-table-header {
-  padding: clamp(10px, 1.2vh, 14px) clamp(16px, 1.6vw, 22px);
-}
-
-.subcategorias-page .sub-standard-table-slot .produccion-table-title {
-  font-size: 14.5px;
-}
-
-.subcategorias-page .sub-standard-table-slot .produccion-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.subcategorias-page .sub-standard-table-slot .produccion-table thead th {
-  padding: 11px 14px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-}
-
-.subcategorias-page .sub-standard-table-slot .produccion-table tbody tr:not(.produccion-empty-tr) {
-  height: 54px;
-}
-
-.subcategorias-page .sub-standard-table-slot .produccion-table tbody td {
-  padding: 6px 14px;
-  font-size: 13.5px;
-  vertical-align: middle;
-}
-
-.subcategorias-page .sub-standard-table-slot .produccion-pagination {
-  padding: clamp(9px, 1.1vh, 13px) clamp(16px, 1.6vw, 22px);
-}
-
-.subcategorias-page .sub-standard-table-slot .produccion-pagination-info {
-  font-size: 12.5px;
-}
-
-.subcategorias-page .sub-standard-table-slot button.produccion-pagination-button {
-  min-width: 31px;
-  height: 31px;
-  font-size: 13.5px;
+  .subcategorias-page .sub-filtro-grupo select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
 }
 
 /* =========================================================
@@ -897,4 +813,20 @@ html[data-theme="dark"] .sub-modal-overlay,
   .sub-modal-overlay .sub-custom-modal-footer > * {
     width: 100%;
   }
+}
+
+/* ==================================================================
+   TÍTULO "Gestión de ..." — valores originales del módulo.
+   La tipografía (font-family) es común: src/styles/listview.css.
+   ================================================================== */
+.subcategorias-page .ru-v-title {
+  margin: 0 0 4px;
+  color: var(--sub-text);
+  font-size: clamp(23px, 2.2vw, 34px);
+  font-weight: 600;
+  line-height: 1.12;
+}
+
+@media (max-width: 480px) {
+  .subcategorias-page .ru-v-title { font-size: 25px; }
 }

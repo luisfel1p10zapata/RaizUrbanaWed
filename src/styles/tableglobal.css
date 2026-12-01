@@ -265,9 +265,12 @@
 }
 
 /* ==========================================================================
-   RESPONSIVE
+   RESPONSIVE — Modo tarjeta (tablet y móvil, ≤768px)
+   Cada fila se muestra como tarjeta y cada columna como "ETIQUETA: valor"
+   (la etiqueta sale del atributo data-label que asigna TableGlobal).
+   Breakpoints estándar del panel: ver src/styles/listview.css
    ========================================================================== */
-@media (max-width: 780px) {
+@media (max-width: 768px) {
   .produccion-table-card .produccion-table-header,
   .produccion-table-card .produccion-pagination { padding: 14px 18px; }
 
@@ -311,6 +314,9 @@
   .produccion-table-card .produccion-table tbody td[data-label="Acciones"]::before { display: none; }
   .produccion-table-card .produccion-table tbody td[data-label="Acciones"] > div { justify-content: flex-end; }
 
-  .produccion-table-card .produccion-table-empty { display: table-cell; }
+  .produccion-table-card .produccion-table-empty,
+  .produccion-table-card .produccion-table tbody tr.produccion-empty-tr td { display: block; width: 100%; }
+  .produccion-table-card .produccion-table tbody tr.produccion-empty-tr { border: none; padding: 0; }
   .produccion-table-card .produccion-pagination { justify-content: center; text-align: center; }
+  .produccion-table-card .produccion-pagination-controls { flex-wrap: wrap; justify-content: center; }
 }

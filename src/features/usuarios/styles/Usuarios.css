@@ -7,7 +7,8 @@
      botón de crear usuario.
    - Paginación adaptativa al alto de pantalla con máximo 10 registros.
    - Tarjeta de tabla ajustada exactamente a las filas (sin hueco blanco).
-   - Tabla (.ru-u-table) y avatar (.ru-u-avatar) aislados de Dashboard.css.
+   - Tabla con TableGlobal (patrón compartido en src/styles/listview.css)
+     y avatar (.ru-u-avatar) aislado de Dashboard.css.
    ================================================================== */
 
 /* ============ 1. DESIGN TOKENS — MODO CLARO ============ */
@@ -136,45 +137,6 @@
   padding: 0;
 }
 
-/* ============ 4. ENCABEZADO EDITORIAL ============ */
-.ru-u-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  margin-bottom: clamp(10px, 1.4vh, 16px);
-  gap: 16px;
-  flex-shrink: 0;
-}
-
-.ru-u-header-info {
-  min-width: 0;
-}
-
-.ru-usuarios-root .ru-eyebrow {
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--accent);
-  font-weight: 600;
-  margin-bottom: 3px;
-}
-
-.ru-u-title {
-  font-family: var(--font-logo);
-  font-weight: 600;
-  font-size: clamp(23px, 2.2vw, 34px);
-  line-height: 1.12;
-  color: var(--primary);
-  margin: 0 0 4px 0;
-}
-
-.ru-u-subtitle {
-  font-size: clamp(12px, 0.95vw, 13.5px);
-  color: var(--secondary);
-  margin: 0;
-  line-height: 1.35;
-}
-
 .ru-btn-primary { font-family: var(--font-ui); }
 
 /* Select usado dentro de los modales de Usuarios */
@@ -188,180 +150,33 @@
   cursor: pointer;
 }
 
-/* ============ 5. CONTENEDOR DE TABLA SIN HUECO BLANCO INFERIOR ============ */
-.ru-table-slot {
-  flex: 1 1 auto;
-  min-height: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.ru-usuarios-root .ru-card,
-.ru-usuarios-root .ru-list-card {
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  box-shadow: var(--shadow-card);
-}
-
-.ru-usuarios-root .ru-list-card {
-  padding: 0;
-  margin-top: 0;
-  flex: 0 1 auto;
-  max-height: 100%;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.ru-list-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: clamp(11px, 1.3vh, 15px) clamp(16px, 1.6vw, 22px);
-  background-color: var(--card-bg);
-  border-bottom: 1px solid var(--card-border);
-  flex-shrink: 0;
-  gap: 10px;
-}
-
-.ru-list-title {
-  font-size: 14.5px;
-  font-weight: 600;
-  color: var(--primary);
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-
-.ru-list-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--pill-bg);
-  color: var(--secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.ru-count-badge {
-  background: var(--pill-bg);
-  color: var(--pill-text);
-  border: 1px solid var(--card-border);
-  font-size: 11.5px;
-  font-weight: 700;
-  padding: 2px 9px;
-  border-radius: 999px;
-  flex-shrink: 0;
-}
-
-.ru-page-of {
-  font-size: 12px;
-  font-weight: 500;
+/* ============ 4-6. ENCABEZADO Y TABLA (patrón compartido) ============
+   Encabezado (.ru-v-header), contenedor de la tabla (.ru-v-table-slot),
+   alto uniforme de fila y modo tarjeta: src/styles/listview.css.
+   Aquí solo quedan los detalles propios de las columnas de Usuarios. */
+.ru-usuarios-root .produccion-table tbody td:first-child {
   color: var(--muted-text);
-  white-space: nowrap;
-}
-
-/* ============ 6. TABLA ADAPTATIVA (.ru-u-table aislada de Dashboard.css) ============ */
-.ru-usuarios-root .ru-table-container {
-  flex: 0 1 auto;
-  min-height: 0;
-  width: 100%;
-  overflow: hidden;
-  background: var(--card-bg);
-}
-
-.ru-u-table {
-  width: 100%;
-  min-width: 0;
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 0;
-  background-color: var(--card-bg);
-}
-
-.ru-u-table thead th {
-  text-align: left;
-  font-size: 11px;
-  letter-spacing: 0.08em;
   font-weight: 600;
-  text-transform: uppercase;
-  color: var(--label-text);
-  background: var(--thead-bg);
-  padding: 11px 12px;
-  border-bottom: 1px solid var(--card-border);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow: visible;
 }
 
-.ru-u-table thead th:first-child { padding-left: 20px; padding-right: 10px; }
-.ru-u-table thead th:last-child  { padding-right: 20px; text-align: center; }
-
-.ru-u-table tbody tr {
-  height: var(--ru-row-h, 54px);
-  transition: background-color 0.14s ease;
+.ru-usuarios-root .produccion-table tbody tr:hover td {
+  background: var(--row-hover);
 }
-
-.ru-u-table tbody tr.ru-empty-tr {
-  height: auto;
-}
-
-.ru-u-table tbody td {
-  text-align: left;
-  padding: 0 14px;
-  height: var(--ru-row-h, 54px);
-  box-sizing: border-box;
-  border-bottom: 1px solid var(--divider);
-  font-size: 13.5px;
-  color: var(--primary);
-  background-color: var(--card-bg);
-  vertical-align: middle;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: background-color 0.14s ease;
-}
-
-.ru-u-table tbody tr.ru-empty-tr td {
-  height: auto;
-  padding: 36px 20px;
-}
-
-.ru-u-table tbody td:first-child { padding-left: 20px; padding-right: 10px; color: var(--muted-text); font-weight: 600; overflow: visible; }
-.ru-u-table tbody td:last-child  { padding-right: 20px; text-align: center; overflow: visible; }
-.ru-u-table tbody tr:last-child td { border-bottom: 1px solid transparent; }
-.ru-u-table tbody tr:hover td { background: var(--row-hover); }
 
 /* Proporciones de columnas en escritorio (> 1420px: 8 columnas completas sin cortes) */
-.ru-u-table .ru-col-id       { width: 86px; }
-.ru-u-table .ru-col-doc      { width: 160px; }
-.ru-u-table .ru-col-user     { width: auto; }
-.ru-u-table .ru-col-tel      { width: 126px; font-variant-numeric: tabular-nums; }
-.ru-u-table .ru-col-rol      { width: 148px; }
-.ru-u-table .ru-col-estado   { width: 120px; }
-.ru-u-table .ru-col-fecha    { width: 138px; font-variant-numeric: tabular-nums; }
-.ru-u-table .ru-col-acciones { width: 140px; }
+.ru-usuarios-root .produccion-table .ru-col-id       { width: 86px; }
+.ru-usuarios-root .produccion-table .ru-col-doc      { width: 160px; }
+.ru-usuarios-root .produccion-table .ru-col-user     { width: auto; }
+.ru-usuarios-root .produccion-table .ru-col-tel      { width: 126px; font-variant-numeric: tabular-nums; }
+.ru-usuarios-root .produccion-table .ru-col-rol      { width: 148px; }
+.ru-usuarios-root .produccion-table .ru-col-estado   { width: 120px; }
+.ru-usuarios-root .produccion-table .ru-col-fecha    { width: 138px; font-variant-numeric: tabular-nums; }
+.ru-usuarios-root .produccion-table .ru-col-acciones { width: 140px; }
 
-.ru-u-table .ru-col-id .ru-badge-id {
+.ru-usuarios-root .produccion-table .ru-col-id .ru-badge-id {
   overflow: visible;
   text-overflow: clip;
-}
-
-/* Sin datos */
-.ru-no-data,
-.ru-empty-row td {
-  text-align: center !important;
-  color: var(--muted-text);
-  background-color: var(--card-bg);
-  padding: 36px 20px !important;
-  font-size: 13.5px;
 }
 
 /* ---------- Celdas ---------- */
@@ -521,60 +336,6 @@
   pointer-events: auto;
 }
 
-/* ============ 7. PAGINACIÓN COMPACTA ============ */
-.ru-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: clamp(10px, 1.2vh, 14px) clamp(16px, 1.6vw, 22px);
-  border-top: 1px solid var(--divider);
-  flex-wrap: nowrap;
-  gap: 10px;
-  flex-shrink: 0;
-  background: var(--card-bg);
-}
-
-.ru-pagination-info {
-  font-size: 12.5px;
-  color: var(--muted-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ru-pagination-controls {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-}
-
-.ru-page-btn {
-  min-width: 31px;
-  height: 31px;
-  border-radius: 8px;
-  border: 1px solid var(--card-border);
-  background: var(--card-bg);
-  color: var(--secondary);
-  font-family: var(--font-ui);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 8px;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-.ru-page-btn:hover:not(:disabled):not(.active) { background: var(--pill-bg); border-color: var(--soft); }
-.ru-page-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-.ru-page-btn.active {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--card-bg);
-  box-shadow: 0 2px 6px rgba(34, 34, 59, 0.18);
-}
-
 /* Pantallas altas (> 860px): aprovechar el espacio con avatares y texto más cómodos */
 @media (min-height: 860px) and (min-width: 769px) {
   .ru-u-avatar {
@@ -591,59 +352,8 @@
   .ru-status { font-size: 12px; padding: 4px 11px; }
 }
 
-/* ============ 8. ADAPTACIÓN A PANTALLAS DE MENOR ALTURA (1366x768, 1280x720) ============ */
+/* ============ 8. PORTÁTILES DE POCO ALTO (<= 780px de alto) ============ */
 @media (max-height: 780px) and (min-width: 769px) {
-  .admin-content:has(.ru-usuarios-root) {
-    padding: 10px 18px;
-  }
-
-  .ru-u-header {
-    margin-bottom: 8px;
-    gap: 10px;
-  }
-
-  .ru-usuarios-root .ru-eyebrow {
-    font-size: 10px;
-    margin-bottom: 1px;
-  }
-
-  .ru-u-title {
-    font-size: clamp(20px, 1.9vw, 26px);
-    margin-bottom: 2px;
-  }
-
-  .ru-u-subtitle {
-    font-size: 12px;
-  }
-
-  .ru-list-head {
-    padding: 8px 16px;
-  }
-
-  .ru-list-icon { width: 24px; height: 24px; }
-  .ru-list-title { font-size: 13.5px; }
-
-  .ru-u-table thead th {
-    padding: 8px 10px;
-    font-size: 10.5px;
-  }
-
-  .ru-u-table thead th:first-child,
-  .ru-u-table tbody td:first-child { padding-left: 14px; }
-  .ru-u-table thead th:last-child,
-  .ru-u-table tbody td:last-child  { padding-right: 14px; }
-
-  .ru-u-table tbody tr {
-    height: var(--ru-row-h, 46px);
-  }
-
-  .ru-u-table tbody td {
-    padding: 0 10px;
-    height: var(--ru-row-h, 46px);
-    box-sizing: border-box;
-    font-size: 12.5px;
-  }
-
   .ru-u-avatar {
     width: 30px;
     height: 30px;
@@ -656,120 +366,50 @@
   .ru-badge-id { font-size: 11px; padding: 2px 6px; }
   .ru-role-pill { font-size: 11px; padding: 2px 8px; }
   .ru-status { font-size: 11px; padding: 2px 8px; }
-
-  .ru-pagination {
-    padding: 8px 16px;
-  }
-
-  .ru-pagination-info { font-size: 12px; }
-  .ru-page-btn { min-width: 28px; height: 28px; font-size: 12px; }
 }
 
-/* Salvaguarda en alturas extremas (< 520px) */
-@media (max-height: 519px) {
-  .ru-usuarios-root .ru-table-container {
-    overflow-y: auto;
-  }
-}
-
-/* ============ 9. COLUMNAS ADAPTATIVAS POR ANCHO DE PANTALLA ============ */
+/* ============ 9. COLUMNAS ADAPTATIVAS (solo en modo tabla, >= 769px) ============
+   En tablet y móvil (<= 768px) la tabla pasa a tarjetas y se muestran todas
+   las columnas (src/styles/listview.css). */
 
 /* <= 1420px (portátiles 1366x768, 1280x720): ocultar Fecha Registro (7 columnas) */
-@media (max-width: 1420px) {
-  .ru-u-table .ru-col-fecha {
-    display: none;
+@media (max-width: 1420px) and (min-width: 769px) {
+  .ru-usuarios-root .produccion-table .ru-col-fecha {
+    display: none !important;
   }
-  .ru-u-table .ru-col-id       { width: 78px; }
-  .ru-u-table .ru-col-doc      { width: 152px; }
-  .ru-u-table .ru-col-tel      { width: 120px; }
-  .ru-u-table .ru-col-rol      { width: 140px; }
-  .ru-u-table .ru-col-estado   { width: 114px; }
-  .ru-u-table .ru-col-acciones { width: 132px; }
+  .ru-usuarios-root .produccion-table .ru-col-id       { width: 78px; }
+  .ru-usuarios-root .produccion-table .ru-col-doc      { width: 152px; }
+  .ru-usuarios-root .produccion-table .ru-col-tel      { width: 120px; }
+  .ru-usuarios-root .produccion-table .ru-col-rol      { width: 140px; }
+  .ru-usuarios-root .produccion-table .ru-col-estado   { width: 114px; }
+  .ru-usuarios-root .produccion-table .ru-col-acciones { width: 132px; }
 }
 
 /* <= 1220px (pantallas medianas / zoom 150%): ocultar Teléfono e ID (5 columnas clave) */
-@media (max-width: 1220px) {
-  .ru-u-table .ru-col-tel,
-  .ru-u-table .ru-col-id {
-    display: none;
+@media (max-width: 1220px) and (min-width: 769px) {
+  .ru-usuarios-root .produccion-table .ru-col-tel,
+  .ru-usuarios-root .produccion-table .ru-col-id {
+    display: none !important;
   }
-  .ru-u-table .ru-col-doc      { width: 148px; padding-left: 18px !important; }
-  .ru-u-table .ru-col-rol      { width: 138px; }
-  .ru-u-table .ru-col-estado   { width: 112px; }
-  .ru-u-table .ru-col-acciones { width: 130px; }
-}
-
-/* Sincronización con AdminSidebar (769px - 1024px: sidebar de 226px / 72px colapsado) */
-@media (max-width: 1024px) and (min-width: 769px) {
-  .admin-content:has(.ru-usuarios-root) {
-    margin-left: 226px !important;
-  }
-
-  .admin-layout.sidebar-collapsed .admin-content:has(.ru-usuarios-root) {
-    margin-left: 72px !important;
-  }
+  .ru-usuarios-root .produccion-table .ru-col-doc      { width: 148px; padding-left: 18px !important; }
+  .ru-usuarios-root .produccion-table .ru-col-rol      { width: 138px; }
+  .ru-usuarios-root .produccion-table .ru-col-estado   { width: 112px; }
+  .ru-usuarios-root .produccion-table .ru-col-acciones { width: 130px; }
 }
 
 /* <= 1080px (tablet horizontal / ventana dividida): ocultar Documento (4 columnas esenciales) */
-@media (max-width: 1080px) {
-  .ru-u-table .ru-col-doc {
-    display: none;
+@media (max-width: 1080px) and (min-width: 769px) {
+  .ru-usuarios-root .produccion-table .ru-col-doc {
+    display: none !important;
   }
-  .ru-u-table .ru-col-user     { padding-left: 16px !important; }
-  .ru-u-table .ru-col-rol      { width: 132px; }
-  .ru-u-table .ru-col-estado   { width: 108px; }
-  .ru-u-table .ru-col-acciones { width: 126px; }
+  .ru-usuarios-root .produccion-table .ru-col-user     { padding-left: 16px !important; }
+  .ru-usuarios-root .produccion-table .ru-col-rol      { width: 132px; }
+  .ru-usuarios-root .produccion-table .ru-col-estado   { width: 108px; }
+  .ru-usuarios-root .produccion-table .ru-col-acciones { width: 126px; }
 }
 
-/* <= 768px (AdminSidebar pasa a barra superior fija de 64px) */
-@media (max-width: 768px) {
-  .admin-content:has(.ru-usuarios-root) {
-    margin-left: 0 !important;
-    padding: 76px 14px 16px !important;
-    min-height: 100dvh;
-    height: auto;
-    overflow-x: hidden;
-  }
-
-  .admin-layout.sidebar-collapsed .admin-content:has(.ru-usuarios-root) {
-    margin-left: 0 !important;
-  }
-
-  .ru-usuarios-root {
-    min-height: 0 !important;
-  }
-
-  .ru-u-title { font-size: 24px; }
-  .ru-u-subtitle { font-size: 12.5px; }
-
-  .ru-u-table thead th { padding: 8px 8px; }
-  .ru-u-table tbody tr { height: 52px; }
-  .ru-u-table tbody td { padding: 0 8px; height: 52px; }
-  .ru-u-table thead th:last-child,
-  .ru-u-table tbody td:last-child { padding-right: 12px; }
-}
-
-/* <= 580px (móvil): mostrar solo lo más importante -> Usuario (+ rol inline), Estado y Acciones */
-@media (max-width: 580px) {
-  .admin-content:has(.ru-usuarios-root) {
-    padding: 74px 10px 14px !important;
-  }
-
-  .ru-u-table .ru-col-rol {
-    display: none;
-  }
-
-  .ru-u-table .ru-col-user {
-    padding-left: 12px !important;
-  }
-
-  .ru-inline-rol {
-    display: inline;
-  }
-
-  .ru-u-table .ru-col-estado   { width: 92px; }
-  .ru-u-table .ru-col-acciones { width: 102px; }
-
+/* Móvil (<= 480px): avatar y textos compactos dentro de la tarjeta */
+@media (max-width: 480px) {
   .ru-u-avatar {
     width: 28px;
     height: 28px;
@@ -780,30 +420,31 @@
   .ru-user-cell { gap: 8px; }
   .ru-user-name { font-size: 12.5px; }
   .ru-user-phone { font-size: 11px; }
+}
 
-  .ru-status {
-    font-size: 10.5px;
-    padding: 2px 7px;
-    gap: 4px;
+/* ==================================================================
+   TÍTULO "Gestión de ..." — valores originales del módulo.
+   La tipografía (font-family) es común: src/styles/listview.css.
+   ================================================================== */
+.ru-usuarios-root .ru-v-title {
+  font-weight: 600;
+  font-size: clamp(23px, 2.2vw, 34px);
+  line-height: 1.12;
+  color: var(--primary);
+  margin: 0 0 4px 0;
+}
+
+@media (max-height: 780px) and (min-width: 769px) {
+  .ru-usuarios-root .ru-v-title {
+    font-size: clamp(20px, 1.9vw, 26px);
+    margin-bottom: 2px;
   }
-  .ru-status .dot { width: 5px; height: 5px; }
+}
 
-  .ru-usuarios-root .ru-actions { gap: 2px !important; }
-  .ru-usuarios-root .ru-icon-btn { min-width: 24px; min-height: 24px; padding: 3px !important; }
-
-  .ru-pagination {
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
-  }
-
-  .ru-page-btn { min-width: 28px; height: 28px; font-size: 12px; }
+@media (max-width: 768px) {
+  .ru-usuarios-root .ru-v-title { font-size: 24px; }
 }
 
 @media (max-width: 380px) {
-  .ru-u-title { font-size: 21px; }
-  .ru-u-avatar { display: none; }
-  .ru-u-table .ru-col-estado   { width: 82px; }
-  .ru-u-table .ru-col-acciones { width: 92px; }
+  .ru-usuarios-root .ru-v-title { font-size: 21px; }
 }

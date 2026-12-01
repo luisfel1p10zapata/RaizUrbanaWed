@@ -531,8 +531,8 @@ export default function Produccion() {
   );
 
   return (
-    <div className="ru-root ru-produccion-root">
-      <div className="ru-produccion-page">
+    <div className="ru-root ru-list-view ru-produccion-root">
+      <div className="ru-list-page ru-produccion-page">
         {/* Notificación Toast */}
         {alert && (
           <AppAlert

@@ -11,7 +11,6 @@
 @import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap");
 
 
-
 .compras-page,
 
 .compras-modal-backdrop {
@@ -67,7 +66,6 @@
 }
 
 
-
 /* ------------------------------------------------------------------ */
 
 /* MODO OSCURO                                                        */
@@ -118,7 +116,6 @@
   --dark-hover: #5B6082;
 
 
-
   --green-bg: rgba(34, 197, 94, 0.12); --green-fg: #4ade80; --green-bd: rgba(34, 197, 94, 0.3);
 
   --blue-bg: rgba(59, 130, 246, 0.12); --blue-fg: #60a5fa; --blue-bd: rgba(59, 130, 246, 0.3);
@@ -130,13 +127,11 @@
   --gray-bg: rgba(154, 140, 152, 0.14); --gray-fg: #C9ADA7; --gray-bd: rgba(154, 140, 152, 0.25);
 
 
-
   --photo1: rgba(66, 135, 255, 0.14); --photo2: rgba(240, 100, 190, 0.14);
 
   --photo3: rgba(160, 100, 240, 0.14); --photo4: rgba(201, 173, 167, 0.16);
 
 }
-
 
 
 .compras-page {
@@ -164,7 +159,6 @@
 .compras-page h1 { margin: 0; }
 
 
-
 /* ---------------- Header ---------------- */
 
 .compras-page-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 28px; flex-wrap: wrap; gap: 16px; }
@@ -176,7 +170,6 @@
 .compras-page-header p { margin: 5px 0 0; font-size: 14.5px; color: var(--ink-soft); }
 
 .header-register-button { padding: 15px 28px; font-size: 14.5px; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; border-radius: 10px; min-width: 0; min-height: 0; }
-
 
 
 /* ---------------- Buttons ---------------- */
@@ -204,7 +197,6 @@
 :is(.compras-page, .compras-modal-backdrop) :is(.primary-button, .secondary-button, .danger-button):disabled { opacity: .45; cursor: not-allowed; }
 
 
-
 .primary-button { background: var(--dark); border-color: var(--dark); color: #fff; }
 
 .primary-button:hover:not(:disabled) { background: var(--dark-hover); }
@@ -224,11 +216,9 @@
 }
 
 
-
 .compras-page .outline-button { background: transparent; border: 1px solid var(--dark); color: var(--dark); }
 
 .compras-page .ghost-button { background: transparent; border: 0; color: var(--ink); }
-
 
 
 .icon-button { background: none; border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border-radius: 7px; color: var(--ink); flex-shrink: 0; }
@@ -236,7 +226,6 @@
 .icon-button svg { width: 18px; height: 18px; }
 
 .icon-button:hover { background: var(--hover-bg); }
-
 
 
 /* ---------------- KPI cards ---------------- */
@@ -264,7 +253,6 @@
 .compras-page .negative { color: var(--red-fg); }
 
 
-
 /* ---------------- Filters ---------------- */
 
 .filters-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 22px; overflow: hidden; box-shadow: none; }
@@ -274,7 +262,6 @@
 .filters-title svg { width: 17px; height: 17px; color: var(--ink); flex-shrink: 0; }
 
 .filters-row { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, .78fr) minmax(0, .9fr) minmax(0, .82fr) minmax(0, .78fr) auto; gap: 12px; padding: 24px 26px; min-width: 0; align-items: center; }
-
 
 
 .search-control,
@@ -310,7 +297,6 @@
 .clear-filters { border: 0; background: transparent; color: var(--red-fg); font-size: 14px; font-weight: 600; cursor: pointer; padding: 12px 8px; white-space: nowrap; }
 
 
-
 /* ---------------- Table ---------------- */
 
 .table-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 22px; overflow: hidden; box-shadow: none; }
@@ -324,9 +310,7 @@
 .table-card-header > span { margin-left: auto; font-size: 13px; color: var(--muted); }
 
 
-
 :is(.compras-page) .count-pill { display: inline-flex; align-items: center; justify-content: center; background: var(--soft-bg); color: var(--ink); font-size: 12px; font-weight: 600; padding: 2px 9px; min-width: 0; height: auto; border-radius: 999px; }
-
 
 
 .purchase-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -352,7 +336,6 @@
 .purchase-table th:last-child, .purchase-table td:last-child { width: 112px; min-width: 112px; }
 
 
-
 .purchase-photo { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; color: var(--ink); }
 
 .photo-1 { background: var(--photo1); }
@@ -362,7 +345,6 @@
 .photo-3 { background: var(--photo3); }
 
 .photo-4 { background: var(--photo4); }
-
 
 
 .id-pill { display: inline-flex; background: var(--soft-bg); border: 1px solid var(--id-border); border-radius: 6px; padding: 4px 10px; font-size: 12.5px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
@@ -376,7 +358,6 @@
 .payment-cell { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: 14px; }
 
 .payment-cell svg { width: 16px; height: 16px; }
-
 
 
 /* ---------------- Badges de estado ---------------- */
@@ -414,7 +395,6 @@
 .status-dot.annulled  { color: #f0616d; }
 
 
-
 /* ---------------- Acciones de fila ---------------- */
 
 .actions-cell { display: flex; gap: 4px; align-items: center; justify-content: center; flex-wrap: nowrap; min-width: 112px; white-space: nowrap; }
@@ -428,7 +408,6 @@
 .actions-cell button:nth-child(2) { color: #f0a020; }
 
 .actions-cell .delete-action { color: var(--red-fg); }
-
 
 
 /* ---------------- Footer + paginación ---------------- */
@@ -448,7 +427,6 @@
 .current-page { background: var(--dark) !important; color: #fff; font-weight: 600; cursor: default; }
 
 
-
 /* ---------------- Tabla vacía ---------------- */
 
 .table-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 220px; padding: 34px 0; color: var(--muted); text-align: center; }
@@ -456,7 +434,6 @@
 .table-empty strong { font-size: 14.5px; color: var(--ink); }
 
 .table-empty span { font-size: 13px; }
-
 
 
 /* ---------------- Modal shell ---------------- */
@@ -472,7 +449,6 @@
 .status-modal { max-width: 460px; }
 
 .delete-modal { max-width: 460px; }
-
 
 
 .compras-modal-header { display: flex; justify-content: space-between; align-items: flex-start; padding: 26px 30px 18px; gap: 12px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
@@ -492,7 +468,6 @@
 .compras-modal-footer > * { flex: 1; min-width: 120px; }
 
 
-
 /* ---------------- Secciones y formularios ---------------- */
 
 .section-divider { display: flex; align-items: center; gap: 12px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 20px 0 13px; }
@@ -506,7 +481,6 @@
 .form-section + .form-section { margin-top: 20px; }
 
 
-
 .compras-modal .form-grid { display: grid; gap: 13px; margin-bottom: 13px; }
 
 .compras-modal .form-grid-2 { grid-template-columns: 1fr 1fr; }
@@ -518,7 +492,6 @@
 
 .compras-modal .form-grid label > span,
 .product-editor label > span { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
-
 
 
 .compras-modal .form-grid input,
@@ -536,13 +509,11 @@
 .compras-modal input::placeholder { color: var(--placeholder); }
 
 
-
 .input-with-icon { position: relative; }
 
 .input-with-icon input { padding-right: 40px; }
 
 .input-with-icon svg { position: absolute; top: 50%; transform: translateY(-50%); right: 14px; width: 16px; height: 16px; color: var(--ink); pointer-events: none; }
-
 
 
 /* ---------------- Editor de productos ---------------- */
@@ -563,9 +534,7 @@
 .compras-editing-banner { display: flex; align-items: center; gap: 8px; padding: 10px 14px; margin: 14px 0 6px; border-radius: 8px; background: rgba(59, 130, 246, 0.08); border: 1px solid var(--blue-bd); color: var(--blue-fg); font-size: 12.5px; font-weight: 600; }
 
 
-
 .empty-products { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 96px; border: 1px dashed var(--border); border-radius: 10px; color: var(--muted); font-size: 13.5px; text-align: center; }
-
 
 
 .products-added { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--panel); }
@@ -611,13 +580,11 @@
 .danger-icon:hover { background: var(--hover-bg); }
 
 
-
 .products-total,
 .detail-total { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; padding: 14px 18px; background: var(--soft-bg); color: var(--ink); font-size: 13.5px; font-weight: 700; min-height: 0; border-top: 1px solid var(--border); }
 
 .products-total span:last-child,
 .detail-total span:last-child { font-size: 16px; font-weight: 700; }
-
 
 
 /* ---------------- Detalle de compra ---------------- */
@@ -629,7 +596,6 @@
 .detail-list > div:last-child { border-bottom: none; }
 
 .detail-list strong { color: var(--ink); font-weight: 600; }
-
 
 
 .detail-products { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--panel); }
@@ -654,7 +620,6 @@
 .detail-products-row strong { color: var(--ink); font-weight: 600; }
 
 .detail-products-row div small { padding: 0; background: transparent; font-size: 12px; color: var(--muted); }
-
 
 
 /* ---------------- Cambio de estado ---------------- */
@@ -684,7 +649,6 @@
 :is(:root[data-theme="dark"], [data-theme="dark"], .dark, .dark-mode) .compras-modal :is(input:focus, select:focus) { border-color: var(--ink); box-shadow: 0 0 0 2px rgba(242, 233, 228, 0.12); }
 
 
-
 /* ---------------- Modal eliminar ---------------- */
 
 .delete-content { padding: 24px 30px 8px; text-align: center; }
@@ -696,13 +660,11 @@
 .delete-content p { margin: 0; color: var(--ink-soft); font-size: 14px; line-height: 1.55; }
 
 
-
 /* ==================================================================
 
    RESPONSIVE — SOLO ADAPTACIÓN DE PANTALLA
 
    ================================================================== */
-
 
 
 /* ---------------------------------------------------------------
@@ -722,7 +684,6 @@
   }
 
 
-
   .filters-row {
 
     grid-template-columns: minmax(220px, 1.6fr) repeat(4, minmax(125px, 1fr));
@@ -736,7 +697,6 @@
   }
 
 
-
   .purchase-table {
 
     min-width: 1040px;
@@ -744,7 +704,6 @@
   }
 
 }
-
 
 
 /* ---------------------------------------------------------------
@@ -762,13 +721,11 @@
   }
 
 
-
   .compras-page-header {
 
     gap: 14px;
 
   }
-
 
 
   .compras-page-header h1 {
@@ -778,13 +735,11 @@
   }
 
 
-
   .kpi-grid {
 
     grid-template-columns: repeat(2, minmax(0, 1fr));
 
   }
-
 
 
   .filters-row {
@@ -796,13 +751,11 @@
   }
 
 
-
   .search-control {
 
     grid-column: 1 / -1;
 
   }
-
 
 
   .clear-filters {
@@ -812,13 +765,11 @@
   }
 
 
-
   .purchase-table {
 
     min-width: 1040px;
 
   }
-
 
 
   .compras-modal-backdrop {
@@ -828,7 +779,6 @@
   }
 
 }
-
 
 
 /* ---------------------------------------------------------------
@@ -850,7 +800,6 @@
   }
 
 
-
   .compras-page-header {
 
     flex-direction: column;
@@ -864,13 +813,11 @@
   }
 
 
-
   .module-label {
 
     font-size: 10px;
 
   }
-
 
 
   .compras-page-header h1 {
@@ -880,7 +827,6 @@
   }
 
 
-
   .compras-page-header p {
 
     font-size: 13px;
@@ -888,7 +834,6 @@
     line-height: 1.5;
 
   }
-
 
 
   .header-register-button {
@@ -902,7 +847,6 @@
   }
 
 
-
   .kpi-grid {
 
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -912,13 +856,11 @@
   }
 
 
-
   .kpi-card {
 
     min-width: 0;
 
   }
-
 
 
   .filters-row {
@@ -930,13 +872,11 @@
   }
 
 
-
   .search-control {
 
     grid-column: auto;
 
   }
-
 
 
   .search-control,
@@ -952,13 +892,11 @@
   }
 
 
-
   .clear-filters {
 
     justify-self: start;
 
   }
-
 
 
   .purchase-table-wrap {
@@ -976,13 +914,11 @@
   }
 
 
-
   .purchase-table {
 
     min-width: 920px;
 
   }
-
 
 
   .purchase-table th,
@@ -994,7 +930,6 @@
   }
 
 
-
   .actions-cell {
 
     min-width: 112px;
@@ -1002,7 +937,6 @@
     flex-wrap: nowrap;
 
   }
-
 
 
   .table-card-header {
@@ -1014,7 +948,6 @@
   }
 
 
-
   .table-footer {
 
     flex-wrap: wrap;
@@ -1024,7 +957,6 @@
   }
 
 
-
   .compras-modal-backdrop {
 
     padding: 8px;
@@ -1032,7 +964,6 @@
     align-items: flex-end;
 
   }
-
 
 
   .compras-modal {
@@ -1048,7 +979,6 @@
   }
 
 
-
   .compras-modal-body {
 
     max-height: calc(100vh - 150px);
@@ -1056,13 +986,11 @@
   }
 
 
-
   .compras-modal-footer {
 
     flex-direction: column;
 
   }
-
 
 
   .compras-modal-footer > * {
@@ -1074,7 +1002,6 @@
   }
 
 
-
   .form-grid-2,
 
   .form-grid-3,
@@ -1084,7 +1011,6 @@
     grid-template-columns: 1fr;
 
   }
-
 
 
   .products-added,
@@ -1102,7 +1028,6 @@
 }
 
 
-
 /* ---------------------------------------------------------------
 
    Móvil pequeño
@@ -1118,13 +1043,11 @@
   }
 
 
-
   .kpi-grid {
 
     grid-template-columns: 1fr;
 
   }
-
 
 
   .table-card-header {
@@ -1136,7 +1059,6 @@
   }
 
 
-
   .table-footer {
 
     justify-content: center;
@@ -1144,7 +1066,6 @@
     text-align: center;
 
   }
-
 
 
   .pagination {
@@ -1156,13 +1077,11 @@
   }
 
 
-
   .purchase-table {
 
     min-width: 880px;
 
   }
-
 
 
   .actions-cell {
@@ -1172,7 +1091,6 @@
   }
 
 }
-
 
 
 /* ---------------------------------------------------------------
@@ -1190,13 +1108,11 @@
   }
 
 
-
   .compras-page-header h1 {
 
     font-size: 28px;
 
   }
-
 
 
   .compras-page-header p {
@@ -1206,13 +1122,11 @@
   }
 
 
-
   .kpi-card {
 
     padding: 15px 13px;
 
   }
-
 
 
   .filters-title {
@@ -1224,7 +1138,6 @@
   }
 
 
-
   .filters-row {
 
     padding: 12px 13px;
@@ -1232,13 +1145,11 @@
   }
 
 
-
   .purchase-table {
 
     min-width: 850px;
 
   }
-
 
 
   .purchase-table th {
@@ -1252,7 +1163,6 @@
   }
 
 
-
   .purchase-table td {
 
     padding-left: 12px;
@@ -1264,7 +1174,6 @@
   }
 
 
-
   .actions-cell {
 
     min-width: 106px;
@@ -1272,7 +1181,6 @@
     gap: 3px;
 
   }
-
 
 
   .actions-cell button {
@@ -1286,7 +1194,6 @@
   }
 
 
-
   .actions-cell button svg {
 
     width: 16px;
@@ -1296,13 +1203,11 @@
   }
 
 
-
   .compras-modal-backdrop {
 
     padding: 5px;
 
   }
-
 
 
   .compras-modal {
@@ -1312,7 +1217,6 @@
   }
 
 }
-
 
 
 /* ---------------------------------------------------------------
@@ -1332,13 +1236,11 @@
   }
 
 
-
   .compras-page-header h1 {
 
     font-size: 25px;
 
   }
-
 
 
   .kpi-card {
@@ -1348,7 +1250,6 @@
   }
 
 
-
   .purchase-table {
 
     min-width: 820px;
@@ -1356,13 +1257,11 @@
   }
 
 
-
   .actions-cell {
 
     min-width: 102px;
 
   }
-
 
 
   .actions-cell button {
@@ -1376,7 +1275,6 @@
   }
 
 }
-
 
 
 /* ==================================================================
@@ -1438,18 +1336,7 @@
 }
 
 /* Encabezado editorial idéntico a Ventas */
-.ru-c-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  margin-bottom: clamp(10px, 1.3vh, 14px);
-  gap: 16px;
-  flex-shrink: 0;
-}
 
-.ru-c-header-info {
-  min-width: 0;
-}
 
 .ru-compras-root .ru-eyebrow {
   font-size: 11px;
@@ -1460,21 +1347,6 @@
   margin-bottom: 3px;
 }
 
-.ru-c-title {
-  font-family: var(--font-logo) !important;
-  font-weight: 600;
-  font-size: clamp(23px, 2.2vw, 34px);
-  line-height: 1.12;
-  color: var(--primary);
-  margin: 0 0 4px 0;
-}
-
-.ru-c-subtitle {
-  font-size: clamp(12px, 0.95vw, 13.5px);
-  color: var(--secondary);
-  margin: 0;
-  line-height: 1.35;
-}
 
 /* KPIs compactos idénticos a Ventas (puramente informativos, sin interacción ni selección) */
 .ru-compras-root .ru-kpis-container {
@@ -1537,14 +1409,6 @@
 }
 
 /* Tabla adaptativa uniforme sin scroll (idéntica a Ventas) */
-.ru-c-table-slot {
-  flex: 1 1 auto;
-  min-height: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
 
 .ru-compras-root .produccion-table-card {
   flex: 0 1 auto;
@@ -1847,10 +1711,7 @@
 
 @media (max-height: 780px) and (min-width: 769px) {
   .admin-content:has(.ru-compras-root) { padding: 10px 18px; }
-  .ru-c-header { margin-bottom: 8px; }
   .ru-compras-root .ru-eyebrow { font-size: 10px; margin-bottom: 1px; }
-  .ru-c-title { font-size: clamp(20px, 1.9vw, 26px); margin-bottom: 2px; }
-  .ru-c-subtitle { font-size: 12px; }
 
   .ru-compras-root .ru-kpis-container { gap: 10px; margin-bottom: 8px; }
   .ru-compras-root .ru-kpi-card { padding: 8px 12px; gap: 10px; }
@@ -1890,15 +1751,17 @@
   .ru-compras-root .produccion-table-wrapper { overflow-y: auto; }
 }
 
-/* Columnas adaptativas progresivas sin scroll horizontal ni recortes */
-@media (max-width: 1340px) {
+/* Columnas adaptativas progresivas solo en modo tabla (>= 769px).
+   En tablet y móvil la tabla pasa a tarjetas (src/styles/listview.css)
+   y se muestran todas las columnas. */
+@media (max-width: 1340px) and (min-width: 769px) {
   .ru-compras-root .ru-c-col-foto { display: none !important; }
   .ru-compras-root .ru-c-col-id { padding-left: 18px !important; width: 76px; }
   .ru-compras-root .ru-c-col-pago { width: 194px; }
   .ru-compras-root .ru-c-col-estado { width: 138px; }
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1180px) and (min-width: 769px) {
   .ru-compras-root .ru-c-col-pago { display: none !important; }
   .ru-compras-root .ru-c-col-fecha { width: 110px; }
   .ru-compras-root .ru-c-col-estado { width: 142px; }
@@ -1907,92 +1770,15 @@
 }
 
 @media (max-width: 1024px) and (min-width: 769px) {
-  .admin-content:has(.ru-compras-root) { margin-left: 226px !important; }
-  .admin-layout.sidebar-collapsed .admin-content:has(.ru-compras-root) { margin-left: 72px !important; }
-}
-
-@media (max-width: 1024px) {
   .ru-compras-root .ru-c-col-fecha { display: none !important; }
   .ru-compras-root .ru-c-col-total { width: 128px; }
   .ru-compras-root .ru-c-col-estado { width: 140px; }
   .ru-compras-root .ru-c-col-acciones { width: 116px; }
 }
 
-@media (max-width: 780px) {
-  .admin-content:has(.ru-compras-root) {
-    margin-left: 0 !important;
-    padding: 76px 14px 16px !important;
-    min-height: 100dvh;
-    height: auto;
-    overflow-x: hidden;
-  }
-
-  .admin-layout.sidebar-collapsed .admin-content:has(.ru-compras-root) { margin-left: 0 !important; }
+@media (max-width: 768px) {
   .ru-compras-root.compras-page { min-height: 0 !important; padding: 0 !important; }
-  .ru-c-title { font-size: 24px; }
-  .ru-c-subtitle { font-size: 12.5px; }
-
-  .ru-compras-root .produccion-table-card .produccion-table-wrapper { padding: 0; overflow: hidden; }
-  .ru-compras-root .produccion-table-card .produccion-table { display: table; min-width: 0; }
-  .ru-compras-root .produccion-table-card .produccion-table thead { display: table-header-group; }
-  .ru-compras-root .produccion-table-card .produccion-table tbody { display: table-row-group; }
-  .ru-compras-root .produccion-table-card .produccion-table tbody tr {
-    display: table-row;
-    border: none;
-    border-radius: 0;
-    padding: 0;
-    margin: 0;
-    height: 52px;
-  }
-  .ru-compras-root .produccion-table-card .produccion-table tbody td,
-  .ru-compras-root .produccion-table-card .produccion-table tbody td:first-child,
-  .ru-compras-root .produccion-table-card .produccion-table tbody td:last-child {
-    display: table-cell;
-    height: 52px;
-    padding: 0 8px;
-    border-bottom: 1px solid var(--divider);
-  }
-  .ru-compras-root .produccion-table-card .produccion-table tbody tr:last-child td { border-bottom: 1px solid transparent; }
-  .ru-compras-root .produccion-table-card .produccion-table thead th { padding: 8px 8px; }
-  .ru-compras-root .produccion-table-card .produccion-table thead th:last-child,
-  .ru-compras-root .produccion-table-card .produccion-table tbody td:last-child { padding-right: 12px; text-align: center; }
-  .ru-compras-root .produccion-table-card .produccion-table tbody td::before { display: none !important; }
 }
-
-@media (max-width: 580px) {
-  .admin-content:has(.ru-compras-root) { padding: 74px 10px 14px !important; }
-  .ru-compras-root .ru-kpis-container { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
-  .ru-compras-root .ru-kpi-card { padding: 10px 10px; gap: 8px; }
-  .ru-compras-root .ru-kpi-card:last-child:nth-child(odd) { grid-column: auto; }
-  .ru-compras-root .ru-kpi-icon-box { width: 30px; height: 30px; }
-  .ru-compras-root .ru-kpi-title { font-size: 11px; }
-  .ru-compras-root .ru-kpi-number { font-size: 14.5px; }
-  .ru-compras-root .ru-kpi-label { display: none; }
-
-  .ru-compras-root .ru-c-col-id,
-  .ru-compras-root .ru-c-col-estado { display: none !important; }
-  .ru-c-inline-meta { display: inline; }
-  .ru-compras-root .ru-c-col-proveedor { padding-left: 12px !important; }
-  .ru-compras-root .ru-c-col-total { width: 96px; font-size: 12px; }
-  .ru-compras-root .ru-c-col-acciones { width: 100px; }
-
-  .ru-compras-root .ru-actions { gap: 2px !important; }
-  .ru-compras-root .ru-icon-btn { min-width: 24px; min-height: 24px; padding: 3px !important; }
-
-  .ru-compras-root .produccion-pagination {
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
-  }
-}
-
-@media (max-width: 380px) {
-  .ru-c-title { font-size: 21px; }
-  .ru-compras-root .ru-c-col-total { width: 84px; }
-  .ru-compras-root .ru-c-col-acciones { width: 92px; }
-}
-
 
 
 /* Validaciones instantáneas, compatibles con los estilos existentes */
@@ -2015,7 +1801,6 @@
   cursor: not-allowed;
 
 }
-
 
 
 /* Selector de tipo de compra: respeta los colores del tema activo. */
@@ -2088,4 +1873,30 @@
 
 .contenedor-categorias::-webkit-scrollbar {
   display: none;
+}
+
+/* ==================================================================
+   TÍTULO "Gestión de ..." — valores originales del módulo.
+   La tipografía (font-family) es común: src/styles/listview.css.
+   ================================================================== */
+.ru-compras-root .ru-v-title {
+  font-weight: 600;
+  font-size: clamp(23px, 2.2vw, 34px);
+  line-height: 1.12;
+  color: var(--primary);
+  margin: 0; /* efectivo en el original: lo imponía la regla genérica de h1 del módulo */
+}
+
+@media (max-height: 780px) and (min-width: 769px) {
+  .ru-compras-root .ru-v-title {
+    font-size: clamp(20px, 1.9vw, 26px);
+  }
+}
+
+@media (max-width: 780px) {
+  .ru-compras-root .ru-v-title { font-size: 24px; }
+}
+
+@media (max-width: 380px) {
+  .ru-compras-root .ru-v-title { font-size: 21px; }
 }

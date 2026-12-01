@@ -8,10 +8,11 @@ import {
 } from "../services/usuariosService";
 import {
   Eye, Pencil, UserX, UserCheck, X, Mail, Phone, IdCard,
-  MapPin, ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight,
+  MapPin,
   CheckCircle2, AlertCircle, Users, UserPlus, ShieldCheck, Lock, AlertTriangle
 } from "lucide-react";
 import FiltrarBuscarGlobal from "../../../components/ui/FiltrarBuscarGlobal";
+import TableGlobal from "../../../components/ui/TableGlobal";
 import AppAlert from "../../../components/ui/AppAlert";
 import ConfirmModal from "../../../components/ui/ConfirmModal";
 import {
@@ -40,14 +41,6 @@ const calcularPageSizeInicial = () => {
   const rowH = h <= 780 ? 44 : 50;
   const overhead = h <= 780 ? 258 : 328;
   return Math.max(4, Math.min(MAX_PAGE_SIZE, Math.floor((h - overhead) / rowH)));
-};
-
-const getVisiblePages = (current, total) => {
-  if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
-  let start = Math.max(1, current - 2);
-  let end = Math.min(total, start + 4);
-  if (end - start < 4) start = Math.max(1, end - 4);
-  return Array.from({ length: end - start + 1 }, (_, i) => start + i);
 };
 
 const initials = (nombre) =>
@@ -941,12 +934,12 @@ export default function Usuarios() {
     const slotHeight = Math.floor(slot.getBoundingClientRect().height);
     if (!slotHeight || slotHeight < 180) return;
 
-    const cardEl = slot.querySelector(".ru-list-card");
-    const listHeadEl = slot.querySelector(".ru-list-head");
+    const cardEl = slot.querySelector(".produccion-table-card");
+    const listHeadEl = slot.querySelector(".produccion-table-header");
     const theadEl = slot.querySelector("thead");
-    const paginationEl = slot.querySelector(".ru-pagination");
-    const wrapperEl = slot.querySelector(".ru-table-container");
-    const tableEl = slot.querySelector(".ru-u-table");
+    const paginationEl = slot.querySelector(".produccion-pagination");
+    const wrapperEl = slot.querySelector(".produccion-table-wrapper");
+    const tableEl = slot.querySelector(".produccion-table");
 
     const cardStyle = cardEl ? window.getComputedStyle(cardEl) : null;
     const cardBorders = cardStyle
@@ -1095,7 +1088,6 @@ export default function Usuarios() {
   const pageItems = users;
   const showingFrom = totalRecords === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const showingTo = Math.min(safePage * pageSize, totalRecords);
-  const visiblePages = useMemo(() => getVisiblePages(safePage, totalPages), [safePage, totalPages]);
 
   const activeUser = modal?.userId ? users.find((u) => u.id === modal.userId) : null;
   const activeIndex = activeUser ? users.findIndex((u) => u.id === activeUser.id) : -1;
@@ -1292,14 +1284,14 @@ export default function Usuarios() {
   ];
 
   return (
-    <div className="ru-root ru-usuarios-root">
-      <div className="ru-page ru-usuarios-page">
+    <div className="ru-root ru-list-view ru-usuarios-root">
+      <div className="ru-list-page ru-usuarios-page">
         {/* Encabezado */}
-        <div className="ru-u-header">
-          <div className="ru-u-header-info">
-            <div className="ru-eyebrow">CU.14 · MÓDULO</div>
-            <h1 className="ru-u-title">Gestión de Usuarios</h1>
-            <p className="ru-u-subtitle">Administra los usuarios y sus roles con seguridad en PostgreSQL</p>
+        <div className="ru-v-header">
+          <div className="ru-v-header-info">
+            <div className="ru-eyebrow">MÓDULO</div>
+            <h1 className="ru-v-title">Gestión de Usuarios</h1>
+            <p className="ru-v-subtitle">Administra los usuarios y sus roles con seguridad en PostgreSQL</p>
           </div>
         </div>
 
@@ -1326,91 +1318,20 @@ export default function Usuarios() {
           }
         />
 
-        {/* Tabla Integrada y Adaptativa (máximo 10 registros, sin hueco blanco inferior) */}
-        <div className="ru-table-slot" ref={tableSlotRef}>
-          <div className="ru-card ru-list-card">
-            <div className="ru-list-head">
-              <div className="ru-list-title">
-                <span className="ru-list-icon">
-                  <Users size={15} />
-                </span>
-                <span>Lista de Usuarios</span>
-                <span className="ru-count-badge">{totalRecords}</span>
-              </div>
-              <span className="ru-page-of">
-                Página {safePage} de {totalPages}
-              </span>
-            </div>
-
-            <div className="ru-table-container">
-              <table className="ru-u-table">
-                <thead>
-                  <tr>
-                    {columns.map((col, idx) => (
-                      <th key={idx} className={col.className}>
-                        {col.header}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading ? (
-                    <tr className="ru-empty-tr">
-                      <td colSpan={columns.length} className="ru-no-data">
-                        Cargando usuarios desde PostgreSQL...
-                      </td>
-                    </tr>
-                  ) : pageItems.length > 0 ? (
-                    pageItems.map((u) => (
-                      <tr key={u.id}>
-                        {columns.map((col, idx) => (
-                          <td key={idx} className={col.className}>
-                            {col.render ? col.render(u) : u[col.accessor]}
-                          </td>
-                        ))}
-                      </tr>
-                    ))
-                  ) : (
-                    <tr className="ru-empty-tr">
-                      <td colSpan={columns.length} className="ru-no-data">
-                        No se encontraron registros.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Paginación */}
-            <div className="ru-pagination">
-              <span className="ru-pagination-info">
-                Mostrando {showingFrom}–{showingTo} de {totalRecords} registros
-              </span>
-              <div className="ru-pagination-controls">
-                <button className="ru-page-btn" disabled={safePage === 1} onClick={() => setPage(1)} aria-label="Primera página">
-                  <ChevronsLeft size={14} />
-                </button>
-                <button className="ru-page-btn" disabled={safePage === 1} onClick={() => setPage(safePage - 1)} aria-label="Página anterior">
-                  <ChevronLeft size={14} />
-                </button>
-                {visiblePages.map((p) => (
-                  <button
-                    key={p}
-                    className={`ru-page-btn${p === safePage ? " active" : ""}`}
-                    onClick={() => setPage(p)}
-                  >
-                    {p}
-                  </button>
-                ))}
-                <button className="ru-page-btn" disabled={safePage === totalPages} onClick={() => setPage(safePage + 1)} aria-label="Página siguiente">
-                  <ChevronRight size={14} />
-                </button>
-                <button className="ru-page-btn" disabled={safePage === totalPages} onClick={() => setPage(totalPages)} aria-label="Última página">
-                  <ChevronsRight size={14} />
-                </button>
-              </div>
-            </div>
-          </div>
+        {/* Tabla global adaptativa (filas calculadas según el alto disponible) */}
+        <div className="ru-v-table-slot" ref={tableSlotRef}>
+          <TableGlobal
+            title="Lista de Usuarios"
+            totalCount={totalRecords}
+            pageInfoTop={`Página ${safePage} de ${totalPages}`}
+            columns={columns}
+            data={loading ? [] : pageItems}
+            paginationText={`Mostrando ${showingFrom}–${showingTo} de ${totalRecords} registros`}
+            currentPage={safePage}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            emptyMessage={loading ? "Cargando usuarios desde PostgreSQL..." : "No se encontraron registros."}
+          />
         </div>
       </div>
 

@@ -6,6 +6,7 @@ export default function FiltarBuscarGlobal({
   onSearchChange,
   filterTitle = "Buscar",
   action = null,
+  filters = null,
   compact = false,
 }) {
   const inputControl = (
@@ -40,12 +41,13 @@ export default function FiltarBuscarGlobal({
     return <div className="ru-search-inline">{inputControl}</div>;
   }
 
-  /* Modo barra unificada: buscador + botón de acción principal lado a lado */
+  /* Modo barra unificada: buscador + (filtros opcionales) + botón de acción principal */
   if (action) {
     return (
       <div className="ru-filters-card ru-filters-toolbar">
-        <div className="ru-toolbar-row">
+        <div className={`ru-toolbar-row${filters ? ' ru-toolbar-row--con-filtros' : ''}`}>
           <div className="ru-toolbar-search">{inputControl}</div>
+          {filters && <div className="ru-toolbar-filters">{filters}</div>}
           <div className="ru-toolbar-action">{action}</div>
         </div>
       </div>

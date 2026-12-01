@@ -370,8 +370,8 @@ export default function Devoluciones() {
   );
 
   return (
-    <div className="ru-root ru-devoluciones-root">
-      <div className="ru-devoluciones-page">
+    <div className="ru-root ru-list-view ru-devoluciones-root">
+      <div className="ru-list-page ru-devoluciones-page">
         {/* Alerta Toast */}
         {alert && (
           <AppAlert

@@ -47,15 +47,43 @@
   width: 100%;
 }
 
+/* El input tiene un ancho máximo común en todos los módulos
+   (token --ru-search-max-width en variables.css); la tarjeta conserva su ancho. */
 .ru-toolbar-search {
   flex: 1 1 auto;
   min-width: 0;
+  max-width: var(--ru-search-max-width, 420px);
+}
+
+.ru-filters-row .ru-input-wrap {
+  max-width: var(--ru-search-max-width, 420px);
+}
+
+/* Filtros opcionales dentro de la barra (prop `filters`): si no caben en
+   una línea, la barra pasa a varias líneas sin superponerse. */
+.ru-toolbar-row--con-filtros {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+
+.ru-toolbar-row--con-filtros .ru-toolbar-search {
+  flex: 1 1 240px;
+}
+
+.ru-toolbar-filters {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .ru-toolbar-action {
   flex-shrink: 0;
   display: flex;
   align-items: center;
+  margin-left: auto;
 }
 
 .ru-toolbar-action .btn {
@@ -239,7 +267,7 @@
   }
 }
 
-@media (max-width: 780px) {
+@media (max-width: 768px) {
   .ru-filters-card {
     padding: 12px 14px;
     margin-bottom: 12px;
@@ -272,7 +300,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 480px) {
   .ru-toolbar-row {
     flex-direction: column;
     align-items: stretch;
@@ -283,5 +311,29 @@
   .ru-toolbar-action .btn {
     width: 100%;
     justify-content: center;
+  }
+
+  /* Móvil: el input ocupa todo el ancho disponible */
+  .ru-toolbar-search,
+  .ru-filters-row .ru-input-wrap {
+    max-width: none;
+  }
+
+  .ru-toolbar-action {
+    margin-left: 0;
+  }
+
+  .ru-toolbar-row--con-filtros {
+    flex-wrap: nowrap;
+  }
+
+  .ru-toolbar-row--con-filtros .ru-toolbar-search {
+    flex: 0 0 auto;
+  }
+
+  .ru-toolbar-filters {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
   }
 }

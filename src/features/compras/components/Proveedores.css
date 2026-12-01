@@ -118,46 +118,6 @@ html[data-theme="dark"] .prov-modal-overlay,
    ENCABEZADO (IGUAL A INSUMOS, PRODUCTOS Y SUBCATEGORÍAS)
    ========================================================= */
 
-.proveedores-page .prov-page-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: clamp(10px, 1.3vh, 14px);
-}
-
-.proveedores-page .prov-module-label {
-  display: block;
-  margin-bottom: 3px;
-  color: #9a8c98;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.proveedores-page .prov-page-header h1 {
-  margin: 0 0 4px;
-  color: var(--prov-text);
-  font-family: var(--prov-title-font);
-  font-size: clamp(23px, 2.2vw, 34px);
-  font-weight: 600;
-  line-height: 1.12;
-}
-
-.proveedores-page .prov-page-header p {
-  margin: 0;
-  color: var(--prov-text-secondary);
-  font-size: clamp(12px, 0.95vw, 13.5px);
-  line-height: 1.35;
-}
-
-@media (max-width: 480px) {
-  .proveedores-page .prov-page-header h1 {
-    font-size: 25px;
-  }
-}
 
 /* =========================================================
    BOTONES
@@ -278,60 +238,6 @@ html[data-theme="dark"] .prov-modal-overlay,
    TABLA GLOBAL (SLOT ESTÁNDAR)
    ========================================================= */
 
-.proveedores-page .prov-standard-table-slot {
-  width: 100%;
-  min-width: 0;
-}
-
-.proveedores-page .prov-standard-table-slot .produccion-table-card {
-  width: 100%;
-  border-radius: 12px;
-  --tg-radius: 12px;
-}
-
-.proveedores-page .prov-standard-table-slot .produccion-table-header {
-  padding: clamp(10px, 1.2vh, 14px) clamp(16px, 1.6vw, 22px);
-}
-
-.proveedores-page .prov-standard-table-slot .produccion-table-title {
-  font-size: 14.5px;
-}
-
-.proveedores-page .prov-standard-table-slot .produccion-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.proveedores-page .prov-standard-table-slot .produccion-table thead th {
-  padding: 11px 12px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-}
-
-.proveedores-page .prov-standard-table-slot .produccion-table tbody tr:not(.produccion-empty-tr) {
-  height: 54px;
-}
-
-.proveedores-page .prov-standard-table-slot .produccion-table tbody td {
-  padding: 6px 12px;
-  font-size: 13px;
-  vertical-align: middle;
-}
-
-.proveedores-page .prov-standard-table-slot .produccion-pagination {
-  padding: clamp(9px, 1.1vh, 13px) clamp(16px, 1.6vw, 22px);
-}
-
-.proveedores-page .prov-standard-table-slot .produccion-pagination-info {
-  font-size: 12.5px;
-}
-
-.proveedores-page .prov-standard-table-slot button.produccion-pagination-button {
-  min-width: 31px;
-  height: 31px;
-  font-size: 13.5px;
-}
 
 /* =========================================================
    CELDAS DE LA TABLA DE PROVEEDORES
@@ -892,4 +798,39 @@ html[data-theme="dark"] .prov-modal-overlay,
   .prov-modal-overlay .prov-custom-modal-footer > * {
     width: 100%;
   }
+}
+/* Encabezado, contenedor de tabla y responsive: patrón compartido
+   de vistas de listado (src/styles/listview.css). */
+
+/* Filtros secundarios en móvil: apilados a lo ancho, sin desbordarse */
+@media (max-width: 480px) {
+  .proveedores-page .prov-filtros-estandar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .proveedores-page .prov-filtro-grupo {
+    justify-content: space-between;
+  }
+
+  .proveedores-page .prov-filtro-grupo select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+/* ==================================================================
+   TÍTULO "Gestión de ..." — valores originales del módulo.
+   La tipografía (font-family) es común: src/styles/listview.css.
+   ================================================================== */
+.proveedores-page .ru-v-title {
+  margin: 0 0 4px;
+  color: var(--prov-text);
+  font-size: clamp(23px, 2.2vw, 34px);
+  font-weight: 600;
+  line-height: 1.12;
+}
+
+@media (max-width: 480px) {
+  .proveedores-page .ru-v-title { font-size: 25px; }
 }

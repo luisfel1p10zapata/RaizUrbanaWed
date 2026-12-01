@@ -2476,13 +2476,13 @@ export default function Compras() {
   const showingTo = Math.min(safePage * pageSize, filtered.length);
 
   return (
-    <div className="ru-root ru-compras-root compras-page" aria-busy={loadingCompras || savingCompras}>
-      <div className="ru-compras-page">
-        <div className="ru-c-header">
-          <div className="ru-c-header-info">
+    <div className="ru-root ru-list-view ru-compras-root compras-page" aria-busy={loadingCompras || savingCompras}>
+      <div className="ru-list-page ru-compras-page">
+        <div className="ru-v-header">
+          <div className="ru-v-header-info">
             <div className="ru-eyebrow">MÓDULO</div>
-            <h1 className="ru-c-title">Gestión de Compras</h1>
-            <p className="ru-c-subtitle">Registro y seguimiento de órdenes de compra de productos e insumos</p>
+            <h1 className="ru-v-title">Gestión de Compras</h1>
+            <p className="ru-v-subtitle">Registro y seguimiento de órdenes de compra de productos e insumos</p>
           </div>
         </div>
 
@@ -2511,7 +2511,7 @@ export default function Compras() {
           }
         />
 
-        <div className="ru-c-table-slot" ref={tableSlotRef}>
+        <div className="ru-v-table-slot" ref={tableSlotRef}>
           <TableGlobal
             title="Listado de Compras"
             totalCount={filtered.length}

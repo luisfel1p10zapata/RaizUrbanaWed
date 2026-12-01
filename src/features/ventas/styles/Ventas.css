@@ -171,14 +171,6 @@
   margin-bottom: 3px;
 }
 
-.ru-v-title {
-  font-family: var(--font-logo);
-  font-weight: 600;
-  font-size: clamp(23px, 2.2vw, 34px);
-  line-height: 1.12;
-  color: var(--primary);
-  margin: 0 0 4px 0;
-}
 
 .ru-v-subtitle {
   font-size: clamp(12px, 0.95vw, 13.5px);
@@ -525,10 +517,6 @@
     margin-bottom: 1px;
   }
 
-  .ru-v-title {
-    font-size: clamp(20px, 1.9vw, 26px);
-    margin-bottom: 2px;
-  }
 
   .ru-v-subtitle { font-size: 12px; }
 
@@ -595,7 +583,7 @@
    ================================================================== */
 
 /* <= 1340px (portátiles 1366x768, 1280x720): ocultar Fecha (6 columnas) */
-@media (max-width: 1340px) {
+@media (max-width: 1340px) and (min-width: 769px) {
   .ru-ventas-root .ru-v-col-fecha {
     display: none !important;
   }
@@ -607,7 +595,7 @@
 }
 
 /* <= 1180px (pantallas medianas / zoom 150%): ocultar Estado pago (5 columnas clave) */
-@media (max-width: 1180px) {
+@media (max-width: 1180px) and (min-width: 769px) {
   .ru-ventas-root .ru-v-col-estado-pago {
     display: none !important;
   }
@@ -617,18 +605,8 @@
   .ru-ventas-root .ru-v-col-acciones     { width: 144px; }
 }
 
-/* Sincronización con AdminSidebar (769px - 1024px) */
-@media (max-width: 1024px) and (min-width: 769px) {
-  .admin-content:has(.ru-ventas-root) {
-    margin-left: 226px !important;
-  }
-  .admin-layout.sidebar-collapsed .admin-content:has(.ru-ventas-root) {
-    margin-left: 72px !important;
-  }
-}
-
 /* <= 1024px (tablet horizontal / ventana dividida): ocultar Código y mostrarlo inline (4 columnas esenciales) */
-@media (max-width: 1024px) {
+@media (max-width: 1024px) and (min-width: 769px) {
   .ru-ventas-root .ru-v-col-codigo {
     display: none !important;
   }
@@ -639,102 +617,32 @@
   .ru-ventas-root .ru-v-col-acciones     { width: 140px; }
 }
 
-/* <= 780px: mantener tabla limpia y compacta (anular modo tarjeta apilada gigante de tableglobal.css) */
-@media (max-width: 780px) {
-  .admin-content:has(.ru-ventas-root) {
-    margin-left: 0 !important;
-    padding: 76px 14px 16px !important;
-    min-height: 100dvh;
-    height: auto;
-    overflow-x: hidden;
-  }
+/* Tablet y móvil (<= 768px): la tabla pasa a tarjetas con todas las columnas
+   y el layout responsive lo aplica src/styles/listview.css (.ru-list-view). */
 
-  .admin-layout.sidebar-collapsed .admin-content:has(.ru-ventas-root) {
-    margin-left: 0 !important;
-  }
-
-  .ru-ventas-root { min-height: 0 !important; }
-  .ru-v-title { font-size: 24px; }
-  .ru-v-subtitle { font-size: 12.5px; }
-
-  .ru-ventas-root .produccion-table-card .produccion-table-wrapper { padding: 0; overflow: hidden; }
-  .ru-ventas-root .produccion-table-card .produccion-table { display: table; }
-  .ru-ventas-root .produccion-table-card .produccion-table thead { display: table-header-group; }
-  .ru-ventas-root .produccion-table-card .produccion-table tbody { display: table-row-group; }
-  .ru-ventas-root .produccion-table-card .produccion-table tbody tr {
-    display: table-row;
-    border: none;
-    border-radius: 0;
-    padding: 0;
-    margin: 0;
-    height: 52px;
-  }
-  .ru-ventas-root .produccion-table-card .produccion-table tbody td,
-  .ru-ventas-root .produccion-table-card .produccion-table tbody td:first-child,
-  .ru-ventas-root .produccion-table-card .produccion-table tbody td:last-child {
-    display: table-cell;
-    height: 52px;
-    padding: 0 8px;
-    border-bottom: 1px solid var(--divider);
-  }
-  .ru-ventas-root .produccion-table-card .produccion-table tbody tr:last-child td { border-bottom: 1px solid transparent; }
-  .ru-ventas-root .produccion-table-card .produccion-table thead th { padding: 8px 8px; }
-  .ru-ventas-root .produccion-table-card .produccion-table thead th:last-child,
-  .ru-ventas-root .produccion-table-card .produccion-table tbody td:last-child { padding-right: 12px; text-align: center; }
-  .ru-ventas-root .produccion-table-card .produccion-table tbody td::before { display: none !important; }
+/* ==================================================================
+   TÍTULO "Gestión de ..." — valores originales del módulo.
+   La tipografía (font-family) es común: src/styles/listview.css.
+   ================================================================== */
+.ru-ventas-root .ru-v-title {
+  font-weight: 600;
+  font-size: clamp(23px, 2.2vw, 34px);
+  line-height: 1.12;
+  color: var(--primary);
+  margin: 0 0 4px 0;
 }
 
-/* <= 580px (móvil): 3 columnas vitales -> Cliente (+ código y estado inline), Total y Acciones */
-@media (max-width: 580px) {
-  .admin-content:has(.ru-ventas-root) {
-    padding: 74px 10px 14px !important;
+@media (max-height: 780px) and (min-width: 769px) {
+  .ru-ventas-root .ru-v-title {
+    font-size: clamp(20px, 1.9vw, 26px);
+    margin-bottom: 2px;
   }
+}
 
-  .ru-ventas-root .ru-kpis-container {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 8px;
-  }
-
-  .ru-ventas-root .ru-kpi-card {
-    padding: 10px 10px;
-    gap: 8px;
-  }
-
-  .ru-ventas-root .ru-kpi-card:last-child:nth-child(odd) {
-    grid-column: auto;
-  }
-
-  .ru-ventas-root .ru-kpi-icon-box { width: 30px; height: 30px; }
-  .ru-ventas-root .ru-kpi-title { font-size: 11px; }
-  .ru-ventas-root .ru-kpi-number { font-size: 14.5px; }
-  .ru-ventas-root .ru-kpi-label { display: none; }
-
-  .ru-ventas-root .ru-v-col-estado-venta {
-    display: none !important;
-  }
-
-  .ru-v-inline-status { display: inline; }
-
-  .ru-ventas-root .ru-v-col-cliente  { padding-left: 12px !important; }
-  .ru-ventas-root .ru-v-col-total    { width: 92px; font-size: 12px; }
-  .ru-ventas-root .ru-v-col-acciones { width: 116px; }
-
-  .ru-ventas-root .ru-v-client-name  { font-size: 12.5px; }
-  .ru-ventas-root .ru-v-client-email { font-size: 10.5px; }
-
-  .ru-ventas-root .ru-actions { gap: 2px !important; }
-  .ru-ventas-root .ru-icon-btn { min-width: 24px; min-height: 24px; padding: 3px !important; }
-
-  .ru-ventas-root .produccion-pagination {
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
-  }
+@media (max-width: 780px) {
+  .ru-ventas-root .ru-v-title { font-size: 24px; }
 }
 
 @media (max-width: 380px) {
-  .ru-v-title { font-size: 21px; }
-  .ru-ventas-root .ru-v-col-total    { width: 82px; }
-  .ru-ventas-root .ru-v-col-acciones { width: 108px; }
+  .ru-ventas-root .ru-v-title { font-size: 21px; }
 }

@@ -172,14 +172,6 @@
   margin-bottom: 3px;
 }
 
-.ru-roles-root .ru-v-title {
-  font-family: var(--font-logo);
-  font-weight: 600;
-  font-size: clamp(23px, 2.2vw, 34px);
-  line-height: 1.12;
-  color: var(--primary);
-  margin: 0 0 4px 0;
-}
 
 .ru-roles-root .ru-v-subtitle {
   font-size: clamp(12px, 0.95vw, 13.5px);
@@ -602,10 +594,6 @@
     margin-bottom: 1px;
   }
 
-  .ru-roles-root .ru-v-title {
-    font-size: clamp(20px, 1.9vw, 26px);
-    margin-bottom: 2px;
-  }
 
   .ru-roles-root .ru-v-subtitle { font-size: 12px; }
 
@@ -665,105 +653,40 @@
    10. COLUMNAS ADAPTATIVAS POR RESOLUCIÓN (SIN SCROLL HORIZONTAL)
    ================================================================== */
 @media (max-width: 1024px) and (min-width: 769px) {
-  .admin-content:has(.ru-roles-root) {
-    margin-left: 226px !important;
-  }
-  .admin-layout.sidebar-collapsed .admin-content:has(.ru-roles-root) {
-    margin-left: 72px !important;
-  }
-}
-
-@media (max-width: 1024px) {
   .ru-roles-root .ru-r-col-id {
     display: none !important;
   }
   .ru-r-inline-id { display: inline; }
 }
 
-@media (max-width: 780px) {
-  .admin-content:has(.ru-roles-root) {
-    margin-left: 0 !important;
-    padding: 76px 14px 16px !important;
-    min-height: 100dvh;
-    height: auto;
-    overflow-x: hidden;
-  }
-
-  .admin-layout.sidebar-collapsed .admin-content:has(.ru-roles-root) {
-    margin-left: 0 !important;
-  }
-
-  .ru-roles-root { min-height: 0 !important; }
-  .ru-roles-root .ru-v-title { font-size: 24px; }
-  .ru-roles-root .ru-v-subtitle { font-size: 12.5px; }
-
-  .ru-roles-root .produccion-table-card .produccion-table-wrapper { padding: 0; overflow: hidden; }
-  .ru-roles-root .produccion-table-card .produccion-table { display: table; }
-  .ru-roles-root .produccion-table-card .produccion-table thead { display: table-header-group; }
-  .ru-roles-root .produccion-table-card .produccion-table tbody { display: table-row-group; }
-  .ru-roles-root .produccion-table-card .produccion-table tbody tr {
-    display: table-row;
-    border: none;
-    border-radius: 0;
-    padding: 0;
-    margin: 0;
-    height: 52px;
-  }
-  .ru-roles-root .produccion-table-card .produccion-table tbody td,
-  .ru-roles-root .produccion-table-card .produccion-table tbody td:first-child,
-  .ru-roles-root .produccion-table-card .produccion-table tbody td:last-child {
-    display: table-cell;
-    height: 52px;
-    padding: 0 8px;
-    border-bottom: 1px solid var(--divider);
-  }
-  .ru-roles-root .produccion-table-card .produccion-table tbody tr:last-child td { border-bottom: 1px solid transparent; }
-  .ru-roles-root .produccion-table-card .produccion-table thead th { padding: 8px 8px; }
-  .ru-roles-root .produccion-table-card .produccion-table thead th:last-child,
-  .ru-roles-root .produccion-table-card .produccion-table tbody td:last-child { padding-right: 12px; text-align: center; }
-  .ru-roles-root .produccion-table-card .produccion-table tbody td::before { display: none !important; }
-}
-
-@media (max-width: 580px) {
-  .admin-content:has(.ru-roles-root) {
-    padding: 74px 10px 14px !important;
-  }
-
-  .ru-roles-root .ru-kpis-container {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 8px;
-  }
-
-  .ru-roles-root .ru-kpi-card {
-    padding: 10px 10px;
-    gap: 8px;
-  }
-
-  .ru-roles-root .ru-kpi-icon-box { width: 30px; height: 30px; }
-  .ru-roles-root .ru-kpi-title { font-size: 11px; }
-  .ru-roles-root .ru-kpi-number { font-size: 14.5px; }
-  .ru-roles-root .ru-kpi-label { display: none; }
-
-  .ru-roles-root .ru-r-col-desc {
-    display: none !important;
-  }
-  .ru-r-inline-desc { display: inline; }
-
-  .ru-roles-root .ru-r-col-estado { width: 100px; }
-  .ru-roles-root .ru-r-col-acciones { width: 110px; }
-
-  .ru-roles-root .ru-actions { gap: 2px !important; }
-  .ru-roles-root .ru-icon-btn { min-width: 24px; min-height: 24px; padding: 3px !important; }
-
+/* Tablet y móvil (<= 768px): la tabla pasa a tarjetas con todas las columnas
+   y el layout responsive lo aplica src/styles/listview.css (.ru-list-view). */
+@media (max-width: 768px) {
   .ru-roles-root .roles-filters-card {
     flex-direction: column;
     align-items: stretch;
   }
+}
 
-  .ru-roles-root .produccion-table-card .produccion-pagination {
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
+/* ==================================================================
+   TÍTULO "Gestión de ..." — valores originales del módulo.
+   La tipografía (font-family) es común: src/styles/listview.css.
+   ================================================================== */
+.ru-roles-root .ru-v-title {
+  font-weight: 600;
+  font-size: clamp(23px, 2.2vw, 34px);
+  line-height: 1.12;
+  color: var(--primary);
+  margin: 0 0 4px 0;
+}
+
+@media (max-height: 780px) and (min-width: 769px) {
+  .ru-roles-root .ru-v-title {
+    font-size: clamp(20px, 1.9vw, 26px);
+    margin-bottom: 2px;
   }
+}
+
+@media (max-width: 780px) {
+  .ru-roles-root .ru-v-title { font-size: 24px; }
 }

@@ -17,7 +17,7 @@
 
     width: 100%;
     min-width: 0;
-    padding: 24px;
+    padding: 0;
     color: var(--bajas-text);
 }
 
@@ -72,49 +72,11 @@
    ENCABEZADO
    ========================================================= */
 
-.bajas-page .bajas-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 20px;
-}
-
-.bajas-page .bajas-eyebrow {
-    display: block;
-    margin-bottom: 5px;
-    color: var(--bajas-muted);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-}
-
-.bajas-page .bajas-header h1 {
-    margin: 0;
-    color: var(--bajas-text);
-    font-family: 'Playfair Display', Georgia, serif;
-    font-size: clamp(26px, 2.4vw, 34px);
-    font-weight: 700;
-    line-height: 1.15;
-}
-
-.bajas-page .bajas-header p {
-    margin: 5px 0 0;
-    color: var(--bajas-muted);
-    font-size: 13px;
-    line-height: 1.5;
-}
 
 /* =========================================================
    TABLA GLOBAL
    ========================================================= */
 
-.bajas-page .bajas-tabla-estandar {
-    width: 100%;
-    min-width: 0;
-    margin-top: 14px;
-}
 
 .bajas-page .bajas-ver-btn {
     display: inline-flex;
@@ -385,21 +347,8 @@
    PANTALLAS PEQUEÑAS
    ========================================================= */
 
-@media (max-width: 768px) {
-    .bajas-page {
-        padding: 18px;
-    }
-
-    .bajas-page .bajas-header h1 {
-        font-size: 27px;
-    }
-}
 
 @media (max-width: 480px) {
-    .bajas-page {
-        padding: 14px;
-    }
-
     .bajas-page .bajas-modal-fondo {
         padding: 12px;
     }
@@ -426,5 +375,23 @@
     .bajas-page .bajas-detalle>div {
         grid-template-columns: 1fr;
         gap: 5px;
+    }
+}
+
+/* ==================================================================
+   TÍTULO "Gestión de ..." — valores originales del módulo.
+   La tipografía (font-family) es común: src/styles/listview.css.
+   ================================================================== */
+.bajas-page .ru-v-title {
+    margin: 0;
+    color: var(--bajas-text);
+    font-size: clamp(26px, 2.4vw, 34px);
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+@media (max-width: 768px) {
+    .bajas-page .ru-v-title {
+        font-size: 27px;
     }
 }

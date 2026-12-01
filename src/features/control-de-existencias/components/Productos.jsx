@@ -22,6 +22,7 @@ import TableGlobal from "../../../components/ui/TableGlobal";
 import KpiGlobal from "../../../components/ui/KpiGlobal";
 import AppAlert from "../../../components/ui/AppAlert";
 import FiltrarBuscarGlobal from "../../../components/ui/FiltrarBuscarGlobal";
+import useFilasPorPagina from "../../../components/hooks/useFilasPorPagina";
 
 import "../../../styles/kpiglobal.css";
 import "./Productos.css";
@@ -310,6 +311,7 @@ export default function Productos() {
   const [filtroPublico, setFiltroPublico] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("");
   const [pagina, setPagina] = useState(1);
+  const tableSlotRef = useRef(null);
 
   const [modal, setModal] = useState(null);
   const [productoId, setProductoId] = useState(null);
@@ -976,7 +978,11 @@ export default function Productos() {
     [productos, variantesApi]
   );
 
-  const porPagina = 5;
+  // Filas por página según el alto disponible (sin scroll en la tabla)
+  const porPagina = useFilasPorPagina(tableSlotRef, {
+    alCambiar: () => setPagina(1),
+    recalcularCon: filtrados.length,
+  });
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina));
   const paginaActual = Math.min(pagina, totalPaginas);
   const inicio = (paginaActual - 1) * porPagina;
@@ -1381,7 +1387,7 @@ export default function Productos() {
      INTERFAZ PRINCIPAL (ESTRUCTURA INSUMOS)
   ========================================= */
   return (
-    <div className="productos-page">
+    <div className="ru-root ru-list-view ru-list-page productos-page">
       {alerta && (
         <AppAlert
           key={`${alerta.type}-${alerta.message}`}
@@ -1392,13 +1398,13 @@ export default function Productos() {
         />
       )}
 
-      <header className="prod-page-header">
-        <div>
-          <span className="prod-module-label">MÓDULO DE CATÁLOGO</span>
-          <h1>Gestión de Productos</h1>
-          <p>Administra los productos y sus variantes en el sistema.</p>
+      <div className="ru-v-header">
+        <div className="ru-v-header-info">
+          <div className="ru-eyebrow">MÓDULO</div>
+          <h1 className="ru-v-title">Gestión de Productos</h1>
+          <p className="ru-v-subtitle">Administra los productos y sus variantes en el sistema.</p>
         </div>
-      </header>
+      </div>
 
       <KpiGlobal kpis={indicadores} />
 
@@ -1420,58 +1426,59 @@ export default function Productos() {
             <span>REGISTRAR PRODUCTO</span>
           </button>
         }
+        filters={
+          <div className="prod-filtros-barra">
+            <div className="prod-filtro-grupo">
+              <label htmlFor="prod-filtro-publico">Público:</label>
+              <select
+                id="prod-filtro-publico"
+                value={filtroPublico}
+                onChange={(event) => {
+                  setFiltroPublico(event.target.value);
+                  setPagina(1);
+                }}
+              >
+                <option value="">Todos los públicos</option>
+                {PUBLICOS.map((p) => (
+                  <option key={p.nombre} value={p.nombre}>
+                    {p.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="prod-filtro-grupo">
+              <label htmlFor="prod-filtro-estado">Estado:</label>
+              <select
+                id="prod-filtro-estado"
+                value={filtroEstado}
+                onChange={(event) => {
+                  setFiltroEstado(event.target.value);
+                  setPagina(1);
+                }}
+              >
+                <option value="">Todos los estados</option>
+                <option value="Activo">Activo</option>
+                <option value="Inactivo">Inactivo</option>
+              </select>
+            </div>
+
+            {(filtroPublico || filtroEstado) && (
+              <button
+                type="button"
+                className="prod-limpiar-filtros"
+                onClick={() => {
+                  setFiltroPublico("");
+                  setFiltroEstado("");
+                  setPagina(1);
+                }}
+              >
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+        }
       />
-
-      <div className="prod-filtros-estandar">
-        <div className="prod-filtro-grupo">
-          <label htmlFor="prod-filtro-publico">Público:</label>
-          <select
-            id="prod-filtro-publico"
-            value={filtroPublico}
-            onChange={(event) => {
-              setFiltroPublico(event.target.value);
-              setPagina(1);
-            }}
-          >
-            <option value="">Todos los públicos</option>
-            {PUBLICOS.map((p) => (
-              <option key={p.nombre} value={p.nombre}>
-                {p.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="prod-filtro-grupo">
-          <label htmlFor="prod-filtro-estado">Estado:</label>
-          <select
-            id="prod-filtro-estado"
-            value={filtroEstado}
-            onChange={(event) => {
-              setFiltroEstado(event.target.value);
-              setPagina(1);
-            }}
-          >
-            <option value="">Todos los estados</option>
-            <option value="Activo">Activo</option>
-            <option value="Inactivo">Inactivo</option>
-          </select>
-        </div>
-
-        {(filtroPublico || filtroEstado) && (
-          <button
-            type="button"
-            className="prod-limpiar-filtros"
-            onClick={() => {
-              setFiltroPublico("");
-              setFiltroEstado("");
-              setPagina(1);
-            }}
-          >
-            Limpiar filtros
-          </button>
-        )}
-      </div>
 
       {errorCarga && (
         <p className="prod-form-error" role="alert">
@@ -1479,7 +1486,7 @@ export default function Productos() {
         </p>
       )}
 
-      <div className="prod-standard-table-slot">
+      <div className="ru-v-table-slot" ref={tableSlotRef}>
         <TableGlobal
           title="Listado de Productos"
           totalCount={filtrados.length}

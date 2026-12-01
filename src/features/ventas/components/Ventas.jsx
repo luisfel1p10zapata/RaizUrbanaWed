@@ -353,8 +353,8 @@ export default function Ventas() {
   ];
 
   return (
-    <div className="ru-root ru-ventas-root">
-      <div className="ru-ventas-page">
+    <div className="ru-root ru-list-view ru-ventas-root">
+      <div className="ru-list-page ru-ventas-page">
         {/* Encabezado */}
         <div className="ru-v-header">
           <div className="ru-v-header-info">

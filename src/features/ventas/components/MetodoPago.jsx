@@ -627,8 +627,8 @@ const MetodoPago = () => {
   // =====================================================
 
   return (
-    <div className="ru-root ru-metodos-root metodo-page">
-      <div className="ru-metodos-page">
+    <div className="ru-root ru-list-view ru-metodos-root metodo-page">
+      <div className="ru-list-page ru-metodos-page">
         {/* Notificaciones globales del proyecto */}
         {alerta && (
           <AppAlert
@@ -640,11 +640,11 @@ const MetodoPago = () => {
         )}
 
         {/* ENCABEZADO (idéntico a Ventas) */}
-        <div className="ru-mp-header">
-          <div className="ru-mp-header-info">
+        <div className="ru-v-header">
+          <div className="ru-v-header-info">
             <div className="ru-eyebrow">MÓDULO</div>
-            <h1 className="ru-mp-title">Métodos de Pago</h1>
-            <p className="ru-mp-subtitle">Administra los métodos de pago disponibles en el sistema</p>
+            <h1 className="ru-v-title">Métodos de Pago</h1>
+            <p className="ru-v-subtitle">Administra los métodos de pago disponibles en el sistema</p>
           </div>
         </div>
 
@@ -673,7 +673,7 @@ const MetodoPago = () => {
         />
 
         {/* TABLA Adaptativa uniforme sin scroll (idéntica a Ventas) */}
-        <div className="ru-mp-table-slot" ref={tableSlotRef}>
+        <div className="ru-v-table-slot" ref={tableSlotRef}>
           <TableGlobal
             title="Listado Métodos de Pago"
             totalCount={metodosFiltrados.length}

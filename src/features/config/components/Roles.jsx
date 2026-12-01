@@ -319,8 +319,8 @@ export default function Roles() {
   );
 
   return (
-    <div className="ru-root ru-roles-root">
-      <div className="ru-roles-page">
+    <div className="ru-root ru-list-view ru-roles-root">
+      <div className="ru-list-page ru-roles-page">
         {/* Notificación flotante */}
         {alert && (
           <AppAlert
