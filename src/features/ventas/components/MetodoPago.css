@@ -2944,18 +2944,7 @@ html body .ru-metodos-root.metodo-page {
 }
 
 /* Encabezado editorial idéntico a Ventas */
-.ru-mp-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  margin-bottom: clamp(10px, 1.3vh, 14px);
-  gap: 16px;
-  flex-shrink: 0;
-}
 
-.ru-mp-header-info {
-  min-width: 0;
-}
 
 .ru-metodos-root .ru-eyebrow {
   font-size: 11px;
@@ -2966,21 +2955,6 @@ html body .ru-metodos-root.metodo-page {
   margin-bottom: 3px;
 }
 
-.ru-mp-title {
-  font-family: var(--font-logo) !important;
-  font-weight: 600;
-  font-size: clamp(23px, 2.2vw, 34px);
-  line-height: 1.12;
-  color: var(--primary);
-  margin: 0 0 4px 0;
-}
-
-.ru-mp-subtitle {
-  font-size: clamp(12px, 0.95vw, 13.5px);
-  color: var(--secondary);
-  margin: 0;
-  line-height: 1.35;
-}
 
 /* KPIs compactos idénticos a Ventas (puramente informativos, sin interacción ni selección) */
 .ru-metodos-root .ru-kpis-container {
@@ -3043,14 +3017,6 @@ html body .ru-metodos-root.metodo-page {
 }
 
 /* Tabla adaptativa uniforme sin scroll (idéntica a Ventas) */
-.ru-mp-table-slot {
-  flex: 1 1 auto;
-  min-height: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
 
 .ru-metodos-root .produccion-table-card {
   flex: 0 1 auto;
@@ -3271,10 +3237,7 @@ html body .ru-metodos-root .metodo-status:hover:not(:disabled) {
 
 @media (max-height: 780px) and (min-width: 769px) {
   .admin-content:has(.ru-metodos-root) { padding: 10px 18px; }
-  .ru-mp-header { margin-bottom: 8px; }
   .ru-metodos-root .ru-eyebrow { font-size: 10px; margin-bottom: 1px; }
-  .ru-mp-title { font-size: clamp(20px, 1.9vw, 26px); margin-bottom: 2px; }
-  .ru-mp-subtitle { font-size: 12px; }
 
   .ru-metodos-root .ru-kpis-container { gap: 10px; margin-bottom: 8px; }
   .ru-metodos-root .ru-kpi-card { padding: 8px 12px; gap: 10px; }
@@ -3312,89 +3275,42 @@ html body .ru-metodos-root .metodo-status:hover:not(:disabled) {
   .ru-metodos-root .produccion-table-wrapper { overflow-y: auto; }
 }
 
-@media (max-width: 1024px) and (min-width: 769px) {
-  .admin-content:has(.ru-metodos-root) { margin-left: 226px !important; }
-  .admin-layout.sidebar-collapsed .admin-content:has(.ru-metodos-root) { margin-left: 72px !important; }
-}
-
-@media (max-width: 900px) {
+/* Columnas compactas solo en modo tabla (>= 769px) */
+@media (max-width: 900px) and (min-width: 769px) {
   .ru-metodos-root .ru-mp-col-id { display: none !important; }
   .ru-mp-inline-meta { display: inline; }
   .ru-metodos-root .ru-mp-col-nombre { padding-left: 16px !important; }
   .ru-metodos-root .ru-mp-col-cuenta { width: 170px; }
 }
 
-@media (max-width: 780px) {
-  .admin-content:has(.ru-metodos-root) {
-    margin-left: 0 !important;
-    padding: 76px 14px 16px !important;
-    min-height: 100dvh;
-    height: auto;
-    overflow-x: hidden;
-  }
-
-  .admin-layout.sidebar-collapsed .admin-content:has(.ru-metodos-root) { margin-left: 0 !important; }
+/* Tablet y móvil (<= 768px): la tabla pasa a tarjetas con todas las columnas
+   y el layout responsive lo aplica src/styles/listview.css (.ru-list-view). */
+@media (max-width: 768px) {
   html body .ru-metodos-root.metodo-page { min-height: 0 !important; padding: 0 !important; }
-  .ru-mp-title { font-size: 24px; }
-  .ru-mp-subtitle { font-size: 12.5px; }
-
-  .ru-metodos-root .produccion-table-card .produccion-table-wrapper { padding: 0; overflow: hidden; }
-  .ru-metodos-root .produccion-table-card .produccion-table { display: table; min-width: 0; }
-  .ru-metodos-root .produccion-table-card .produccion-table thead { display: table-header-group; }
-  .ru-metodos-root .produccion-table-card .produccion-table tbody { display: table-row-group; }
-  .ru-metodos-root .produccion-table-card .produccion-table tbody tr {
-    display: table-row;
-    border: none;
-    border-radius: 0;
-    padding: 0;
-    margin: 0;
-    height: 52px;
-  }
-  .ru-metodos-root .produccion-table-card .produccion-table tbody td,
-  .ru-metodos-root .produccion-table-card .produccion-table tbody td:first-child,
-  .ru-metodos-root .produccion-table-card .produccion-table tbody td:last-child {
-    display: table-cell;
-    height: 52px;
-    padding: 0 8px;
-    border-bottom: 1px solid var(--divider);
-  }
-  .ru-metodos-root .produccion-table-card .produccion-table tbody tr:last-child td { border-bottom: 1px solid transparent; }
-  .ru-metodos-root .produccion-table-card .produccion-table thead th { padding: 8px 8px; }
-  .ru-metodos-root .produccion-table-card .produccion-table thead th:last-child,
-  .ru-metodos-root .produccion-table-card .produccion-table tbody td:last-child { padding-right: 12px; text-align: center; }
-  .ru-metodos-root .produccion-table-card .produccion-table tbody td::before { display: none !important; }
 }
 
-@media (max-width: 580px) {
-  .admin-content:has(.ru-metodos-root) { padding: 74px 10px 14px !important; }
-  .ru-metodos-root .ru-kpis-container { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
-  .ru-metodos-root .ru-kpi-card { padding: 10px 10px; gap: 8px; }
-  .ru-metodos-root .ru-kpi-icon-box { width: 30px; height: 30px; }
-  .ru-metodos-root .ru-kpi-title { font-size: 11px; }
-  .ru-metodos-root .ru-kpi-number { font-size: 14.5px; }
-  .ru-metodos-root .ru-kpi-label { display: none; }
+/* ==================================================================
+   TÍTULO "Gestión de ..." — valores originales del módulo.
+   La tipografía (font-family) es común: src/styles/listview.css.
+   ================================================================== */
+.ru-metodos-root .ru-v-title {
+  font-weight: 600;
+  font-size: clamp(23px, 2.2vw, 34px);
+  line-height: 1.12;
+  color: var(--primary);
+  margin: 0; /* efectivo en el original: lo imponía la regla genérica de h1 del módulo */
+}
 
-  .ru-metodos-root .ru-mp-col-cuenta { display: none !important; }
-  .ru-mp-inline-account { display: inline; }
-  .ru-metodos-root .ru-mp-col-nombre { padding-left: 12px !important; }
-  .ru-metodos-root .ru-mp-col-estado { width: 96px; }
-  .ru-metodos-root .ru-mp-col-acciones { width: 102px; }
-
-  html body .ru-metodos-root .metodo-row-icon { width: 28px; height: 28px; }
-  .ru-metodos-root .ru-actions { gap: 2px !important; }
-  .ru-metodos-root .ru-icon-btn { min-width: 24px; min-height: 24px; padding: 3px !important; }
-
-  .ru-metodos-root .produccion-pagination {
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
+@media (max-height: 780px) and (min-width: 769px) {
+  .ru-metodos-root .ru-v-title {
+    font-size: clamp(20px, 1.9vw, 26px);
   }
+}
+
+@media (max-width: 780px) {
+  .ru-metodos-root .ru-v-title { font-size: 24px; }
 }
 
 @media (max-width: 380px) {
-  .ru-mp-title { font-size: 21px; }
-  html body .ru-metodos-root .metodo-row-icon { display: none; }
-  .ru-metodos-root .ru-mp-col-estado { width: 88px; }
-  .ru-metodos-root .ru-mp-col-acciones { width: 94px; }
+  .ru-metodos-root .ru-v-title { font-size: 21px; }
 }

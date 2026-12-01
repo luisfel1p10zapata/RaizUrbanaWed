@@ -1,6 +1,21 @@
 import 'react';
 import '../../styles/tableglobal.css';
 
+/* Ventana de hasta 5 páginas numeradas alrededor de la página actual */
+const getVisiblePages = (current, total) => {
+  if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
+  let start = Math.max(1, current - 2);
+  const end = Math.min(total, start + 4);
+  if (end - start < 4) start = Math.max(1, end - 4);
+  return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+};
+
+/* Etiqueta usada en el modo tarjeta (tablet / móvil) */
+const getColumnLabel = (col) => {
+  if (typeof col.label === 'string') return col.label;
+  if (typeof col.header === 'string') return col.header;
+  return undefined;
+};
 
 export default function TableGlobal({
   title = "Listado",
@@ -11,7 +26,8 @@ export default function TableGlobal({
   paginationText = "Mostrando 0-0 de 0 registros",
   currentPage = 1,
   totalPages = 1,
-  onPageChange
+  onPageChange,
+  emptyMessage = "No hay registros disponibles.",
 }) {
   const handlePageClick = (page) => {
     if (onPageChange && page >= 1 && page <= totalPages && page !== currentPage) {
@@ -19,6 +35,7 @@ export default function TableGlobal({
     }
   };
 
+  const visiblePages = getVisiblePages(currentPage, Math.max(1, totalPages));
 
   return (
     <div className="produccion-table-card">
@@ -58,7 +75,11 @@ export default function TableGlobal({
               data.map((row, rowIndex) => (
                 <tr key={row.id || rowIndex}>
                   {columns.map((col, colIndex) => (
-                    <td key={colIndex} className={col.className || undefined}>
+                    <td
+                      key={colIndex}
+                      className={col.className || undefined}
+                      data-label={getColumnLabel(col)}
+                    >
                       {col.render ? col.render(row) : row[col.accessor]}
                     </td>
                   ))}
@@ -66,8 +87,8 @@ export default function TableGlobal({
               ))
             ) : (
               <tr className="produccion-empty-tr">
-                <td colSpan={columns.length} className="produccion-table-empty" style={{ textAlign: 'center', padding: '30px', color: '#9691A0' }}>
-                  No hay registros disponibles.
+                <td colSpan={columns.length} className="produccion-table-empty">
+                  {emptyMessage}
                 </td>
               </tr>
             )}
@@ -79,14 +100,23 @@ export default function TableGlobal({
       <div className="produccion-pagination">
         <p className="produccion-pagination-info">{paginationText}</p>
         <div className="produccion-pagination-controls">
-          <button className="produccion-pagination-button" onClick={() => handlePageClick(1)} disabled={currentPage === 1}>&laquo;</button>
-          <button className="produccion-pagination-button" onClick={() => handlePageClick(currentPage - 1)} disabled={currentPage === 1}>&lsaquo;</button>
-          <button className="produccion-pagination-button active">{currentPage}</button>
-          <button className="produccion-pagination-button" onClick={() => handlePageClick(currentPage + 1)} disabled={currentPage >= totalPages}>&rsaquo;</button>
-          <button className="produccion-pagination-button" onClick={() => handlePageClick(totalPages)} disabled={currentPage >= totalPages}>&raquo;</button>
+          <button type="button" className="produccion-pagination-button" onClick={() => handlePageClick(1)} disabled={currentPage === 1} aria-label="Primera página">&laquo;</button>
+          <button type="button" className="produccion-pagination-button" onClick={() => handlePageClick(currentPage - 1)} disabled={currentPage === 1} aria-label="Página anterior">&lsaquo;</button>
+          {visiblePages.map((page) => (
+            <button
+              key={page}
+              type="button"
+              className={`produccion-pagination-button${page === currentPage ? ' active' : ''}`}
+              onClick={() => handlePageClick(page)}
+              aria-current={page === currentPage ? 'page' : undefined}
+            >
+              {page}
+            </button>
+          ))}
+          <button type="button" className="produccion-pagination-button" onClick={() => handlePageClick(currentPage + 1)} disabled={currentPage >= totalPages} aria-label="Página siguiente">&rsaquo;</button>
+          <button type="button" className="produccion-pagination-button" onClick={() => handlePageClick(totalPages)} disabled={currentPage >= totalPages} aria-label="Última página">&raquo;</button>
         </div>
       </div>
     </div>
   );
 }
-

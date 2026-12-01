@@ -126,46 +126,6 @@ html[data-theme="dark"] .prod-delete-overlay,
    ENCABEZADO (IGUAL A INSUMOS)
    ========================================================= */
 
-.productos-page .prod-page-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: clamp(10px, 1.3vh, 14px);
-}
-
-.productos-page .prod-module-label {
-  display: block;
-  margin-bottom: 3px;
-  color: #9a8c98;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.productos-page .prod-page-header h1 {
-  margin: 0 0 4px;
-  color: var(--prod-text);
-  font-family: var(--prod-title-font);
-  font-size: clamp(23px, 2.2vw, 34px);
-  font-weight: 600;
-  line-height: 1.12;
-}
-
-.productos-page .prod-page-header p {
-  margin: 0;
-  color: var(--prod-text-secondary);
-  font-size: clamp(12px, 0.95vw, 13.5px);
-  line-height: 1.35;
-}
-
-@media (max-width: 480px) {
-  .productos-page .prod-page-header h1 {
-    font-size: 25px;
-  }
-}
 
 /* =========================================================
    BOTONES
@@ -264,17 +224,6 @@ html[data-theme="dark"] .prod-delete-overlay,
    FILTROS SECUNDARIOS (IGUAL A INSUMOS)
    ========================================================= */
 
-.productos-page .prod-filtros-estandar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 8px 14px;
-  margin-bottom: 14px;
-  background: var(--prod-panel);
-  border: 1px solid var(--prod-border);
-  border-radius: 12px;
-}
 
 .productos-page .prod-filtro-grupo {
   display: flex;
@@ -314,60 +263,6 @@ html[data-theme="dark"] .prod-delete-overlay,
    TABLA GLOBAL (SLOT IDÉNTICO A INSUMOS)
    ========================================================= */
 
-.productos-page .prod-standard-table-slot {
-  width: 100%;
-  min-width: 0;
-}
-
-.productos-page .prod-standard-table-slot .produccion-table-card {
-  width: 100%;
-  border-radius: 12px;
-  --tg-radius: 12px;
-}
-
-.productos-page .prod-standard-table-slot .produccion-table-header {
-  padding: clamp(10px, 1.2vh, 14px) clamp(16px, 1.6vw, 22px);
-}
-
-.productos-page .prod-standard-table-slot .produccion-table-title {
-  font-size: 14.5px;
-}
-
-.productos-page .prod-standard-table-slot .produccion-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.productos-page .prod-standard-table-slot .produccion-table thead th {
-  padding: 11px 14px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-}
-
-.productos-page .prod-standard-table-slot .produccion-table tbody tr:not(.produccion-empty-tr) {
-  height: 54px;
-}
-
-.productos-page .prod-standard-table-slot .produccion-table tbody td {
-  padding: 6px 14px;
-  font-size: 13.5px;
-  vertical-align: middle;
-}
-
-.productos-page .prod-standard-table-slot .produccion-pagination {
-  padding: clamp(9px, 1.1vh, 13px) clamp(16px, 1.6vw, 22px);
-}
-
-.productos-page .prod-standard-table-slot .produccion-pagination-info {
-  font-size: 12.5px;
-}
-
-.productos-page .prod-standard-table-slot button.produccion-pagination-button {
-  min-width: 31px;
-  height: 31px;
-  font-size: 13.5px;
-}
 
 /* =========================================================
    CELDAS DE LA TABLA DE PRODUCTOS
@@ -1510,4 +1405,54 @@ html[data-theme="dark"] .prod-delete-overlay,
   .prod-modal-overlay .prod-publicos-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+/* Encabezado, contenedor de tabla y responsive: patrón compartido
+   de vistas de listado (src/styles/listview.css). */
+
+/* Filtros dentro de la barra de búsqueda (FiltrarBuscarGlobal, prop filters):
+   búsqueda + filtros + botón Registrar en una sola línea. */
+.productos-page .prod-filtros-barra {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+
+.productos-page .prod-filtro-grupo label {
+  white-space: nowrap;
+}
+
+/* Móvil: filtros apilados a lo ancho, sin desbordarse */
+@media (max-width: 480px) {
+  .productos-page .prod-filtros-barra {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .productos-page .prod-filtro-grupo {
+    justify-content: space-between;
+  }
+
+  .productos-page .prod-filtro-grupo select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+/* ==================================================================
+   TÍTULO "Gestión de ..." — valores originales del módulo.
+   La tipografía (font-family) es común: src/styles/listview.css.
+   ================================================================== */
+.productos-page .ru-v-title {
+  margin: 0 0 4px;
+  color: var(--prod-text);
+  font-size: clamp(23px, 2.2vw, 34px);
+  font-weight: 600;
+  line-height: 1.12;
+}
+
+@media (max-width: 480px) {
+  .productos-page .ru-v-title { font-size: 25px; }
 }

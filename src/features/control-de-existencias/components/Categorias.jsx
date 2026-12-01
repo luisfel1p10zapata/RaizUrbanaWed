@@ -10,6 +10,7 @@ import {
 import { subirImagen, CARPETAS_UPLOAD } from '../../../services/uploadService';
 import { Icons } from '../../../components/ui/Icons';
 import FiltrarBuscarGlobal from '../../../components/ui/FiltrarBuscarGlobal';
+import KpiGlobal from '../../../components/ui/KpiGlobal';
 import TableGlobal from '../../../components/ui/TableGlobal';
 import AppAlert from '../../../components/ui/AppAlert';
 import '../../../styles/kpiglobal.css';
@@ -72,7 +73,6 @@ export default function Categorias() {
   const [categorias, setCategorias] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState('');
-  const [filtroEstado, setFiltroEstado] = useState('todos'); // 'todos' | 'activos' | 'inactivos'
   const [modal, setModal] = useState(null);
   const [selected, setSelected] = useState(null);
   const [formNombre, setFormNombre] = useState('');
@@ -128,15 +128,9 @@ export default function Categorias() {
     };
   }, [avisar]);
 
-  // Filtrado compuesto: por estado y por texto en tiempo real
+  // Filtrado por texto en tiempo real
   const filtradas = useMemo(() => {
-    let resultado = categorias;
-
-    if (filtroEstado === 'activos') {
-      resultado = resultado.filter((c) => c.estado);
-    } else if (filtroEstado === 'inactivos') {
-      resultado = resultado.filter((c) => !c.estado);
-    }
+    const resultado = categorias;
 
     const texto = busqueda.trim().toLowerCase();
     if (!texto) return resultado;
@@ -146,7 +140,7 @@ export default function Categorias() {
         .toLowerCase()
         .includes(texto)
     );
-  }, [categorias, busqueda, filtroEstado]);
+  }, [categorias, busqueda]);
 
   const totalPaginas = Math.max(1, Math.ceil(filtradas.length / pageSize));
   const paginaActual = Math.min(Math.max(1, pagina), totalPaginas);
@@ -450,11 +444,6 @@ export default function Categorias() {
     setPagina(1);
   };
 
-  const alternarFiltroEstado = (estadoNuevo) => {
-    setFiltroEstado((prev) => (prev === estadoNuevo ? 'todos' : estadoNuevo));
-    setPagina(1);
-  };
-
   const columns = [
     {
       header: 'ID',
@@ -532,8 +521,8 @@ export default function Categorias() {
   const showingTo = Math.min(paginaActual * pageSize, filtradas.length);
 
   return (
-    <div className="ru-root ru-categorias-root categorias-page">
-      <div className="ru-categorias-page">
+    <div className="ru-root ru-list-view ru-categorias-root categorias-page">
+      <div className="ru-list-page ru-categorias-page">
         {/* Alerta flotante estándar de Raíz Urbana */}
         {notificacion && (
           <AppAlert
@@ -546,76 +535,37 @@ export default function Categorias() {
         )}
 
         {/* Encabezado editorial idéntico a Ventas */}
-        <div className="ru-cat-header">
-          <div className="ru-cat-header-info">
+        <div className="ru-v-header">
+          <div className="ru-v-header-info">
             <div className="ru-eyebrow">MÓDULO</div>
-            <h1 className="ru-cat-title">Gestión de Categorías</h1>
-            <p className="ru-cat-subtitle">Administra las categorías del catálogo de productos</p>
+            <h1 className="ru-v-title">Gestión de Categorías</h1>
+            <p className="ru-v-subtitle">Administra las categorías del catálogo de productos</p>
           </div>
         </div>
 
-        {/* Tarjetas KPI compactas idénticas a Ventas (interactivas para filtrar) */}
-        <div className="ru-kpis-container">
-          <div
-            className={`ru-kpi-card ru-cat-kpi-interactive ${filtroEstado === 'todos' ? 'is-active' : ''}`}
-            onClick={() => alternarFiltroEstado('todos')}
-            title="Ver todas las categorías"
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') alternarFiltroEstado('todos'); }}
-          >
-            <div className="ru-kpi-icon-box">
-              <Icons.Categoria width={18} height={18} />
-            </div>
-            <div className="ru-kpi-content">
-              <span className="ru-kpi-title">Total categorías</span>
-              <div className="ru-kpi-value-row">
-                <span className="ru-kpi-number">{total}</span>
-                <span className="ru-kpi-label">{filtroEstado === 'todos' ? 'mostrando todas' : 'filtrar todas'}</span>
-              </div>
-            </div>
-          </div>
-
-          <div
-            className={`ru-kpi-card ru-cat-kpi-interactive ${filtroEstado === 'activos' ? 'is-active' : ''}`}
-            onClick={() => alternarFiltroEstado('activos')}
-            title="Filtrar categorías activas"
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') alternarFiltroEstado('activos'); }}
-          >
-            <div className="ru-kpi-icon-box">
-              <Icons.Check width={18} height={18} />
-            </div>
-            <div className="ru-kpi-content">
-              <span className="ru-kpi-title">Activas</span>
-              <div className="ru-kpi-value-row">
-                <span className="ru-kpi-number">{activas}</span>
-                <span className="ru-kpi-label">{filtroEstado === 'activos' ? 'filtro activo' : 'disponibles'}</span>
-              </div>
-            </div>
-          </div>
-
-          <div
-            className={`ru-kpi-card ru-cat-kpi-interactive ${filtroEstado === 'inactivos' ? 'is-active' : ''}`}
-            onClick={() => alternarFiltroEstado('inactivos')}
-            title="Filtrar categorías inactivas"
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') alternarFiltroEstado('inactivos'); }}
-          >
-            <div className="ru-kpi-icon-box">
-              <Icons.Ban width={18} height={18} />
-            </div>
-            <div className="ru-kpi-content">
-              <span className="ru-kpi-title">Inactivas</span>
-              <div className="ru-kpi-value-row">
-                <span className="ru-kpi-number">{inactivas}</span>
-                <span className="ru-kpi-label">{filtroEstado === 'inactivos' ? 'filtro activo' : 'deshabilitadas'}</span>
-              </div>
-            </div>
-          </div>
-        </div>
+        {/* KPIs compactos, solo informativos (sin selección ni filtros por clic) */}
+        <KpiGlobal
+          kpis={[
+            {
+              title: 'Total categorías',
+              value: total,
+              label: 'mostrando todas',
+              icon: <Icons.Categoria width={18} height={18} />,
+            },
+            {
+              title: 'Activas',
+              value: activas,
+              label: 'disponibles',
+              icon: <Icons.Check width={18} height={18} />,
+            },
+            {
+              title: 'Inactivas',
+              value: inactivas,
+              label: 'deshabilitadas',
+              icon: <Icons.Ban width={18} height={18} />,
+            },
+          ]}
+        />
 
         {/* Barra global de búsqueda + botón crear lado a lado (idéntica a Ventas) */}
         <FiltrarBuscarGlobal
@@ -631,7 +581,7 @@ export default function Categorias() {
         />
 
         {/* Tabla Adaptativa uniforme sin scroll (idéntica a Ventas) */}
-        <div className="ru-cat-table-slot" ref={tableSlotRef}>
+        <div className="ru-v-table-slot" ref={tableSlotRef}>
           <TableGlobal
             title="Listado de Categorías"
             totalCount={filtradas.length}

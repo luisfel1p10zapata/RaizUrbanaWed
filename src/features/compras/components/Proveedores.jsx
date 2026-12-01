@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Building2,
@@ -19,6 +19,7 @@ import TableGlobal from "../../../components/ui/TableGlobal";
 import KpiGlobal from "../../../components/ui/KpiGlobal";
 import AppAlert from "../../../components/ui/AppAlert";
 import FiltrarBuscarGlobal from "../../../components/ui/FiltrarBuscarGlobal";
+import useFilasPorPagina from "../../../components/hooks/useFilasPorPagina";
 
 import "../../../styles/kpiglobal.css";
 import "./Proveedores.css";
@@ -30,7 +31,6 @@ import {
   actualizarProveedorApi,
 } from "../services/proveedorService";
 
-const POR_PAGINA = 5;
 
 const normalizarBusqueda = (valor) =>
   String(valor ?? "")
@@ -181,6 +181,7 @@ export default function Proveedores() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const tableSlotRef = useRef(null);
 
   const [modalMode, setModalMode] = useState(null);
   const [selectedProveedor, setSelectedProveedor] = useState(null);
@@ -419,15 +420,21 @@ export default function Proveedores() {
     [totalCount, activeCount, conNitCount, inactiveCount]
   );
 
+  // Filas por página según el alto disponible (sin scroll en la tabla)
+  const porPagina = useFilasPorPagina(tableSlotRef, {
+    alCambiar: () => setCurrentPage(1),
+    recalcularCon: filteredProveedores.length,
+  });
+
   const totalPages = Math.max(
     1,
-    Math.ceil(filteredProveedores.length / POR_PAGINA)
+    Math.ceil(filteredProveedores.length / porPagina)
   );
   const safeCurrentPage = Math.min(currentPage, totalPages);
-  const startIndex = (safeCurrentPage - 1) * POR_PAGINA;
+  const startIndex = (safeCurrentPage - 1) * porPagina;
   const currentProveedores = filteredProveedores.slice(
     startIndex,
-    startIndex + POR_PAGINA
+    startIndex + porPagina
   );
 
   /* =========================================
@@ -554,7 +561,7 @@ export default function Proveedores() {
   ];
 
   return (
-    <div className="proveedores-page">
+    <div className="ru-root ru-list-view ru-list-page proveedores-page">
       {alerta && (
         <AppAlert
           key={`${alerta.type}-${alerta.message}`}
@@ -565,15 +572,13 @@ export default function Proveedores() {
         />
       )}
 
-      <header className="prov-page-header">
-        <div>
-          <span className="prov-module-label">MÓDULO DE COMPRAS</span>
-          <h1>Gestión de Proveedores</h1>
-          <p>
-            Administra los proveedores de productos e insumos del sistema.
-          </p>
+      <div className="ru-v-header">
+        <div className="ru-v-header-info">
+          <div className="ru-eyebrow">MÓDULO</div>
+          <h1 className="ru-v-title">Gestión de Proveedores</h1>
+          <p className="ru-v-subtitle">Administra los proveedores de productos e insumos del sistema.</p>
         </div>
-      </header>
+      </div>
 
       <KpiGlobal kpis={indicadores} />
 
@@ -628,7 +633,7 @@ export default function Proveedores() {
         )}
       </div>
 
-      <div className="prov-standard-table-slot">
+      <div className="ru-v-table-slot" ref={tableSlotRef}>
         <TableGlobal
           title="Listado de Proveedores"
           totalCount={filteredProveedores.length}
@@ -641,7 +646,7 @@ export default function Proveedores() {
           paginationText={`Mostrando ${
             filteredProveedores.length > 0 ? startIndex + 1 : 0
           }-${Math.min(
-            startIndex + POR_PAGINA,
+            startIndex + porPagina,
             filteredProveedores.length
           )} de ${filteredProveedores.length} registros`}
           emptyMessage={

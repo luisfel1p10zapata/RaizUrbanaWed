@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -15,6 +16,7 @@ import {
 
 import AppAlert from '../../../components/ui/AppAlert';
 import FiltrarBuscarGlobal from '../../../components/ui/FiltrarBuscarGlobal';
+import useFilasPorPagina from '../../../components/hooks/useFilasPorPagina';
 import TableGlobal from '../../../components/ui/TableGlobal';
 
 import {
@@ -27,7 +29,6 @@ import './BajasInsumos.css';
 const API_INSUMOS =
   'http://127.0.0.1:8000/api/insumos';
 
-const REGISTROS_POR_PAGINA = 5;
 
 const FORMULARIO_INICIAL = {
   idInsumo: '',
@@ -108,6 +109,7 @@ export default function BajasInsumos() {
 
   const [busqueda, setBusqueda] = useState('');
   const [pagina, setPagina] = useState(1);
+  const tableSlotRef = useRef(null);
 
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
@@ -238,11 +240,17 @@ export default function BajasInsumos() {
     );
   }, [bajas, busqueda]);
 
+  // Filas por página según el alto disponible (sin scroll en la tabla)
+  const registrosPorPagina = useFilasPorPagina(tableSlotRef, {
+    alCambiar: () => setPagina(1),
+    recalcularCon: bajasFiltradas.length,
+  });
+
   const totalPaginas = Math.max(
     1,
     Math.ceil(
       bajasFiltradas.length /
-      REGISTROS_POR_PAGINA
+      registrosPorPagina
     )
   );
 
@@ -253,8 +261,8 @@ export default function BajasInsumos() {
 
   const bajasPagina = bajasFiltradas.slice(
     (paginaVisible - 1) *
-    REGISTROS_POR_PAGINA,
-    paginaVisible * REGISTROS_POR_PAGINA
+    registrosPorPagina,
+    paginaVisible * registrosPorPagina
   );
 
   const errores = {
@@ -419,7 +427,7 @@ export default function BajasInsumos() {
   ];
 
   return (
-    <main className="bajas-page">
+    <main className="ru-root ru-list-view ru-list-page bajas-page">
       {alerta && (
         <AppAlert
           key={`${alerta.tipo}-${alerta.mensaje}`}
@@ -430,20 +438,13 @@ export default function BajasInsumos() {
         />
       )}
 
-      <header className="bajas-header">
-        <div>
-          <span className="bajas-eyebrow">
-            CONTROL DE EXISTENCIAS
-          </span>
-
-          <h1>Bajas de insumos</h1>
-
-          <p>
-            Registra y consulta las salidas de
-            insumos del inventario.
-          </p>
+      <div className="ru-v-header">
+        <div className="ru-v-header-info">
+          <div className="ru-eyebrow">MÓDULO</div>
+          <h1 className="ru-v-title">Bajas de insumos</h1>
+          <p className="ru-v-subtitle">Registra y consulta las salidas de insumos del inventario.</p>
         </div>
-      </header>
+      </div>
 
       <FiltrarBuscarGlobal
         searchPlaceholder="Buscar por insumo, responsable o motivo..."
@@ -465,7 +466,7 @@ export default function BajasInsumos() {
         }
       />
 
-      <div className="bajas-tabla-estandar">
+      <div className="ru-v-table-slot" ref={tableSlotRef}>
         <TableGlobal
           title="Historial de bajas"
           totalCount={bajasFiltradas.length}
@@ -481,11 +482,11 @@ export default function BajasInsumos() {
             `Mostrando ${bajasFiltradas.length === 0
               ? 0
               : (paginaVisible - 1) *
-              REGISTROS_POR_PAGINA +
+              registrosPorPagina +
               1
             }-${Math.min(
               paginaVisible *
-              REGISTROS_POR_PAGINA,
+              registrosPorPagina,
               bajasFiltradas.length
             )} de ${bajasFiltradas.length} registros`
           }

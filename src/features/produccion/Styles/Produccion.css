@@ -265,14 +265,6 @@
   margin-bottom: 3px;
 }
 
-.ru-produccion-root .ru-v-title {
-  font-family: var(--font-logo);
-  font-weight: 600;
-  font-size: clamp(23px, 2.2vw, 34px);
-  line-height: 1.12;
-  color: var(--primary);
-  margin: 0 0 4px 0;
-}
 
 .ru-produccion-root .ru-v-subtitle {
   font-size: clamp(12px, 0.95vw, 13.5px);
@@ -790,10 +782,6 @@
     margin-bottom: 1px;
   }
 
-  .ru-produccion-root .ru-v-title {
-    font-size: clamp(20px, 1.9vw, 26px);
-    margin-bottom: 2px;
-  }
 
   .ru-produccion-root .ru-v-subtitle { font-size: 12px; }
 
@@ -858,7 +846,9 @@
   .ru-produccion-root .ru-p-col-acciones { width: 220px; }
 }
 
-@media (max-width: 1180px) {
+/* Columnas compactas solo en tabla (>= 769px). En tablet y móvil la tabla
+   pasa a modo tarjeta (src/styles/listview.css) y se muestran todas. */
+@media (max-width: 1180px) and (min-width: 769px) {
   .ru-produccion-root .ru-p-col-empleado {
     display: none !important;
   }
@@ -867,17 +857,7 @@
   .ru-produccion-root .ru-p-col-acciones { width: 210px; }
 }
 
-/* Sincronización con AdminSidebar (769px - 1024px) */
 @media (max-width: 1024px) and (min-width: 769px) {
-  .admin-content:has(.ru-produccion-root) {
-    margin-left: 226px !important;
-  }
-  .admin-layout.sidebar-collapsed .admin-content:has(.ru-produccion-root) {
-    margin-left: 72px !important;
-  }
-}
-
-@media (max-width: 1024px) {
   .ru-produccion-root .ru-p-col-codigo {
     display: none !important;
   }
@@ -886,92 +866,22 @@
   .ru-produccion-root .ru-p-col-acciones { width: 195px; }
 }
 
-@media (max-width: 780px) {
-  .admin-content:has(.ru-produccion-root) {
-    margin-left: 0 !important;
-    padding: 76px 14px 16px !important;
-    min-height: 100dvh;
-    height: auto;
-    overflow-x: hidden;
-  }
-
-  .admin-layout.sidebar-collapsed .admin-content:has(.ru-produccion-root) {
-    margin-left: 0 !important;
-  }
-
-  .ru-produccion-root { min-height: 0 !important; }
-  .ru-produccion-root .ru-v-title { font-size: 24px; }
-  .ru-produccion-root .ru-v-subtitle { font-size: 12.5px; }
-
-  .ru-produccion-root .produccion-table-card .produccion-table-wrapper { padding: 0; overflow: hidden; }
-  .ru-produccion-root .produccion-table-card .produccion-table { display: table; }
-  .ru-produccion-root .produccion-table-card .produccion-table thead { display: table-header-group; }
-  .ru-produccion-root .produccion-table-card .produccion-table tbody { display: table-row-group; }
-  .ru-produccion-root .produccion-table-card .produccion-table tbody tr {
-    display: table-row;
-    border: none;
-    border-radius: 0;
-    padding: 0;
-    margin: 0;
-    height: 52px;
-  }
-  .ru-produccion-root .produccion-table-card .produccion-table tbody td,
-  .ru-produccion-root .produccion-table-card .produccion-table tbody td:first-child,
-  .ru-produccion-root .produccion-table-card .produccion-table tbody td:last-child {
-    display: table-cell;
-    height: 52px;
-    padding: 0 8px;
-    border-bottom: 1px solid var(--divider);
-  }
-  .ru-produccion-root .produccion-table-card .produccion-table tbody tr:last-child td { border-bottom: 1px solid transparent; }
-  .ru-produccion-root .produccion-table-card .produccion-table thead th { padding: 8px 8px; }
-  .ru-produccion-root .produccion-table-card .produccion-table thead th:last-child,
-  .ru-produccion-root .produccion-table-card .produccion-table tbody td:last-child { padding-right: 12px; text-align: center; }
-  .ru-produccion-root .produccion-table-card .produccion-table tbody td::before { display: none !important; }
-}
-
-@media (max-width: 580px) {
-  .admin-content:has(.ru-produccion-root) {
-    padding: 74px 10px 14px !important;
-  }
-
-  .ru-produccion-root .ru-kpis-container {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 8px;
-  }
-
-  .ru-produccion-root .ru-kpis-container .ru-kpi-card {
-    padding: 10px 10px;
-    gap: 8px;
-  }
-
-  .ru-produccion-root .ru-kpi-icon-box { width: 30px; height: 30px; }
-  .ru-produccion-root .ru-kpi-title { font-size: 11px; }
-  .ru-produccion-root .ru-kpi-number { font-size: 14.5px; }
-  .ru-produccion-root .ru-kpi-label { display: none; }
-
-  .ru-produccion-root .ru-p-col-fecha {
-    display: none !important;
-  }
-  .ru-produccion-root .ru-p-inline-meta { display: block; }
-  .ru-produccion-root .ru-p-inline-fecha { display: inline; }
-
-  .ru-produccion-root .ru-p-col-estado { width: 110px; }
-  .ru-produccion-root .ru-p-col-acciones { width: 140px; }
-
-  .ru-produccion-root .ru-actions { gap: 2px !important; }
-  .ru-produccion-root .ru-icon-btn { min-width: 24px; min-height: 24px; padding: 3px !important; }
-
+/* Tablet y móvil: filtros secundarios apilados sin desbordarse */
+@media (max-width: 768px) {
   .ru-produccion-root .produccion-filters-card {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .ru-produccion-root .produccion-table-card .produccion-pagination {
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
+  .ru-produccion-root .produccion-filter-group,
+  .ru-produccion-root .produccion-filter-dates {
+    flex-wrap: wrap;
+  }
+
+  .ru-produccion-root .produccion-filter-select,
+  .ru-produccion-root .produccion-filter-date {
+    flex: 1 1 140px;
+    min-width: 0;
   }
 }
 
@@ -1751,4 +1661,27 @@
   .produccion-table { min-width: 940px; }
   .form-row { gap: 10px; }
   .status-option { padding: 12px 14px; }
+}
+
+/* ==================================================================
+   TÍTULO "Gestión de ..." — valores originales del módulo.
+   La tipografía (font-family) es común: src/styles/listview.css.
+   ================================================================== */
+.ru-produccion-root .ru-v-title {
+  font-weight: 600;
+  font-size: clamp(23px, 2.2vw, 34px);
+  line-height: 1.12;
+  color: var(--primary);
+  margin: 0 0 4px 0;
+}
+
+@media (max-height: 780px) and (min-width: 769px) {
+  .ru-produccion-root .ru-v-title {
+    font-size: clamp(20px, 1.9vw, 26px);
+    margin-bottom: 2px;
+  }
+}
+
+@media (max-width: 780px) {
+  .ru-produccion-root .ru-v-title { font-size: 24px; }
 }

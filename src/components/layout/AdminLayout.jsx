@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 
 import AdminSidebar from '../navegacion/AdminSidebar';
 import './AdminLayout.css';
+import '../../styles/listview.css';
 
 const AdminLayout = () => {
   const [collapsed, setCollapsed] = useState(false);

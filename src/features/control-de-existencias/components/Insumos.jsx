@@ -18,6 +18,7 @@ import TableGlobal from '../../../components/ui/TableGlobal';
 import KpiGlobal from '../../../components/ui/KpiGlobal';
 import AppAlert from '../../../components/ui/AppAlert';
 import FiltrarBuscarGlobal from '../../../components/ui/FiltrarBuscarGlobal';
+import useFilasPorPagina from '../../../components/hooks/useFilasPorPagina';
 
 
 import '../../../styles/kpiglobal.css';
@@ -368,6 +369,7 @@ export default function Insumos() {
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('');
   const [pagina, setPagina] = useState(1);
+  const tableSlotRef = useRef(null);
 
   const [modal, setModal] = useState(null);
   const [seleccionado, setSeleccionado] = useState(null);
@@ -554,7 +556,11 @@ export default function Insumos() {
     filtroEstado,
   ]);
 
-  const porPagina = 5;
+  // Filas por página según el alto disponible (sin scroll en la tabla)
+  const porPagina = useFilasPorPagina(tableSlotRef, {
+    alCambiar: () => setPagina(1),
+    recalcularCon: insumosFiltrados.length,
+  });
 
   const totalPaginas = Math.max(
     1,
@@ -1107,7 +1113,7 @@ export default function Insumos() {
   ];
 
   return (
-    <div className="insumos-page">
+    <div className="ru-root ru-list-view ru-list-page insumos-page">
       {alerta && (
         <AppAlert
           key={`${alerta.type}-${alerta.message}`}
@@ -1118,19 +1124,13 @@ export default function Insumos() {
         />
       )}
 
-      <header className="ins-page-header">
-        <div>
-          <span className="ins-module-label">
-            MÓDULO DE INVENTARIO
-          </span>
-
-          <h1>Gestión de Insumos</h1>
-
-          <p>
-            Control e inventario de los insumos disponibles.
-          </p>
+      <div className="ru-v-header">
+        <div className="ru-v-header-info">
+          <div className="ru-eyebrow">MÓDULO</div>
+          <h1 className="ru-v-title">Gestión de Insumos</h1>
+          <p className="ru-v-subtitle">Control e inventario de los insumos disponibles.</p>
         </div>
-      </header>
+      </div>
 
       <KpiGlobal kpis={indicadores} />
 
@@ -1196,7 +1196,7 @@ export default function Insumos() {
         )}
       </div>
 
-      <div className="ins-standard-table-slot">
+      <div className="ru-v-table-slot" ref={tableSlotRef}>
         <TableGlobal
           title="Listado de Insumos"
           totalCount={insumosFiltrados.length}

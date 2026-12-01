@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   CheckCircle2,
@@ -17,6 +17,7 @@ import TableGlobal from "../../../components/ui/TableGlobal";
 import KpiGlobal from "../../../components/ui/KpiGlobal";
 import AppAlert from "../../../components/ui/AppAlert";
 import FiltrarBuscarGlobal from "../../../components/ui/FiltrarBuscarGlobal";
+import useFilasPorPagina from "../../../components/hooks/useFilasPorPagina";
 
 import "../../../styles/kpiglobal.css";
 import "./Subcategorias.css";
@@ -30,7 +31,6 @@ import {
   listarCategoriasSubcategoriasApi,
 } from "../services/subcategoriaService";
 
-const POR_PAGINA = 5;
 const inicial = { nombre: "", icono: "", id_categoria: "", estado: true };
 
 const normalizar = (valor) =>
@@ -164,6 +164,7 @@ export default function Subcategorias() {
   const [filtroCategoria, setFiltroCategoria] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("");
   const [pagina, setPagina] = useState(1);
+  const tableSlotRef = useRef(null);
 
   const [modal, setModal] = useState(null);
   const [seleccionada, setSeleccionada] = useState(null);
@@ -265,10 +266,15 @@ export default function Subcategorias() {
     [registros, buscar, filtroCategoria, filtroEstado, categoriasDisponibles]
   );
 
-  const paginas = Math.max(1, Math.ceil(filtradas.length / POR_PAGINA));
+  // Filas por página según el alto disponible (sin scroll en la tabla)
+  const porPagina = useFilasPorPagina(tableSlotRef, {
+    alCambiar: () => setPagina(1),
+    recalcularCon: filtradas.length,
+  });
+  const paginas = Math.max(1, Math.ceil(filtradas.length / porPagina));
   const paginaActual = Math.min(pagina, paginas);
-  const desde = (paginaActual - 1) * POR_PAGINA;
-  const visibles = filtradas.slice(desde, desde + POR_PAGINA);
+  const desde = (paginaActual - 1) * porPagina;
+  const visibles = filtradas.slice(desde, desde + porPagina);
 
   const activos = registros.filter((s) => s.estado === true).length;
   const inactivos = registros.length - activos;
@@ -529,7 +535,7 @@ export default function Subcategorias() {
   ];
 
   return (
-    <div className="subcategorias-page">
+    <div className="ru-root ru-list-view ru-list-page subcategorias-page">
       {alerta && (
         <AppAlert
           key={`${alerta.type}-${alerta.message}`}
@@ -540,15 +546,15 @@ export default function Subcategorias() {
         />
       )}
 
-      <header className="sub-page-header">
-        <div>
-          <span className="sub-module-label">MÓDULO DE CATÁLOGO</span>
-          <h1>Gestión de Subcategorías</h1>
-          <p>
+      <div className="ru-v-header">
+        <div className="ru-v-header-info">
+          <div className="ru-eyebrow">MÓDULO</div>
+          <h1 className="ru-v-title">Gestión de Subcategorías</h1>
+          <p className="ru-v-subtitle">
             Administra las subcategorías asociadas a las categorías del sistema.
           </p>
         </div>
-      </header>
+      </div>
 
       <KpiGlobal kpis={indicadores} />
 
@@ -623,7 +629,7 @@ export default function Subcategorias() {
         )}
       </div>
 
-      <div className="sub-standard-table-slot">
+      <div className="ru-v-table-slot" ref={tableSlotRef}>
         <TableGlobal
           title="Listado de Subcategorías"
           totalCount={filtradas.length}
@@ -635,7 +641,7 @@ export default function Subcategorias() {
           onPageChange={setPagina}
           paginationText={`Mostrando ${
             filtradas.length ? desde + 1 : 0
-          }-${Math.min(desde + POR_PAGINA, filtradas.length)} de ${
+          }-${Math.min(desde + porPagina, filtradas.length)} de ${
             filtradas.length
           } registros`}
           emptyMessage={

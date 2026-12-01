@@ -107,49 +107,9 @@ html[data-theme="dark"] .insumos-page,
   --ins-shadow: rgba(0, 0, 0, 0.6);
 }
 
-/* =========================================================
-   ENCABEZADO
-   ========================================================= */
+/* Encabezado, contenedor de tabla y responsive: patrón compartido
+   de vistas de listado (src/styles/listview.css). */
 
-.insumos-page .ins-page-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-
-  gap: 16px;
-  margin-bottom: 28px;
-}
-
-.insumos-page .ins-module-label {
-  display: block;
-
-  margin-bottom: 9px;
-
-  color: var(--ins-text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.insumos-page .ins-page-header h1 {
-  margin: 0;
-
-  color: var(--ins-text);
-  font-family: var(--ins-title-font);
-  font-size: 44px;
-  font-weight: 500;
-  line-height: 1.15;
-}
-
-.insumos-page .ins-page-header p {
-  margin: 5px 0 0;
-
-  color: var(--ins-text-secondary);
-  font-size: 14.5px;
-  line-height: 1.5;
-}
 
 /* =========================================================
    BOTONES
@@ -894,16 +854,6 @@ html[data-theme="dark"] .insumos-page,
     padding: 26px 16px 60px;
   }
 
-  .insumos-page .ins-page-header {
-    flex-direction: column;
-    align-items: stretch;
-
-    gap: 14px;
-  }
-
-  .insumos-page .ins-page-header h1 {
-    font-size: 34px;
-  }
 
   .insumos-page .ins-primary-button {
     width: 100%;
@@ -971,13 +921,6 @@ html[data-theme="dark"] .insumos-page,
     padding: 20px 12px 50px;
   }
 
-  .insumos-page .ins-page-header h1 {
-    font-size: 28px;
-  }
-
-  .insumos-page .ins-module-label {
-    font-size: 11px;
-  }
 
   .insumos-page .ins-status-pill {
     padding: 4px 10px;
@@ -1325,29 +1268,6 @@ html[data-theme="dark"] .insumos-page,
   padding: 0;
 }
 
-.insumos-page .ins-page-header {
-  margin-bottom: clamp(10px, 1.3vh, 14px);
-}
-
-.insumos-page .ins-module-label {
-  font-size: 11px;
-  letter-spacing: .14em;
-  color: #9a8c98;
-  margin-bottom: 3px;
-}
-
-.insumos-page .ins-page-header h1 {
-  font-size: clamp(23px, 2.2vw, 34px);
-  font-weight: 600;
-  line-height: 1.12;
-  margin: 0 0 4px;
-}
-
-.insumos-page .ins-page-header p {
-  font-size: clamp(12px, .95vw, 13.5px);
-  line-height: 1.35;
-  margin: 0;
-}
 
 .insumos-page .ins-standard-kpis {
   gap: clamp(10px, 1.2vw, 14px);
@@ -1410,11 +1330,6 @@ html[data-theme="dark"] .insumos-page,
   }
 }
 
-@media (max-width: 480px) {
-  .insumos-page .ins-page-header h1 {
-    font-size: 25px;
-  }
-}
 
 /* Ajustes de la tabla y barra de Insumos según Categorías. */
 .insumos-page .ins-toolbar-actions {
@@ -1480,60 +1395,6 @@ html[data-theme="dark"] .insumos-page,
   font-size: 13px;
 }
 
-.insumos-page .ins-standard-table-slot {
-  width: 100%;
-  min-width: 0;
-}
-
-.insumos-page .ins-standard-table-slot .produccion-table-card {
-  width: 100%;
-  border-radius: 12px;
-  --tg-radius: 12px;
-}
-
-.insumos-page .ins-standard-table-slot .produccion-table-header {
-  padding: clamp(10px, 1.2vh, 14px) clamp(16px, 1.6vw, 22px);
-}
-
-.insumos-page .ins-standard-table-slot .produccion-table-title {
-  font-size: 14.5px;
-}
-
-.insumos-page .ins-standard-table-slot .produccion-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.insumos-page .ins-standard-table-slot .produccion-table thead th {
-  padding: 11px 14px;
-  font-size: 11px;
-  letter-spacing: .08em;
-}
-
-.insumos-page .ins-standard-table-slot .produccion-table tbody tr:not(.produccion-empty-tr) {
-  height: 54px;
-}
-
-.insumos-page .ins-standard-table-slot .produccion-table tbody td {
-  padding: 6px 14px;
-  font-size: 13.5px;
-  vertical-align: middle;
-}
-
-.insumos-page .ins-standard-table-slot .produccion-pagination {
-  padding: clamp(9px, 1.1vh, 13px) clamp(16px, 1.6vw, 22px);
-}
-
-.insumos-page .ins-standard-table-slot .produccion-pagination-info {
-  font-size: 12.5px;
-}
-
-.insumos-page .ins-standard-table-slot button.produccion-pagination-button {
-  min-width: 31px;
-  height: 31px;
-  font-size: 13.5px;
-}
 
 @media (max-width:780px) {
   .insumos-page .ins-toolbar-actions {
@@ -1591,4 +1452,36 @@ html[data-theme="dark"] .insumos-page,
   text-decoration: underline;
   cursor: pointer;
   padding: 4px 6px;
+}
+/* Filtros secundarios en móvil: apilados a lo ancho, sin desbordarse */
+@media (max-width: 480px) {
+  .insumos-page .ins-filtros-estandar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .insumos-page .ins-filtro-grupo {
+    justify-content: space-between;
+  }
+
+  .insumos-page .ins-filtro-grupo select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+/* ==================================================================
+   TÍTULO "Gestión de ..." — valores originales del módulo.
+   La tipografía (font-family) es común: src/styles/listview.css.
+   ================================================================== */
+.insumos-page .ru-v-title {
+  margin: 0 0 4px;
+  color: var(--ins-text);
+  font-size: clamp(23px, 2.2vw, 34px);
+  font-weight: 600;
+  line-height: 1.12;
+}
+
+@media (max-width: 480px) {
+  .insumos-page .ru-v-title { font-size: 25px; }
 }
