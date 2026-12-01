@@ -1,0 +1,79 @@
+/* =========================================================
+   InterruptorTema — switch de modo claro / oscuro
+   Mismo diseño que tenía la navbar de la tienda. Dentro de .main-navbar
+   toma sus variables (--nav-*); en el panel usa los tokens globales.
+========================================================= */
+
+.ru-interruptor-tema {
+    --it-tinta: var(--nav-ink, var(--color-primary));
+    --it-pista: var(--nav-track, var(--tema-pista));
+    --it-perilla: var(--nav-knob, var(--tema-perilla));
+    --it-foco: var(--nav-focus, var(--paleta-malva));
+
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+
+    min-height: 40px;
+    padding: 6px 4px;
+
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+
+    color: var(--it-tinta);
+
+    cursor: pointer;
+}
+
+.ru-interruptor-tema:focus-visible {
+    outline: 2px solid var(--it-foco);
+    outline-offset: 2px;
+}
+
+.ru-interruptor-tema-pista {
+    position: relative;
+
+    width: 44px;
+    height: 24px;
+
+    display: inline-block;
+
+    border-radius: 999px;
+    background-color: var(--it-pista);
+
+    transition: background-color 0.3s ease;
+}
+
+.ru-interruptor-tema-perilla {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+
+    width: 18px;
+    height: 18px;
+
+    border-radius: 50%;
+    background-color: var(--it-perilla);
+
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Convención estándar: modo oscuro activado = perilla a la derecha */
+.ru-interruptor-tema[aria-checked="true"] .ru-interruptor-tema-perilla {
+    transform: translateX(20px);
+}
+
+/* El texto solo se muestra donde el contenedor lo pida (menú móvil) */
+.ru-interruptor-tema-etiqueta {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ru-interruptor-tema-pista,
+    .ru-interruptor-tema-perilla {
+        transition: none;
+    }
+}

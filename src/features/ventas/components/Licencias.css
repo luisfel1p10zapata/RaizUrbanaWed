@@ -1,0 +1,420 @@
+/* =========================================================
+   LICENCIAS DE SOFTWARE (/licencias)
+   Usa la paleta, tipografías y tarjetas glass de la landing
+   (Inicio.css). Aquí solo van los estilos propios de la página.
+========================================================= */
+
+.licencias-page {
+    /* Estados: verde (vigente) y ámbar (pendiente), contraste AA */
+    --lic-verde-bg: #e2f1e7;
+    --lic-verde-borde: rgba(47, 107, 74, 0.28);
+    --lic-verde-tinta: #2c6446;
+
+    --lic-ambar-bg: #fbeed6;
+    --lic-ambar-borde: rgba(138, 90, 18, 0.28);
+    --lic-ambar-tinta: #80530f;
+
+    --lic-badge-bg: rgba(31, 33, 64, 0.06);
+    --lic-badge-borde: rgba(31, 33, 64, 0.12);
+
+    /* Íconos por familia de licencia */
+    --lic-abierta-bg: #1f2140;
+    --lic-abierta-tinta: #f6ede8;
+    --lic-freemium-bg: #e7d3d4;
+    --lic-freemium-tinta: #5b3a46;
+    --lic-propietaria-bg: #94707a;
+    --lic-propietaria-tinta: #ffffff;
+    --lic-mixta-bg: #ece4f0;
+    --lic-mixta-tinta: #3d3a5c;
+}
+
+:root[data-theme="dark"] .licencias-page {
+    --lic-verde-bg: rgba(94, 196, 134, 0.14);
+    --lic-verde-borde: rgba(134, 214, 166, 0.3);
+    --lic-verde-tinta: #93dcb0;
+
+    --lic-ambar-bg: rgba(242, 184, 92, 0.14);
+    --lic-ambar-borde: rgba(242, 201, 122, 0.3);
+    --lic-ambar-tinta: #f2c97a;
+
+    --lic-badge-bg: rgba(242, 233, 228, 0.08);
+    --lic-badge-borde: rgba(242, 233, 228, 0.16);
+
+    --lic-abierta-bg: #e7cfd0;
+    --lic-abierta-tinta: #1c1e2e;
+    --lic-freemium-bg: rgba(201, 162, 162, 0.22);
+    --lic-freemium-tinta: #f1d6d7;
+    --lic-propietaria-bg: #94707a;
+    --lic-propietaria-tinta: #ffffff;
+    --lic-mixta-bg: rgba(242, 233, 228, 0.1);
+    --lic-mixta-tinta: #ece2de;
+}
+
+/* Texto solo para lectores de pantalla */
+.licencias-page .licencias-solo-lector {
+    position: absolute;
+
+    width: 1px;
+    height: 1px;
+
+    margin: -1px;
+    padding: 0;
+
+    overflow: hidden;
+
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+
+    border: 0;
+}
+
+/* =========================================================
+   ENCABEZADO Y RESUMEN
+========================================================= */
+
+.licencias-page .licencias-cabecera {
+    padding-top: clamp(40px, 6vw, 80px);
+}
+
+.licencias-page .licencias-encabezado {
+    max-width: 860px;
+}
+
+.licencias-page .licencias-titulo {
+    font-size: clamp(2.3rem, 5vw, 3.8rem);
+}
+
+.licencias-page .licencias-subtitulo {
+    margin: 18px 0 0;
+
+    color: var(--ru-texto-suave);
+
+    font-size: clamp(0.98rem, 1.3vw, 1.1rem);
+    line-height: 1.65;
+}
+
+.licencias-page .licencias-resumen {
+    margin: clamp(28px, 4vw, 44px) 0 0;
+
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(12px, 2vw, 20px);
+}
+
+.licencias-page .licencias-contador {
+    position: relative;
+
+    padding: 18px 22px 18px 26px;
+
+    border: 1px solid var(--ru-glass-borde);
+    border-radius: 20px;
+
+    background: var(--ru-glass-seccion);
+
+    box-shadow: var(--ru-glass-sombra);
+
+    overflow: hidden;
+}
+
+/* Franja lateral que acompaña al texto (no reemplaza la etiqueta) */
+.licencias-page .licencias-contador::before {
+    content: '';
+
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+
+    width: 5px;
+
+    background: var(--ru-noche);
+}
+
+:root[data-theme="dark"] .licencias-page .licencias-contador--total::before {
+    background: var(--ru-malva-claro);
+}
+
+.licencias-page .licencias-contador--vigentes::before {
+    background: var(--lic-verde-tinta);
+}
+
+.licencias-page .licencias-contador--pendientes::before {
+    background: var(--lic-ambar-tinta);
+}
+
+.licencias-page .licencias-contador dt {
+    color: var(--ru-texto-suave);
+
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.licencias-page .licencias-contador dd {
+    margin: 6px 0 0;
+
+    color: var(--ru-titulo);
+
+    font-family: var(--inicio-font-title);
+    font-size: clamp(2rem, 3.4vw, 2.7rem);
+    font-weight: 600;
+    line-height: 1;
+}
+
+/* =========================================================
+   GRILLA DE TARJETAS
+========================================================= */
+
+.licencias-page .licencias-listado {
+    padding-top: clamp(32px, 4vw, 52px);
+    padding-bottom: clamp(56px, 8vw, 104px);
+}
+
+.licencias-page .licencias-grid {
+    margin: 0;
+    padding: 0;
+
+    list-style: none;
+
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(16px, 2vw, 24px);
+}
+
+.licencias-page .licencias-grid > li {
+    display: flex;
+}
+
+.licencias-page .licencias-tarjeta {
+    width: 100%;
+
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+
+    padding: clamp(20px, 2.2vw, 28px);
+
+    border-radius: 24px;
+}
+
+/* Hover más suave que el de la landing */
+.licencias-page .licencias-tarjeta:hover {
+    transform: translateY(-4px);
+}
+
+.licencias-page .licencias-tarjeta-cabeza {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.licencias-page .licencias-icono {
+    width: 46px;
+    height: 46px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    border-radius: 14px;
+
+    transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.licencias-page .licencias-tarjeta:hover .licencias-icono {
+    transform: rotate(-6deg) scale(1.05);
+}
+
+.licencias-page .licencias-icono--abierta {
+    background: var(--lic-abierta-bg);
+    color: var(--lic-abierta-tinta);
+}
+
+.licencias-page .licencias-icono--freemium {
+    background: var(--lic-freemium-bg);
+    color: var(--lic-freemium-tinta);
+}
+
+.licencias-page .licencias-icono--propietaria {
+    background: var(--lic-propietaria-bg);
+    color: var(--lic-propietaria-tinta);
+}
+
+.licencias-page .licencias-icono--mixta {
+    background: var(--lic-mixta-bg);
+    color: var(--lic-mixta-tinta);
+}
+
+/* Código pequeño y discreto */
+.licencias-page .licencias-codigo {
+    color: var(--ru-texto-suave);
+
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+}
+
+.licencias-page .licencias-nombre {
+    margin: 2px 0 0;
+
+    color: var(--ru-titulo);
+
+    font-family: var(--inicio-font-title);
+    font-size: clamp(1.22rem, 1.6vw, 1.42rem);
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+/* Tipo de licencia como badge */
+.licencias-page .licencias-tipo {
+    align-self: flex-start;
+
+    margin: 0;
+    padding: 6px 12px;
+
+    border: 1px solid var(--lic-badge-borde);
+    border-radius: 999px;
+
+    background: var(--lic-badge-bg);
+
+    color: var(--ru-texto);
+
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.licencias-page .licencias-detalle {
+    margin: 4px 0 0;
+
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+
+    flex: 1;
+}
+
+.licencias-page .licencias-detalle dt {
+    color: var(--ru-etiqueta);
+
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.licencias-page .licencias-detalle dd {
+    margin: 5px 0 0;
+
+    color: var(--ru-texto);
+
+    font-size: 14.5px;
+    line-height: 1.6;
+}
+
+/* Estado: color + ícono + texto siempre visible */
+.licencias-page .licencias-estado {
+    align-self: flex-start;
+
+    margin: 6px 0 0;
+    padding: 6px 12px;
+
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+
+    border: 1px solid transparent;
+    border-radius: 999px;
+
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.licencias-page .licencias-estado svg {
+    flex-shrink: 0;
+}
+
+.licencias-page .licencias-estado--vigente {
+    border-color: var(--lic-verde-borde);
+    background: var(--lic-verde-bg);
+    color: var(--lic-verde-tinta);
+}
+
+.licencias-page .licencias-estado--pendiente {
+    border-color: var(--lic-ambar-borde);
+    background: var(--lic-ambar-bg);
+    color: var(--lic-ambar-tinta);
+}
+
+/* =========================================================
+   NOTA FINAL
+========================================================= */
+
+.licencias-page .licencias-nota {
+    max-width: 860px;
+
+    margin: clamp(36px, 5vw, 56px) auto 0;
+    padding: 18px 22px;
+
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+
+    border: 1px dashed var(--ru-linea);
+    border-radius: 18px;
+
+    color: var(--ru-texto-suave);
+
+    font-size: 14.5px;
+    line-height: 1.6;
+    text-align: left;
+}
+
+.licencias-page .licencias-nota svg {
+    flex-shrink: 0;
+
+    margin-top: 2px;
+
+    color: var(--ru-etiqueta);
+}
+
+/* =========================================================
+   RESPONSIVE: 3 columnas → 2 (tableta) → 1 (móvil)
+========================================================= */
+
+@media (max-width: 1024px) {
+    .licencias-page .licencias-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .licencias-page .licencias-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .licencias-page .licencias-resumen {
+        grid-template-columns: 1fr;
+    }
+
+    .licencias-page .licencias-contador {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+    }
+
+    .licencias-page .licencias-contador dd {
+        margin: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .licencias-page .licencias-tarjeta:hover,
+    .licencias-page .licencias-tarjeta:hover .licencias-icono {
+        transform: none;
+    }
+}

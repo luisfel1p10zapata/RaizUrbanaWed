@@ -25,13 +25,15 @@
 }
 
 .ru-filters-card {
-  background-color: var(--fb-bg);
-  border: 1px solid var(--fb-border);
-  border-radius: var(--fb-radius, 12px);
+  /* Sin recuadro visual (fondo, borde, sombra ni radio). Se conservan el padding
+     y el borde transparente de 1px para que el buscador, los filtros y el botón
+     queden exactamente en la misma posición y con el mismo tamaño. */
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 0;
   padding: clamp(12px, 1.5vh, 18px) clamp(16px, 1.8vw, 22px);
   margin-bottom: clamp(12px, 1.6vh, 18px);
-  box-shadow: 0 2px 8px rgba(34, 34, 59, 0.04);
-  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: none;
 }
 
 /* Variante barra unificada (buscador + botón crear lado a lado) */
@@ -122,7 +124,7 @@
 [data-theme="dark"] .ru-filters-card,
 .dark .ru-filters-card,
 .dark-mode .ru-filters-card {
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  box-shadow: none;
 }
 
 /* Encabezado */

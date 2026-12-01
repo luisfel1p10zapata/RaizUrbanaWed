@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 import {
-    Moon,
-    Sun,
     ShoppingBag,
-    User,
-    LogOut,
     LayoutDashboard,
+    Menu,
+    X,
 } from 'lucide-react';
 
-import useTheme from '../hooks/useTheme';
+import useIdioma from '../../hooks/useIdioma';
 
 import {
     cerrarSesion,
@@ -18,18 +16,31 @@ import {
 } from '../../features/usuarios/services/authService';
 
 import NotificacionesBell from '../notificaciones/NotificacionesBell';
+import LogoRaizUrbana from '../ui/LogoRaizUrbana';
+import InterruptorTema from '../ui/InterruptorTema';
+import MenuPerfil from '../ui/MenuPerfil';
 
 import './MainNavbar.css';
 
+// Distancia de scroll (px) a partir de la cual la barra toma fondo y sombra
+const UMBRAL_SCROLL = 12;
+
 const MainNavbar = () => {
     const navigate = useNavigate();
-    const { theme, toggleTheme } = useTheme();
+    const { pathname } = useLocation();
+    const { t, idioma, cambiarIdioma } = useIdioma();
 
     const [currentUser, setCurrentUser] = useState(null);
     const [cargandoSesion, setCargandoSesion] = useState(true);
     const [error, setError] = useState('');
     const [cerrando, setCerrando] = useState(false);
 
+    const [conScroll, setConScroll] = useState(
+        () => typeof window !== 'undefined' && window.scrollY > UMBRAL_SCROLL
+    );
+    const [menuAbierto, setMenuAbierto] = useState(false);
+
+    // Lógica de sesión existente (sin cambios)
     useEffect(() => {
         let activo = true;
 
@@ -41,7 +52,7 @@ const MainNavbar = () => {
             })
             .catch(() => {
                 if (activo) {
-                    setError('No fue posible comprobar tu sesión.');
+                    setError('errorSesion');
                 }
             })
             .finally(() => {
@@ -55,6 +66,36 @@ const MainNavbar = () => {
         };
     }, []);
 
+    // Barra sticky: al bajar agrega fondo translúcido y sombra
+    useEffect(() => {
+        const alHacerScroll = () => {
+            setConScroll(window.scrollY > UMBRAL_SCROLL);
+        };
+
+        window.addEventListener('scroll', alHacerScroll, { passive: true });
+
+        return () => {
+            window.removeEventListener('scroll', alHacerScroll);
+        };
+    }, []);
+
+    // El menú móvil se cierra con la tecla Escape
+    useEffect(() => {
+        if (!menuAbierto) return undefined;
+
+        const alPresionarTecla = (evento) => {
+            if (evento.key === 'Escape') {
+                setMenuAbierto(false);
+            }
+        };
+
+        document.addEventListener('keydown', alPresionarTecla);
+
+        return () => {
+            document.removeEventListener('keydown', alPresionarTecla);
+        };
+    }, [menuAbierto]);
+
     const handleLogout = async () => {
         if (cerrando) return;
 
@@ -64,22 +105,28 @@ const MainNavbar = () => {
         try {
             await cerrarSesion();
             setCurrentUser(null);
+            setMenuAbierto(false);
             navigate('/cuenta/inicio-sesion', { replace: true });
         } catch {
             setCurrentUser(null);
-
-            setError(
-                'Se cerró la sesión en este navegador, pero no se pudo confirmar el cierre en el servidor.'
-            );
+            setError('errorCierre');
         } finally {
             setCerrando(false);
         }
     };
 
-    const userName =
-        currentUser?.nombres ||
-        currentUser?.correo ||
-        'Mi perfil';
+    // Cierra el menú móvil al elegir cualquier enlace dentro de él
+    const cerrarMenuAlNavegar = (evento) => {
+        if (evento.target.closest('a')) {
+            setMenuAbierto(false);
+        }
+    };
+
+    // Texto junto al avatar: "Admin" para el administrador; si no, su rol o su nombre
+    const etiquetaPerfil =
+        currentUser?.rol === 'Administrador'
+            ? 'Admin'
+            : currentUser?.rol || currentUser?.nombres || t('navbar.miPerfil');
 
     const puedeVerDashboard =
         (currentUser?.rol === 'Administrador' ||
@@ -87,132 +134,168 @@ const MainNavbar = () => {
         Array.isArray(currentUser?.permisos) &&
         currentUser.permisos.includes('Dashboard');
 
+    // En la landing la barra es transparente sobre el hero hasta que se hace scroll
+    const esTransparente = pathname === '/inicio' && !conScroll && !menuAbierto;
+
+    const clasesNavbar = [
+        'main-navbar',
+        conScroll ? 'is-scrolled' : '',
+        esTransparente ? 'is-transparent' : '',
+        menuAbierto ? 'is-menu-open' : '',
+    ]
+        .filter(Boolean)
+        .join(' ');
+
     return (
-        <header className="main-navbar">
-            <div className="main-navbar-logo">
-                <button
-                    type="button"
-                    onClick={() => navigate('/inicio')}
+        <header className={clasesNavbar}>
+            <div className="main-navbar-inner">
+                <Link
+                    to="/inicio"
+                    className="main-navbar-logo"
+                    aria-label={t('navbar.irAInicio')}
                 >
-                    <img
-                        src={
-                            theme === 'dark'
-                                ? '/images/logoDark.png'
-                                : '/images/logo-ru.png'
-                        }
-                        alt="Raíz Urbana"
-                    />
-                </button>
-            </div>
+                    <LogoRaizUrbana alt="Raíz Urbana" />
+                </Link>
 
-            <nav className="main-navbar-links">
-                <NavLink to="/inicio">Inicio</NavLink>
-                <NavLink to="/catalogo">Catálogo</NavLink>
-            </nav>
-
-            <div className="main-navbar-actions">
                 <button
                     type="button"
+                    className="main-navbar-toggle"
+                    aria-expanded={menuAbierto}
+                    aria-controls="main-navbar-menu"
                     aria-label={
-                        theme === 'dark'
-                            ? 'Activar modo claro'
-                            : 'Activar modo oscuro'
+                        menuAbierto
+                            ? t('navbar.cerrarMenu')
+                            : t('navbar.abrirMenu')
                     }
-                    onClick={toggleTheme}
+                    onClick={() => setMenuAbierto((abierto) => !abierto)}
                 >
-                    {theme === 'dark' ? (
-                        <Sun size={19} />
-                    ) : (
-                        <Moon size={19} />
-                    )}
+                    {menuAbierto ? <X size={22} /> : <Menu size={22} />}
                 </button>
 
-                <button
-                    type="button"
-                    aria-label="Carrito"
-                    onClick={() => navigate('/carrito')}
+                <div
+                    id="main-navbar-menu"
+                    className="main-navbar-collapse"
+                    onClick={cerrarMenuAlNavegar}
                 >
-                    <ShoppingBag size={19} />
-                </button>
-
-                <span className="main-navbar-divider" />
-
-                {cargandoSesion ? (
-                    <span role="status">Cargando cuenta...</span>
-                ) : currentUser ? (
-                    <div
-                        className="user-logged-actions"
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '12px',
-                        }}
+                    <nav
+                        className="main-navbar-links"
+                        aria-label={t('navbar.navegacionPrincipal')}
                     >
-                        {puedeVerDashboard && (
-                            <NavLink
-                                to="/dashboard"
-                                title="Panel de administración"
-                                aria-label="Panel de administración"
+                        <NavLink to="/inicio">{t('navbar.inicio')}</NavLink>
+                        <NavLink to="/catalogo">{t('navbar.colecciones')}</NavLink>
+                    </nav>
+
+                    <div className="main-navbar-actions">
+                        {/* Interruptor de modo oscuro (componente compartido con el panel) */}
+                        <InterruptorTema className="main-navbar-theme" />
+
+                        {/* Selector de idioma */}
+                        <div
+                            className="main-navbar-lang"
+                            role="group"
+                            aria-label={t('navbar.idioma')}
+                        >
+                            <button
+                                type="button"
+                                aria-pressed={idioma === 'es'}
+                                aria-label={t('navbar.cambiarAEspanol')}
+                                onClick={() => cambiarIdioma('es')}
                             >
-                                <LayoutDashboard size={18} />
-                            </NavLink>
+                                ES
+                            </button>
+
+                            <button
+                                type="button"
+                                aria-pressed={idioma === 'en'}
+                                aria-label={t('navbar.cambiarAIngles')}
+                                onClick={() => cambiarIdioma('en')}
+                            >
+                                EN
+                            </button>
+                        </div>
+
+                        {/* La campana solo aparece con sesión iniciada (lógica existente) */}
+                        {currentUser && (
+                            <NotificacionesBell
+                                variant="navbar"
+                                currentUser={currentUser}
+                            />
                         )}
 
-                        <NotificacionesBell
-                            variant="navbar"
-                            currentUser={currentUser}
-                        />
-
+                        {/* Carrito: solo navega a la ruta existente */}
                         <NavLink
-                            to="/cuenta/perfil"
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                                fontWeight: 'bold',
-                            }}
+                            to="/carrito"
+                            className="main-navbar-icon-link"
+                            aria-label={t('navbar.irAlCarrito')}
+                            title={t('navbar.carrito')}
                         >
-                            <User size={18} />
-                            <span>{userName}</span>
+                            <ShoppingBag size={19} aria-hidden="true" />
+                            <span className="main-navbar-mobile-label">
+                                {t('navbar.carrito')}
+                            </span>
                         </NavLink>
 
-                        <button
-                            type="button"
-                            onClick={handleLogout}
-                            disabled={cerrando}
-                            title="Cerrar sesión"
-                            aria-label="Cerrar sesión"
-                            style={{
-                                background: 'none',
-                                border: 'none',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                color: '#d8483a',
-                            }}
-                        >
-                            <LogOut size={18} />
-                        </button>
+                        <span className="main-navbar-divider" aria-hidden="true" />
+
+                        {cargandoSesion ? (
+                            <span role="status" className="main-navbar-status">
+                                {t('navbar.cargandoCuenta')}
+                            </span>
+                        ) : currentUser ? (
+                            <div className="main-navbar-user">
+                                {puedeVerDashboard && (
+                                    <NavLink
+                                        to="/dashboard"
+                                        className="main-navbar-icon-link"
+                                        title={t('navbar.panelAdministracion')}
+                                        aria-label={t('navbar.panelAdministracion')}
+                                    >
+                                        <LayoutDashboard size={18} aria-hidden="true" />
+                                        <span className="main-navbar-mobile-label">
+                                            {t('navbar.panelAdministracion')}
+                                        </span>
+                                    </NavLink>
+                                )}
+
+                                {/* Avatar con menú: "Mi perfil" y "Salir" (mismo componente del panel) */}
+                                <MenuPerfil
+                                    usuario={currentUser}
+                                    etiqueta={etiquetaPerfil}
+                                    textos={{
+                                        miPerfil: t('navbar.miPerfil'),
+                                        salir: t('navbar.salir'),
+                                        cerrando: t('navbar.cerrandoSesion'),
+                                        menu: t('navbar.menuPerfil'),
+                                    }}
+                                    onSalir={handleLogout}
+                                    cerrando={cerrando}
+                                    className="main-navbar-menu-perfil"
+                                />
+                            </div>
+                        ) : (
+                            <div className="main-navbar-auth">
+                                <NavLink
+                                    to="/cuenta/inicio-sesion"
+                                    className="main-navbar-login"
+                                >
+                                    {t('navbar.iniciarSesion')}
+                                </NavLink>
+
+                                <NavLink
+                                    to="/cuenta/registro"
+                                    className="main-navbar-register"
+                                >
+                                    {t('navbar.registrarse')}
+                                </NavLink>
+                            </div>
+                        )}
                     </div>
-                ) : (
-                    <>
-                        <NavLink to="/cuenta/inicio-sesion">
-                            Iniciar sesión
-                        </NavLink>
-
-                        <NavLink
-                            to="/cuenta/registro"
-                            className="main-navbar-register"
-                        >
-                            Registrarse
-                        </NavLink>
-                    </>
-                )}
+                </div>
             </div>
 
             {error && (
-                <span role="alert">
-                    {error}
+                <span role="alert" className="main-navbar-error">
+                    {t(`navbar.${error}`)}
                 </span>
             )}
         </header>

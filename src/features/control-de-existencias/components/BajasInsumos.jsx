@@ -442,7 +442,6 @@ export default function BajasInsumos() {
         <div className="ru-v-header-info">
           <div className="ru-eyebrow">MÓDULO</div>
           <h1 className="ru-v-title">Bajas de insumos</h1>
-          <p className="ru-v-subtitle">Registra y consulta las salidas de insumos del inventario.</p>
         </div>
       </div>
 

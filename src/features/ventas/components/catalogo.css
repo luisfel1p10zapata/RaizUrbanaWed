@@ -231,13 +231,25 @@
 ========================================================= */
 
 .catalogo-filter-bar {
+  /* Altura de la navbar pública fija (MainNavbar): la barra queda pegada debajo */
+  --catalogo-nav-h: 72px;
+
   position: sticky;
-  top: 0;
+  top: var(--catalogo-nav-h);
   z-index: 20;
+
+  /* Al bajar hasta los filtros (filtro por categoría), no queda detrás de la navbar */
+  scroll-margin-top: var(--catalogo-nav-h);
   background: var(--cat-bg);
   border-top: 1px solid var(--cat-line);
   border-bottom: 1px solid var(--cat-line);
   padding: 18px 0;
+}
+
+@media (max-width: 960px) {
+  .catalogo-filter-bar {
+    --catalogo-nav-h: 64px;
+  }
 }
 
 .catalogo-filter-inner {
@@ -274,6 +286,13 @@
 .catalogo-pill.active {
   background: var(--cat-pill-active);
   color: var(--cat-ink);
+}
+
+/* Filtro de categoría que llega desde la landing (se quita con un clic) */
+.catalogo-pill-categoria {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .catalogo-count {

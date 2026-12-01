@@ -1,0 +1,198 @@
+/* =========================================================
+   MenuPerfil — avatar + etiqueta + menú desplegable
+   Dentro de .main-navbar toma sus variables (--nav-*);
+   en el panel usa los tokens globales de index.css.
+========================================================= */
+
+.ru-menu-perfil {
+    --mp-tinta: var(--nav-ink, var(--color-primary));
+    --mp-suave: var(--nav-muted, var(--color-secondary));
+    --mp-hover: var(--nav-hover, var(--barra-hover-bg));
+    --mp-fondo: var(--nav-bg-solid, var(--color-surface));
+    --mp-borde: var(--nav-border, var(--color-border));
+    --mp-peligro: var(--nav-danger, var(--paleta-peligro));
+    --mp-foco: var(--nav-focus, var(--paleta-malva));
+
+    position: relative;
+
+    display: inline-flex;
+}
+
+/* --- Botón que abre el menú --- */
+
+.ru-menu-perfil-boton {
+    min-height: 40px;
+
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 4px 8px 4px 4px;
+
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+
+    color: var(--mp-tinta);
+
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition: background-color 0.2s ease;
+}
+
+.ru-menu-perfil-boton:hover,
+.ru-menu-perfil.is-open .ru-menu-perfil-boton {
+    background-color: var(--mp-hover);
+}
+
+.ru-menu-perfil-boton:focus-visible,
+.ru-menu-perfil-opcion:focus-visible {
+    outline: 2px solid var(--mp-foco);
+    outline-offset: 2px;
+}
+
+.ru-menu-perfil-avatar {
+    width: 32px;
+    height: 32px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    border-radius: 50%;
+    background-color: var(--avatar-bg);
+
+    color: var(--avatar-texto);
+
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.ru-menu-perfil-etiqueta {
+    white-space: nowrap;
+}
+
+.ru-menu-perfil-flecha {
+    flex-shrink: 0;
+
+    color: var(--mp-suave);
+
+    transition: transform 0.25s ease;
+}
+
+.ru-menu-perfil.is-open .ru-menu-perfil-flecha {
+    transform: rotate(180deg);
+}
+
+/* --- Menú desplegable --- */
+
+.ru-menu-perfil-lista {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 1600;
+
+    min-width: 220px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    padding: 6px;
+
+    border: 1px solid var(--mp-borde);
+    border-radius: 14px;
+    background-color: var(--mp-fondo);
+
+    box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.45);
+
+    /* Cerrado: invisible y fuera del orden de tabulación */
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-6px);
+
+    transition:
+        opacity 0.2s ease,
+        transform 0.2s ease,
+        visibility 0s linear 0.2s;
+}
+
+.ru-menu-perfil.is-open .ru-menu-perfil-lista {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+
+    transition:
+        opacity 0.2s ease,
+        transform 0.2s ease,
+        visibility 0s;
+}
+
+.ru-menu-perfil-correo {
+    margin: 0 0 4px;
+    padding: 8px 12px 10px;
+
+    border-bottom: 1px solid var(--mp-borde);
+
+    color: var(--mp-suave);
+
+    font-size: 12.5px;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ru-menu-perfil-opcion {
+    width: 100%;
+    min-height: 42px;
+
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    padding: 0 12px;
+
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+
+    color: var(--mp-tinta);
+
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+
+    cursor: pointer;
+
+    transition: background-color 0.2s ease;
+}
+
+.ru-menu-perfil-opcion:hover,
+.ru-menu-perfil-opcion:focus-visible {
+    background-color: var(--mp-hover);
+}
+
+.ru-menu-perfil-opcion--salir {
+    color: var(--mp-peligro);
+}
+
+.ru-menu-perfil-opcion:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ru-menu-perfil-lista,
+    .ru-menu-perfil.is-open .ru-menu-perfil-lista,
+    .ru-menu-perfil-flecha {
+        transition: none;
+    }
+}

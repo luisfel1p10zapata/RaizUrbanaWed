@@ -21,8 +21,8 @@
 .admin-sidebar {
   width: 260px;
   height: 100vh;
-  background-color: var(--color-surface);
-  border-right: 1px solid var(--color-border);
+  background-color: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-borde);
 
   display: flex;
   flex-direction: column;
@@ -54,7 +54,7 @@
   align-items: center;
   gap: 12px;
 
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--sidebar-borde);
 
   flex-shrink: 0;
 }
@@ -81,12 +81,25 @@
   object-fit: contain;
 }
 
+/* Logo según el tema (sin depender del estado de React) */
+.admin-sidebar-logo .admin-sidebar-logo-oscuro {
+  display: none;
+}
+
+:root[data-theme="dark"] .admin-sidebar-logo .admin-sidebar-logo-claro {
+  display: none;
+}
+
+:root[data-theme="dark"] .admin-sidebar-logo .admin-sidebar-logo-oscuro {
+  display: block;
+}
+
 .admin-sidebar-title {
   flex: 1;
 
   font-size: 16px;
   font-weight: 600;
-  color: var(--color-text-strong);
+  color: var(--sidebar-texto);
 
   white-space: nowrap;
 }
@@ -108,7 +121,7 @@
   border: none;
   background: transparent;
 
-  color: var(--color-text-muted);
+  color: var(--sidebar-texto-suave);
 
   cursor: pointer;
 
@@ -120,8 +133,8 @@
 }
 
 .admin-sidebar-toggle:hover {
-  background-color: var(--color-hover);
-  color: var(--color-text-strong);
+  background-color: var(--sidebar-hover-bg);
+  color: var(--sidebar-texto);
 }
 
 /* ========================= */
@@ -158,7 +171,7 @@
   border: none;
   background: transparent;
 
-  color: var(--color-text-muted);
+  color: var(--sidebar-seccion);
 
   font-size: 12px;
   font-weight: 700;
@@ -175,8 +188,8 @@
 }
 
 .sidebar-section-header:hover {
-  background-color: var(--color-hover);
-  color: var(--color-text-strong);
+  background-color: var(--sidebar-hover-bg);
+  color: var(--sidebar-texto);
 }
 
 .sidebar-section-title {
@@ -207,7 +220,7 @@
   align-items: center;
   gap: 12px;
 
-  color: var(--color-text-muted);
+  color: var(--sidebar-texto-suave);
 
   text-decoration: none;
 
@@ -222,8 +235,8 @@
 }
 
 .sidebar-item:hover {
-  background-color: var(--color-hover);
-  color: var(--color-text-strong);
+  background-color: var(--sidebar-hover-bg);
+  color: var(--sidebar-texto);
 }
 
 /* ========================= */
@@ -231,8 +244,8 @@
 /* ========================= */
 
 .sidebar-item.active {
-  background-color: var(--color-active-bg);
-  color: var(--color-active-text);
+  background-color: var(--sidebar-activo-bg);
+  color: var(--sidebar-activo-texto);
 }
 
 .sidebar-item.active::before {
@@ -247,7 +260,7 @@
   width: 3px;
   height: 100%;
 
-  background-color: var(--color-active-text);
+  background-color: var(--sidebar-indicador);
 
   border-radius: 7px;
 }
@@ -309,7 +322,7 @@
 }
 
 .admin-sidebar-nav::-webkit-scrollbar-thumb {
-  background-color: var(--color-scrollbar);
+  background-color: color-mix(in srgb, var(--sidebar-texto-suave) 40%, transparent);
   border-radius: 10px;
 }
 
@@ -320,7 +333,7 @@
 .admin-sidebar-bottom {
   padding: 12px;
 
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--sidebar-borde);
 
   display: flex;
   flex-direction: column;
@@ -345,7 +358,7 @@
 
   background-color: transparent;
 
-  color: var(--color-text-muted);
+  color: var(--sidebar-texto-suave);
 
   text-decoration: none;
 
@@ -361,8 +374,8 @@
 }
 
 .admin-sidebar-bottom-item:hover {
-  background-color: var(--color-hover);
-  color: var(--color-text-strong);
+  background-color: var(--sidebar-hover-bg);
+  color: var(--sidebar-texto);
 }
 
 .admin-sidebar-bottom-item span {
@@ -386,6 +399,111 @@
 
 .admin-sidebar.collapsed .admin-sidebar-bottom-item span {
   display: none;
+}
+
+/* ==================================================================
+   PALETA DE LA LANDING: ACTIVO, FOCO Y BOTÓN DE CONTRAER
+   ================================================================== */
+
+/* Botón de contraer / hamburguesa con área táctil de 40 × 40 px */
+.admin-sidebar-toggle {
+  width: 40px;
+  height: 40px;
+
+  border-radius: 10px;
+}
+
+/* Elemento activo: píldora de color + indicador lateral + texto en negrita */
+.sidebar-item.active {
+  font-weight: 600;
+
+  box-shadow: 0 8px 18px -12px rgba(31, 33, 64, 0.55);
+}
+
+.sidebar-item.active::before {
+  left: 5px;
+  top: 10px;
+  bottom: 10px;
+
+  width: 3px;
+  height: auto;
+
+  border-radius: 3px;
+}
+
+.sidebar-item.active svg {
+  color: var(--sidebar-icono-activo);
+}
+
+/* Foco visible para la navegación con teclado */
+.sidebar-item:focus-visible,
+.sidebar-section-header:focus-visible,
+.admin-sidebar-toggle:focus-visible {
+  outline: 2px solid var(--sidebar-foco);
+  outline-offset: 2px;
+}
+
+.sidebar-item:active,
+.admin-sidebar-toggle:active {
+  transform: scale(0.98);
+}
+
+/* ==================================================================
+   ONDAS DECORATIVAS (parte inferior del menú)
+   Solo decoración: detrás de las opciones y sin eventos de puntero.
+   ================================================================== */
+
+.admin-sidebar-header,
+.admin-sidebar-nav {
+  position: relative;
+  z-index: 1;
+}
+
+/* Espacio final para que la última opción pueda quedar por encima de las ondas */
+.admin-sidebar-nav,
+.admin-sidebar.collapsed .admin-sidebar-nav {
+  padding-bottom: 112px;
+}
+
+.admin-sidebar-ondas {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+
+  width: 100%;
+  height: 150px;
+
+  display: block;
+
+  pointer-events: none;
+}
+
+.admin-sidebar-onda--1 {
+  fill: var(--sidebar-onda-1);
+  animation: ru-onda-menu 14s ease-in-out infinite alternate;
+}
+
+.admin-sidebar-onda--2 {
+  fill: var(--sidebar-onda-2);
+  animation: ru-onda-menu 18s ease-in-out infinite alternate-reverse;
+}
+
+.admin-sidebar-onda--3 {
+  fill: var(--sidebar-onda-3);
+  animation: ru-onda-menu 22s ease-in-out infinite alternate;
+}
+
+/* Vaivén horizontal muy lento */
+@keyframes ru-onda-menu {
+  from {
+    transform: translateX(-12px);
+  }
+
+  to {
+    transform: translateX(12px);
+  }
 }
 
 /* ==================================================================
@@ -414,7 +532,7 @@
     flex-direction: column;
 
     border-right: none;
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--sidebar-borde);
 
     overflow: hidden;
 
@@ -485,6 +603,31 @@
   .admin-sidebar.collapsed .admin-sidebar-toggle {
     transform: rotate(180deg);
   }
+
+  /* Con el menú cerrado (solo la franja superior) no se ven las ondas */
+  .admin-sidebar:not(.collapsed) .admin-sidebar-ondas {
+    display: none;
+  }
+
+  /* Menú abierto: las ondas ocupan su propio espacio debajo de la lista,
+     sin quedar detrás de las últimas opciones */
+  .admin-sidebar.collapsed {
+    padding-bottom: 96px;
+  }
+
+  .admin-sidebar.collapsed .admin-sidebar-nav {
+    max-height: calc(100vh - 64px - 96px);
+    padding-bottom: 12px;
+  }
+
+  .admin-sidebar.collapsed .admin-sidebar-ondas {
+    height: 110px;
+  }
+
+  /* El botón de hamburguesa se mantiene a la derecha también con el menú abierto */
+  .admin-sidebar.collapsed .admin-sidebar-toggle {
+    margin-left: auto;
+  }
 }
 
 @media (max-width: 480px) {
@@ -535,6 +678,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .admin-sidebar-onda {
+    animation: none;
+  }
+
   .admin-sidebar,
   .admin-sidebar-toggle {
     transition: none;

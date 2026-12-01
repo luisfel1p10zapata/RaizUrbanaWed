@@ -1,13 +1,10 @@
 import {
-    Home,
     LayoutDashboard,
     Package,
     Tags,
-    ShoppingBag,
     Truck,
     Warehouse,
     Factory,
-    CreditCard,
     Users,
     Shield,
     TrendingUp,
@@ -21,11 +18,6 @@ const navigationConfig = [
     {
         title: 'Principal',
         items: [
-            {
-                label: 'Inicio',
-                path: '/inicio',
-                icon: Home,
-            },
             {
                 label: 'Dashboard',
                 path: '/dashboard',
@@ -120,16 +112,6 @@ const navigationConfig = [
                 label: 'Devoluciones',
                 path: '/devoluciones',
                 icon: RotateCcw,
-            },
-            {
-                label: 'Carrito',
-                path: '/carrito',
-                icon: ShoppingBag,
-            },
-            {
-                label: 'Método Pago',
-                path: '/procesos/metodo-pago',
-                icon: CreditCard,
             },
         ],
     },

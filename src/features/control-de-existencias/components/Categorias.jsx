@@ -539,7 +539,6 @@ export default function Categorias() {
           <div className="ru-v-header-info">
             <div className="ru-eyebrow">MÓDULO</div>
             <h1 className="ru-v-title">Gestión de Categorías</h1>
-            <p className="ru-v-subtitle">Administra las categorías del catálogo de productos</p>
           </div>
         </div>
 

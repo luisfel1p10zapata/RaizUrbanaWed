@@ -550,9 +550,6 @@ export default function Subcategorias() {
         <div className="ru-v-header-info">
           <div className="ru-eyebrow">MÓDULO</div>
           <h1 className="ru-v-title">Gestión de Subcategorías</h1>
-          <p className="ru-v-subtitle">
-            Administra las subcategorías asociadas a las categorías del sistema.
-          </p>
         </div>
       </div>
 

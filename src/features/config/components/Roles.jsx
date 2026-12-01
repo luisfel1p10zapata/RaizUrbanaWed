@@ -335,9 +335,6 @@ export default function Roles() {
           <div className="ru-v-header-info">
             <div className="ru-eyebrow">MÓDULO</div>
             <h1 className="ru-v-title">Gestión de Roles</h1>
-            <p className="ru-v-subtitle">
-              Administra los roles y permisos de acceso al sistema
-            </p>
           </div>
         </div>
 
