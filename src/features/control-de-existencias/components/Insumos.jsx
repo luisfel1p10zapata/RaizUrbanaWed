@@ -1152,49 +1152,50 @@ export default function Insumos() {
             <span>REGISTRAR INSUMO</span>
           </button>
         }
+        filters={
+          <>
+            <div className="ins-filtro-grupo">
+              <label htmlFor="ins-filtro-estado">
+                Estado:
+              </label>
+
+              <select
+                id="ins-filtro-estado"
+                value={filtroEstado}
+                onChange={(event) => {
+                  setFiltroEstado(event.target.value);
+                  setPagina(1);
+                }}
+              >
+                <option value="">
+                  Todos los estados
+                </option>
+
+                <option value="Activo">
+                  Activo
+                </option>
+
+                <option value="Inactivo">
+                  Inactivo
+                </option>
+              </select>
+            </div>
+
+            {filtroEstado && (
+              <button
+                type="button"
+                className="ins-limpiar-filtros"
+                onClick={() => {
+                  setFiltroEstado('');
+                  setPagina(1);
+                }}
+              >
+                Limpiar filtros
+              </button>
+            )}
+          </>
+        }
       />
-
-      <div className="ins-filtros-estandar">
-        <div className="ins-filtro-grupo">
-          <label htmlFor="ins-filtro-estado">
-            Estado:
-          </label>
-
-          <select
-            id="ins-filtro-estado"
-            value={filtroEstado}
-            onChange={(event) => {
-              setFiltroEstado(event.target.value);
-              setPagina(1);
-            }}
-          >
-            <option value="">
-              Todos los estados
-            </option>
-
-            <option value="Activo">
-              Activo
-            </option>
-
-            <option value="Inactivo">
-              Inactivo
-            </option>
-          </select>
-        </div>
-
-        {filtroEstado && (
-          <button
-            type="button"
-            className="ins-limpiar-filtros"
-            onClick={() => {
-              setFiltroEstado('');
-              setPagina(1);
-            }}
-          >
-            Limpiar filtros
-          </button>
-        )}
-      </div>
 
       <div className="ru-v-table-slot" ref={tableSlotRef}>
         <TableGlobal

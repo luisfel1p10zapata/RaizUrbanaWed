@@ -571,89 +571,89 @@ export default function Produccion() {
               <span>REGISTRAR PRODUCCIÓN</span>
             </button>
           }
+          filters={
+            <>
+              <div className="produccion-filter-group">
+                <label htmlFor="filtro-estado" className="produccion-filter-label">
+                  Estado:
+                </label>
+                <select
+                  id="filtro-estado"
+                  className="ru-select produccion-filter-select"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  {filterOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="produccion-filter-group">
+                <label htmlFor="filtro-empleado" className="produccion-filter-label">
+                  Empleado:
+                </label>
+                <select
+                  id="filtro-empleado"
+                  className="ru-select produccion-filter-select"
+                  value={empleadoFilter}
+                  onChange={(e) => setEmpleadoFilter(e.target.value)}
+                >
+                  <option value="">Todos los empleados</option>
+                  {empleados.map((emp) => {
+                    const id = emp.id_usuario ?? emp.id;
+                    const nom = emp.nombre_completo || `${emp.nombres} ${emp.apellidos}`;
+                    return (
+                      <option key={id} value={id}>
+                        {nom}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              <div className="produccion-filter-group produccion-filter-dates">
+                <span className="produccion-filter-label">Fecha estimada desde:</span>
+                <input
+                  type="date"
+                  className="ru-input produccion-filter-date"
+                  value={fechaDesde}
+                  onChange={(e) => setFechaDesde(e.target.value)}
+                />
+                <span className="produccion-filter-label">hasta:</span>
+                <input
+                  type="date"
+                  className="ru-input produccion-filter-date"
+                  value={fechaHasta}
+                  onChange={(e) => setFechaHasta(e.target.value)}
+                />
+              </div>
+
+              {(fechaDesde || fechaHasta || empleadoFilter || (statusFilter && statusFilter !== 'Todos los estados')) && (
+                <button
+                  type="button"
+                  className="produccion-clear-filters"
+                  onClick={() => {
+                    setFechaDesde('');
+                    setFechaHasta('');
+                    setEmpleadoFilter('');
+                    setStatusFilter('Todos los estados');
+                  }}
+                >
+                  Limpiar filtros
+                </button>
+              )}
+
+              {filtroFechasError && (
+                <span className="produccion-filter-error">
+                  ⚠️ {filtroFechasError}
+                </span>
+              )}
+            </>
+          }
         />
-
-        {/* Filtros secundarios: Estado, Empleado, Rango de Fechas */}
-        <div className="produccion-filters-card">
-          <div className="produccion-filter-group">
-            <label htmlFor="filtro-estado" className="produccion-filter-label">
-              Estado:
-            </label>
-            <select
-              id="filtro-estado"
-              className="ru-select produccion-filter-select"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              {filterOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="produccion-filter-group">
-            <label htmlFor="filtro-empleado" className="produccion-filter-label">
-              Empleado:
-            </label>
-            <select
-              id="filtro-empleado"
-              className="ru-select produccion-filter-select"
-              value={empleadoFilter}
-              onChange={(e) => setEmpleadoFilter(e.target.value)}
-            >
-              <option value="">Todos los empleados</option>
-              {empleados.map((emp) => {
-                const id = emp.id_usuario ?? emp.id;
-                const nom = emp.nombre_completo || `${emp.nombres} ${emp.apellidos}`;
-                return (
-                  <option key={id} value={id}>
-                    {nom}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-
-          <div className="produccion-filter-group produccion-filter-dates">
-            <span className="produccion-filter-label">Fecha estimada desde:</span>
-            <input
-              type="date"
-              className="ru-input produccion-filter-date"
-              value={fechaDesde}
-              onChange={(e) => setFechaDesde(e.target.value)}
-            />
-            <span className="produccion-filter-label">hasta:</span>
-            <input
-              type="date"
-              className="ru-input produccion-filter-date"
-              value={fechaHasta}
-              onChange={(e) => setFechaHasta(e.target.value)}
-            />
-          </div>
-
-          {(fechaDesde || fechaHasta || empleadoFilter || (statusFilter && statusFilter !== 'Todos los estados')) && (
-            <button
-              type="button"
-              className="produccion-clear-filters"
-              onClick={() => {
-                setFechaDesde('');
-                setFechaHasta('');
-                setEmpleadoFilter('');
-                setStatusFilter('Todos los estados');
-              }}
-            >
-              Limpiar filtros
-            </button>
-          )}
-
-          {filtroFechasError && (
-            <span className="produccion-filter-error">
-              ⚠️ {filtroFechasError}
-            </span>
-          )}
-        </div>
 
         {/* Tabla Principal sin scroll horizontal */}
         <div className="ru-v-table-slot" ref={tableSlotRef}>

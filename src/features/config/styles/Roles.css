@@ -275,19 +275,6 @@
 /* ==================================================================
    5. FILTRO SECUNDARIO (Estado)
    ================================================================== */
-.ru-roles-root .roles-filters-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 8px 14px;
-  background-color: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  margin-bottom: clamp(10px, 1.3vh, 14px);
-  flex-shrink: 0;
-}
 
 .ru-roles-root .roles-filter-group {
   display: flex;
@@ -616,10 +603,6 @@
   .ru-roles-root .ru-kpi-number { font-size: 15.5px; }
   .ru-roles-root .ru-kpi-label { font-size: 11px; }
 
-  .ru-roles-root .roles-filters-card {
-    padding: 6px 12px;
-    margin-bottom: 8px;
-  }
 
   .ru-roles-root .produccion-table-card .produccion-table-header { padding: 8px 16px; }
   .ru-roles-root .produccion-table-card .produccion-table-title { font-size: 13.5px; }
@@ -661,12 +644,6 @@
 
 /* Tablet y móvil (<= 768px): la tabla pasa a tarjetas con todas las columnas
    y el layout responsive lo aplica src/styles/listview.css (.ru-list-view). */
-@media (max-width: 768px) {
-  .ru-roles-root .roles-filters-card {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
 
 /* ==================================================================
    TÍTULO "Gestión de ..." — valores originales del módulo.

@@ -600,38 +600,39 @@ export default function Proveedores() {
             <span>NUEVO PROVEEDOR</span>
           </button>
         }
+        filters={
+          <>
+            <div className="prov-filtro-grupo">
+              <label htmlFor="prov-filtro-estado">Estado:</label>
+              <select
+                id="prov-filtro-estado"
+                value={filtroEstado}
+                onChange={(event) => {
+                  setFiltroEstado(event.target.value);
+                  setCurrentPage(1);
+                }}
+              >
+                <option value="">Todos los estados</option>
+                <option value="Activo">Activo</option>
+                <option value="Inactivo">Inactivo</option>
+              </select>
+            </div>
+
+            {filtroEstado && (
+              <button
+                type="button"
+                className="prov-limpiar-filtros"
+                onClick={() => {
+                  setFiltroEstado("");
+                  setCurrentPage(1);
+                }}
+              >
+                Limpiar filtros
+              </button>
+            )}
+          </>
+        }
       />
-
-      <div className="prov-filtros-estandar">
-        <div className="prov-filtro-grupo">
-          <label htmlFor="prov-filtro-estado">Estado:</label>
-          <select
-            id="prov-filtro-estado"
-            value={filtroEstado}
-            onChange={(event) => {
-              setFiltroEstado(event.target.value);
-              setCurrentPage(1);
-            }}
-          >
-            <option value="">Todos los estados</option>
-            <option value="Activo">Activo</option>
-            <option value="Inactivo">Inactivo</option>
-          </select>
-        </div>
-
-        {filtroEstado && (
-          <button
-            type="button"
-            className="prov-limpiar-filtros"
-            onClick={() => {
-              setFiltroEstado("");
-              setCurrentPage(1);
-            }}
-          >
-            Limpiar filtros
-          </button>
-        )}
-      </div>
 
       <div className="ru-v-table-slot" ref={tableSlotRef}>
         <TableGlobal
