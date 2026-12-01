@@ -359,36 +359,36 @@ export default function Roles() {
               <span>REGISTRAR ROL</span>
             </button>
           }
+          filters={
+            <>
+              <div className="roles-filter-group">
+                <label htmlFor="filtro-estado-rol" className="roles-filter-label">
+                  Estado:
+                </label>
+                <select
+                  id="filtro-estado-rol"
+                  className="ru-select roles-filter-select"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <option value="Todos los estados">Todos los estados</option>
+                  <option value="Activos">Activos</option>
+                  <option value="Inactivos">Inactivos</option>
+                </select>
+              </div>
+
+              {statusFilter !== 'Todos los estados' && (
+                <button
+                  type="button"
+                  className="roles-clear-filters"
+                  onClick={() => setStatusFilter('Todos los estados')}
+                >
+                  Limpiar filtro
+                </button>
+              )}
+            </>
+          }
         />
-
-        {/* Filtro secundario: Estado */}
-        <div className="roles-filters-card">
-          <div className="roles-filter-group">
-            <label htmlFor="filtro-estado-rol" className="roles-filter-label">
-              Estado:
-            </label>
-            <select
-              id="filtro-estado-rol"
-              className="ru-select roles-filter-select"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="Todos los estados">Todos los estados</option>
-              <option value="Activos">Activos</option>
-              <option value="Inactivos">Inactivos</option>
-            </select>
-          </div>
-
-          {statusFilter !== 'Todos los estados' && (
-            <button
-              type="button"
-              className="roles-clear-filters"
-              onClick={() => setStatusFilter('Todos los estados')}
-            >
-              Limpiar filtro
-            </button>
-          )}
-        </div>
 
         {/* Tabla Principal sin scroll horizontal */}
         <div className="ru-v-table-slot" ref={tableSlotRef}>

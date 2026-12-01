@@ -92,6 +92,17 @@
 }
 
 
+/* Fondo blanco de la página en las vistas de gestión (solo tema claro).
+   Usa el token --color-surface (#FFFFFF en claro). El #root es necesario para
+   superar la regla "#root > div > main" de index.css; el body global, el login,
+   el inicio y el Dashboard no se ven afectados. */
+:root:not([data-theme="dark"]) #root .admin-layout:has(.ru-list-view),
+:root:not([data-theme="dark"]) #root .admin-content:has(.ru-list-view),
+:root:not([data-theme="dark"]) .ru-root.ru-list-view {
+  background-color: var(--color-surface);
+}
+
+
 /* ==========================================================================
    2. SINCRONIZACIÓN CON LA BARRA LATERAL (AdminSidebar)
    ========================================================================== */
@@ -131,11 +142,12 @@
   margin-bottom: 3px;
 }
 
-/* Título "Gestión de ...": aquí SOLO se unifica la tipografía (font-family,
-   token --ru-title-font en variables.css). Tamaño, peso, color, line-height
+/* Título "Gestión de ...": usa la misma familia de fuente que las tablas.
+   TableGlobal hereda (font-family: inherit) la variable --font-ui de .ru-root,
+   así que se reutiliza esa misma variable. Tamaño, peso, color, line-height
    y márgenes conservan los valores originales definidos en el CSS de cada módulo. */
 .ru-list-view .ru-v-title {
-  font-family: var(--ru-title-font) !important;
+  font-family: var(--font-ui, 'Montserrat', sans-serif) !important;
 }
 
 .ru-list-view .ru-v-subtitle {

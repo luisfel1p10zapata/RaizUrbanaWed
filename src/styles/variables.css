@@ -25,8 +25,4 @@
 
   /* Vistas de listado del panel administrativo */
   --ru-search-max-width: 420px;   /* Ancho máximo común del input de búsqueda (FiltrarBuscarGlobal) */
-
-  /* Tipografía común del título "Gestión de ..." (.ru-v-title) en todas las vistas
-     de listado. Solo font-family: tamaño, peso y color son los de cada módulo. */
-  --ru-title-font: 'Playfair Display', Georgia, serif;
 }

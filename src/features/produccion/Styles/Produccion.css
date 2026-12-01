@@ -361,19 +361,6 @@
 /* ==================================================================
    5. FILTROS SECUNDARIOS (Estado, Empleado, Rango de Fechas)
    ================================================================== */
-.ru-produccion-root .produccion-filters-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 8px 14px;
-  background-color: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  margin-bottom: clamp(10px, 1.3vh, 14px);
-  flex-shrink: 0;
-}
 
 .ru-produccion-root .produccion-filter-group {
   display: flex;
@@ -804,11 +791,6 @@
   .ru-produccion-root .ru-kpi-number { font-size: 15.5px; }
   .ru-produccion-root .ru-kpi-label { font-size: 11px; }
 
-  .ru-produccion-root .produccion-filters-card {
-    padding: 6px 12px;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
 
   .ru-produccion-root .produccion-table-card .produccion-table-header { padding: 8px 16px; }
   .ru-produccion-root .produccion-table-card .produccion-table-title { font-size: 13.5px; }
@@ -868,10 +850,6 @@
 
 /* Tablet y móvil: filtros secundarios apilados sin desbordarse */
 @media (max-width: 768px) {
-  .ru-produccion-root .produccion-filters-card {
-    flex-direction: column;
-    align-items: stretch;
-  }
 
   .ru-produccion-root .produccion-filter-group,
   .ru-produccion-root .produccion-filter-dates {

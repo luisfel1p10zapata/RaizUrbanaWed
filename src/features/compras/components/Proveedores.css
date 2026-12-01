@@ -188,17 +188,6 @@ html[data-theme="dark"] .prov-modal-overlay,
    FILTROS SECUNDARIOS
    ========================================================= */
 
-.proveedores-page .prov-filtros-estandar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 8px 14px;
-  margin-bottom: 14px;
-  background: var(--prov-panel);
-  border: 1px solid var(--prov-border);
-  border-radius: 12px;
-}
 
 .proveedores-page .prov-filtro-grupo {
   display: flex;
@@ -804,10 +793,6 @@ html[data-theme="dark"] .prov-modal-overlay,
 
 /* Filtros secundarios en móvil: apilados a lo ancho, sin desbordarse */
 @media (max-width: 480px) {
-  .proveedores-page .prov-filtros-estandar {
-    flex-direction: column;
-    align-items: stretch;
-  }
 
   .proveedores-page .prov-filtro-grupo {
     justify-content: space-between;

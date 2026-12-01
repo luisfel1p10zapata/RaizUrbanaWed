@@ -170,7 +170,7 @@
   color: var(--fb-focus);
 }
 
-.ru-filters-card .ru-input,
+.ru-filters-card .ru-input-wrap .ru-input,
 .ru-search-inline .ru-input {
   width: 100%;
   height: 42px;
@@ -185,7 +185,7 @@
   transition: border-color 0.15s ease, background-color 0.2s ease, color 0.2s ease, box-shadow 0.15s ease;
 }
 
-.ru-filters-card .ru-input.has-clear,
+.ru-filters-card .ru-input-wrap .ru-input.has-clear,
 .ru-search-inline .ru-input.has-clear {
   padding-right: 36px;
 }
@@ -218,13 +218,13 @@
   min-width: 0;
 }
 
-.ru-filters-card .ru-input::placeholder,
+.ru-filters-card .ru-input-wrap .ru-input::placeholder,
 .ru-search-inline .ru-input::placeholder {
   color: var(--fb-muted);
   opacity: 1;
 }
 
-.ru-filters-card .ru-input:focus,
+.ru-filters-card .ru-input-wrap .ru-input:focus,
 .ru-search-inline .ru-input:focus {
   background-color: var(--fb-field-focus-bg);
   border-color: var(--fb-focus);
@@ -232,7 +232,7 @@
 }
 
 /* Autocompletado del navegador en modo oscuro y claro */
-.ru-filters-card .ru-input:-webkit-autofill,
+.ru-filters-card .ru-input-wrap .ru-input:-webkit-autofill,
 .ru-search-inline .ru-input:-webkit-autofill {
   -webkit-text-fill-color: var(--fb-text);
   -webkit-box-shadow: 0 0 0 1000px var(--fb-field-bg) inset;
@@ -247,7 +247,7 @@
     margin-bottom: 10px;
   }
 
-  .ru-filters-card.ru-filters-toolbar .ru-input {
+  .ru-filters-card.ru-filters-toolbar .ru-input-wrap .ru-input {
     height: 36px;
     font-size: 12.5px;
     padding-left: 36px;
@@ -282,7 +282,7 @@
     margin-bottom: 8px;
   }
 
-  .ru-filters-card .ru-input {
+  .ru-filters-card .ru-input-wrap .ru-input {
     height: 38px;
     padding: 0 12px 0 36px;
     font-size: 13px;

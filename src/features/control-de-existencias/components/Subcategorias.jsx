@@ -576,58 +576,59 @@ export default function Subcategorias() {
             <span>NUEVA SUBCATEGORÍA</span>
           </button>
         }
+        filters={
+          <>
+            <div className="sub-filtro-grupo">
+              <label htmlFor="sub-filtro-categoria">Categoría:</label>
+              <select
+                id="sub-filtro-categoria"
+                value={filtroCategoria}
+                onChange={(event) => {
+                  setFiltroCategoria(event.target.value);
+                  setPagina(1);
+                }}
+              >
+                <option value="">Todas las categorías</option>
+                {categoriasDisponibles.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sub-filtro-grupo">
+              <label htmlFor="sub-filtro-estado">Estado:</label>
+              <select
+                id="sub-filtro-estado"
+                value={filtroEstado}
+                onChange={(event) => {
+                  setFiltroEstado(event.target.value);
+                  setPagina(1);
+                }}
+              >
+                <option value="">Todos los estados</option>
+                <option value="true">Activo</option>
+                <option value="false">Inactivo</option>
+              </select>
+            </div>
+
+            {(filtroCategoria || filtroEstado) && (
+              <button
+                type="button"
+                className="sub-limpiar-filtros"
+                onClick={() => {
+                  setFiltroCategoria("");
+                  setFiltroEstado("");
+                  setPagina(1);
+                }}
+              >
+                Limpiar filtros
+              </button>
+            )}
+          </>
+        }
       />
-
-      <div className="sub-filtros-estandar">
-        <div className="sub-filtro-grupo">
-          <label htmlFor="sub-filtro-categoria">Categoría:</label>
-          <select
-            id="sub-filtro-categoria"
-            value={filtroCategoria}
-            onChange={(event) => {
-              setFiltroCategoria(event.target.value);
-              setPagina(1);
-            }}
-          >
-            <option value="">Todas las categorías</option>
-            {categoriasDisponibles.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="sub-filtro-grupo">
-          <label htmlFor="sub-filtro-estado">Estado:</label>
-          <select
-            id="sub-filtro-estado"
-            value={filtroEstado}
-            onChange={(event) => {
-              setFiltroEstado(event.target.value);
-              setPagina(1);
-            }}
-          >
-            <option value="">Todos los estados</option>
-            <option value="true">Activo</option>
-            <option value="false">Inactivo</option>
-          </select>
-        </div>
-
-        {(filtroCategoria || filtroEstado) && (
-          <button
-            type="button"
-            className="sub-limpiar-filtros"
-            onClick={() => {
-              setFiltroCategoria("");
-              setFiltroEstado("");
-              setPagina(1);
-            }}
-          >
-            Limpiar filtros
-          </button>
-        )}
-      </div>
 
       <div className="ru-v-table-slot" ref={tableSlotRef}>
         <TableGlobal
