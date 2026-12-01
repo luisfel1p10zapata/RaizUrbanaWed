@@ -1291,7 +1291,6 @@ export default function Usuarios() {
           <div className="ru-v-header-info">
             <div className="ru-eyebrow">MÓDULO</div>
             <h1 className="ru-v-title">Gestión de Usuarios</h1>
-            <p className="ru-v-subtitle">Administra los usuarios y sus roles con seguridad en PostgreSQL</p>
           </div>
         </div>
 

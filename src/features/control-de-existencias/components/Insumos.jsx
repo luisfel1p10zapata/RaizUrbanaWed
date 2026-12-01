@@ -1128,7 +1128,6 @@ export default function Insumos() {
         <div className="ru-v-header-info">
           <div className="ru-eyebrow">MÓDULO</div>
           <h1 className="ru-v-title">Gestión de Insumos</h1>
-          <p className="ru-v-subtitle">Control e inventario de los insumos disponibles.</p>
         </div>
       </div>
 

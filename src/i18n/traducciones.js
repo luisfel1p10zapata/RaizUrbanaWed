@@ -1,0 +1,404 @@
+/**
+ * Textos de la navbar pública y de la landing de Inicio en español e inglés.
+ * Español ('es') es el idioma por defecto y el respaldo cuando falta una clave.
+ */
+
+export const IDIOMAS_DISPONIBLES = ['es', 'en'];
+export const IDIOMA_POR_DEFECTO = 'es';
+
+export const traducciones = {
+  es: {
+    navbar: {
+      inicio: 'Inicio',
+      colecciones: 'Colecciones',
+      irAInicio: 'Ir al inicio de Raíz Urbana',
+      navegacionPrincipal: 'Navegación principal',
+      activarModoOscuro: 'Activar modo oscuro',
+      activarModoClaro: 'Activar modo claro',
+      modoOscuro: 'Modo oscuro',
+      idioma: 'Idioma',
+      cambiarAEspanol: 'Cambiar a español',
+      cambiarAIngles: 'Cambiar a inglés',
+      carrito: 'Carrito',
+      irAlCarrito: 'Ir al carrito de compras',
+      cargandoCuenta: 'Cargando cuenta...',
+      iniciarSesion: 'Iniciar sesión',
+      registrarse: 'Registrarse',
+      miPerfil: 'Mi perfil',
+      panelAdministracion: 'Panel de administración',
+      cerrarSesion: 'Cerrar sesión',
+      salir: 'Salir',
+      cerrandoSesion: 'Cerrando sesión...',
+      menuPerfil: 'Menú de perfil',
+      abrirMenu: 'Abrir menú',
+      cerrarMenu: 'Cerrar menú',
+      errorSesion: 'No fue posible comprobar tu sesión.',
+      errorCierre:
+        'Se cerró la sesión en este navegador, pero no se pudo confirmar el cierre en el servidor.',
+    },
+
+    hero: {
+      tituloLinea1: 'Viste tu',
+      tituloLinea2: 'identidad.',
+      subtitulo:
+        'Ropa, tenis, bolsos y accesorios diseñados para quienes saben lo que quieren. Moda urbana con carácter propio.',
+      verColeccion: 'VER COLECCIÓN',
+      miCarrito: 'MI CARRITO',
+      verColeccionAria: 'Ver la colección en el catálogo',
+      miCarritoAria: 'Ir a mi carrito de compras',
+      tarjetas: {
+        proposito: {
+          titulo: 'Moda urbana con propósito',
+          texto: 'Expresa tu estilo en cada detalle.',
+        },
+        comunidad: {
+          titulo: 'Miles de clientes confían en nosotros',
+          texto: 'Sé parte de nuestra comunidad.',
+        },
+        calidad: {
+          titulo: 'Calidad que se nota',
+          texto: 'Diseñada para durar.',
+        },
+        estilo: {
+          titulo: 'Estilo en cada colección',
+          texto: 'Siempre a la moda.',
+        },
+      },
+    },
+
+    quienesSomos: {
+      etiqueta: 'QUIÉNES SOMOS',
+      tituloLinea1: 'Moda urbana nacida en',
+      tituloDestacado: 'Medellín',
+      altModelo:
+        'Modelo de Raíz Urbana sentada en el piso con buzo negro, jeans y tenis blancos',
+      parrafo1:
+        'Raíz Urbana es un negocio de moda urbana de Medellín que, desde 2020, selecciona ropa, tenis y bolsos con carácter propio y elabora a mano accesorios únicos.',
+      parrafo2:
+        'Te atendemos de forma cercana por WhatsApp, Instagram y en persona, y ahora también desde nuestra tienda en línea.',
+      tarjetas: {
+        proposito: {
+          titulo: 'Moda con propósito',
+          texto: 'Ropa y accesorios únicos',
+        },
+        calidad: {
+          titulo: 'Calidad garantizada',
+          texto: 'En cada detalle',
+        },
+        cercania: {
+          titulo: 'Cercanía contigo',
+          texto: 'Siempre en línea y en persona',
+        },
+      },
+    },
+
+    lineas: {
+      etiqueta: 'DOS LÍNEAS DE PRODUCTO',
+      titulo: 'Lo que vas a encontrar',
+      explorar: 'Explorar',
+      seleccionada: {
+        titulo: 'Moda seleccionada',
+        texto:
+          'Ropa, tenis y bolsos escogidos uno a uno por su estilo, con variedad de tallas y colores.',
+        etiquetas: ['Ropa', 'Tenis', 'Bolsos'],
+      },
+      hechoAMano: {
+        titulo: 'Hecho a mano',
+        texto:
+          'Accesorios únicos elaborados artesanalmente. Cada pieza tiene su propio carácter.',
+        etiquetas: ['Accesorios', 'Piezas únicas'],
+      },
+    },
+
+    comoComprar: {
+      etiqueta: 'CÓMO COMPRAR',
+      titulo: 'Comprar es así de fácil',
+      nota: 'Para usar el carrito debes iniciar sesión con tu cuenta.',
+      pasos: [
+        {
+          titulo: 'Explora el catálogo',
+          texto: 'Encuentra la prenda o el accesorio que va con tu estilo.',
+        },
+        {
+          titulo: 'Agrega al carrito',
+          texto: 'Elige talla y color, y guarda tus productos en el carrito.',
+        },
+        {
+          titulo: 'Paga de forma segura',
+          texto: 'Confirma tu compra con un método de pago seguro.',
+        },
+        {
+          titulo: 'Recibe tu pedido',
+          texto: 'Te avisamos cómo va tu pedido hasta que llegue a tus manos.',
+        },
+      ],
+      paso: 'Paso',
+    },
+
+    categorias: {
+      etiqueta: 'LO QUE ENCONTRARÁS',
+      titulo: 'Nuestras categorías',
+      verTodo: 'Ver todo el catálogo',
+      verTodoAria: 'Ver todo el catálogo de productos',
+      badge: 'COLECCIÓN',
+      verColeccion: 'Ver colección',
+      items: {
+        ropa: 'Ropa',
+        tenis: 'Tenis',
+        bolsos: 'Bolsos',
+        accesorios: 'Accesorios',
+      },
+    },
+
+    porQue: {
+      etiqueta: 'POR QUÉ ELEGIRNOS',
+      titulo: 'Lo que nos hace diferentes',
+      items: [
+        {
+          titulo: 'Calidad',
+          texto: 'Elegimos prendas y materiales pensados para durar.',
+        },
+        {
+          titulo: 'Diseño propio',
+          texto: 'Nuestros accesorios se diseñan y elaboran a mano, pieza por pieza.',
+        },
+        {
+          titulo: 'Atención cercana',
+          texto: 'Te acompañamos antes, durante y después de tu compra.',
+        },
+        {
+          titulo: 'Compra segura',
+          texto: 'Pagos protegidos y seguimiento del estado de tu pedido.',
+        },
+      ],
+    },
+
+    licencias: {
+      etiqueta: 'CUMPLIMIENTO',
+      titulo: 'Licencias de software',
+      subtitulo: 'Sistema web Raíz Urbana · Ficha 3228140 (SENA Centro de Servicios y Gestión Empresarial) · Inventario de licencias de software y cumplimiento',
+      resumen: 'Resumen de licencias',
+      total: 'Total de licencias',
+      vigentes: 'Vigentes',
+      pendientes: 'Pendientes o por confirmar',
+      listado: 'Inventario de licencias',
+      tipo: 'Tipo de licencia',
+      estado: 'Estado',
+      derechos: 'Derechos y alcance',
+      restricciones: 'Restricciones y obligaciones',
+      nota: 'Las licencias open source se usan conforme a sus términos; los avisos de copyright y licencia de cada componente se conservan en la distribución del software.',
+    },
+    footer: {
+      descripcion: 'Moda contemporánea que refleja tu esencia y estilo personal.',
+      navegacion: 'NAVEGACIÓN',
+      inicio: 'Inicio',
+      catalogo: 'Catálogo',
+      carrito: 'Carrito',
+      licencias: 'Licencias',
+      terminos: 'Términos',
+      politicas: 'Políticas',
+      contacto: 'CONTACTO',
+      siguenos: 'SÍGUENOS',
+      derechos: '© 2026 Raíz Urbana. Todos los derechos reservados.',
+      politicaPrivacidad: 'Política de Privacidad',
+      terminosUso: 'Términos de Uso',
+    },
+  },
+
+  en: {
+    navbar: {
+      inicio: 'Home',
+      colecciones: 'Collections',
+      irAInicio: 'Go to Raíz Urbana home',
+      navegacionPrincipal: 'Main navigation',
+      activarModoOscuro: 'Turn on dark mode',
+      activarModoClaro: 'Turn on light mode',
+      modoOscuro: 'Dark mode',
+      idioma: 'Language',
+      cambiarAEspanol: 'Switch to Spanish',
+      cambiarAIngles: 'Switch to English',
+      carrito: 'Cart',
+      irAlCarrito: 'Go to shopping cart',
+      cargandoCuenta: 'Loading account...',
+      iniciarSesion: 'Log in',
+      registrarse: 'Sign up',
+      miPerfil: 'My profile',
+      panelAdministracion: 'Admin panel',
+      cerrarSesion: 'Log out',
+      salir: 'Log out',
+      cerrandoSesion: 'Logging out...',
+      menuPerfil: 'Profile menu',
+      abrirMenu: 'Open menu',
+      cerrarMenu: 'Close menu',
+      errorSesion: 'We could not check your session.',
+      errorCierre:
+        'You were logged out in this browser, but the server could not confirm it.',
+    },
+
+    hero: {
+      tituloLinea1: 'Wear your',
+      tituloLinea2: 'identity.',
+      subtitulo:
+        'Clothes, sneakers, bags and accessories designed for people who know what they want. Urban fashion with its own character.',
+      verColeccion: 'VIEW COLLECTION',
+      miCarrito: 'MY CART',
+      verColeccionAria: 'View the collection in the catalog',
+      miCarritoAria: 'Go to my shopping cart',
+      tarjetas: {
+        proposito: {
+          titulo: 'Urban fashion with purpose',
+          texto: 'Express your style in every detail.',
+        },
+        comunidad: {
+          titulo: 'Thousands of customers trust us',
+          texto: 'Be part of our community.',
+        },
+        calidad: {
+          titulo: 'Quality you can see',
+          texto: 'Made to last.',
+        },
+        estilo: {
+          titulo: 'Style in every collection',
+          texto: 'Always in fashion.',
+        },
+      },
+    },
+
+    quienesSomos: {
+      etiqueta: 'ABOUT US',
+      tituloLinea1: 'Urban fashion born in',
+      tituloDestacado: 'Medellín',
+      altModelo:
+        'Raíz Urbana model sitting on the floor in a black sweatshirt, jeans and white sneakers',
+      parrafo1:
+        'Raíz Urbana is an urban fashion business from Medellín that, since 2020, has been selecting clothes, sneakers and bags with their own character and handcrafting unique accessories.',
+      parrafo2:
+        'We serve you personally through WhatsApp, Instagram and in person, and now through our online store too.',
+      tarjetas: {
+        proposito: {
+          titulo: 'Fashion with purpose',
+          texto: 'Unique clothing and accessories',
+        },
+        calidad: {
+          titulo: 'Guaranteed quality',
+          texto: 'In every detail',
+        },
+        cercania: {
+          titulo: 'Close to you',
+          texto: 'Always online and in person',
+        },
+      },
+    },
+
+    lineas: {
+      etiqueta: 'TWO PRODUCT LINES',
+      titulo: 'What you will find',
+      explorar: 'Explore',
+      seleccionada: {
+        titulo: 'Curated fashion',
+        texto:
+          'Clothes, sneakers and bags chosen one by one for their style, in a variety of sizes and colors.',
+        etiquetas: ['Clothes', 'Sneakers', 'Bags'],
+      },
+      hechoAMano: {
+        titulo: 'Handmade',
+        texto: 'Unique handcrafted accessories. Every piece has its own character.',
+        etiquetas: ['Accessories', 'One-of-a-kind'],
+      },
+    },
+
+    comoComprar: {
+      etiqueta: 'HOW TO BUY',
+      titulo: 'Shopping is this easy',
+      nota: 'You need to log in to your account to use the cart.',
+      pasos: [
+        {
+          titulo: 'Browse the catalog',
+          texto: 'Find the piece or accessory that matches your style.',
+        },
+        {
+          titulo: 'Add to cart',
+          texto: 'Choose size and color, and save your products in the cart.',
+        },
+        {
+          titulo: 'Pay securely',
+          texto: 'Confirm your purchase with a secure payment method.',
+        },
+        {
+          titulo: 'Get your order',
+          texto: 'We keep you posted on your order until it reaches you.',
+        },
+      ],
+      paso: 'Step',
+    },
+
+    categorias: {
+      etiqueta: 'WHAT YOU WILL FIND',
+      titulo: 'Our categories',
+      verTodo: 'View the full catalog',
+      verTodoAria: 'View the full product catalog',
+      badge: 'COLLECTION',
+      verColeccion: 'View collection',
+      items: {
+        ropa: 'Clothing',
+        tenis: 'Sneakers',
+        bolsos: 'Bags',
+        accesorios: 'Accessories',
+      },
+    },
+
+    porQue: {
+      etiqueta: 'WHY CHOOSE US',
+      titulo: 'What makes us different',
+      items: [
+        {
+          titulo: 'Quality',
+          texto: 'We choose clothes and materials made to last.',
+        },
+        {
+          titulo: 'Our own design',
+          texto: 'Our accessories are designed and handmade, piece by piece.',
+        },
+        {
+          titulo: 'Personal service',
+          texto: 'We are with you before, during and after your purchase.',
+        },
+        {
+          titulo: 'Secure shopping',
+          texto: 'Protected payments and tracking of your order status.',
+        },
+      ],
+    },
+
+    licencias: {
+      etiqueta: 'COMPLIANCE',
+      titulo: 'Software licenses',
+      subtitulo: 'Raíz Urbana web system · Training group 3228140 (SENA Centro de Servicios y Gestión Empresarial) · Software license inventory and compliance',
+      resumen: 'License summary',
+      total: 'Total licenses',
+      vigentes: 'Active',
+      pendientes: 'Pending or to be confirmed',
+      listado: 'License inventory',
+      tipo: 'License type',
+      estado: 'Status',
+      derechos: 'Rights and scope',
+      restricciones: 'Restrictions and obligations',
+      nota: 'Open source licenses are used in accordance with their terms; the copyright and license notices of each component are kept in the software distribution.',
+    },
+    footer: {
+      descripcion: 'Contemporary fashion that reflects your essence and personal style.',
+      navegacion: 'NAVIGATION',
+      inicio: 'Home',
+      catalogo: 'Catalog',
+      carrito: 'Cart',
+      licencias: 'Licenses',
+      terminos: 'Terms',
+      politicas: 'Policies',
+      contacto: 'CONTACT',
+      siguenos: 'FOLLOW US',
+      derechos: '© 2026 Raíz Urbana. All rights reserved.',
+      politicaPrivacidad: 'Privacy Policy',
+      terminosUso: 'Terms of Use',
+    },
+  },
+};

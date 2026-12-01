@@ -15,15 +15,28 @@
 /* Tarjeta individual de KPI */
 .ru-kpi-card {
   --kpi-bg: #FFFFFF;
-  --kpi-border: #E0C3BE;
   --kpi-icon-bg: #EDEBF0;
   --kpi-icon: #22223B;
   --kpi-muted: #7C7889;
   --kpi-value: #22223B;
   --kpi-radius: 8px;
 
+  /* Color del KPI = color de su ícono. Cada módulo lo cambia por posición
+     definiendo --kpi-color en la tarjeta; el ícono y los bordes lo leen de aquí. */
+  --kpi-color: var(--kpi-icon);
+  --kpi-border: color-mix(in srgb, var(--kpi-color) 35%, transparent);
+
   background-color: var(--kpi-bg);
   border: 1px solid var(--kpi-border);
+
+  /* Borde izquierdo de 4px en el color del ícono: se pinta como fondo para que
+     siga la curva de la tarjeta y no lo cambien los :hover de cada módulo */
+  background-image: linear-gradient(var(--kpi-color), var(--kpi-color));
+  background-repeat: no-repeat;
+  background-size: 4px 100%;
+  background-position: left top;
+  background-origin: border-box;
+
   border-radius: var(--kpi-radius, 8px);
   padding: 22px 24px;
   display: flex;
@@ -35,7 +48,7 @@
 }
 
 .ru-kpi-card:hover {
-  border-color: #C9ADA7;
+  border-color: color-mix(in srgb, var(--kpi-color) 60%, transparent);
   box-shadow: 0 4px 12px rgba(34, 34, 59, 0.06);
 }
 
@@ -45,7 +58,7 @@
   height: 38px;
   border-radius: 8px;
   background-color: var(--kpi-icon-bg);
-  color: var(--kpi-icon);
+  color: var(--kpi-color);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -111,7 +124,6 @@
 .dark .ru-kpi-card,
 .dark-mode .ru-kpi-card {
   --kpi-bg: #1C1E2E;
-  --kpi-border: #3A3D57;
   --kpi-icon-bg: #252839;
   --kpi-icon: #C9ADA7;
   --kpi-muted: #9A8C98;
@@ -122,7 +134,7 @@
 [data-theme="dark"] .ru-kpi-card:hover,
 .dark .ru-kpi-card:hover,
 .dark-mode .ru-kpi-card:hover {
-  border-color: #4A4E69;
+  border-color: color-mix(in srgb, var(--kpi-color) 60%, transparent);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 

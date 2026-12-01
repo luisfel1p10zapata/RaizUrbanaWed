@@ -32,6 +32,39 @@
   --color-success: #22c55e;
   --color-warning: #eab308;
 
+  /* Paleta de la landing (azul noche, malva / rosa palo, crema) */
+  --paleta-noche: #1f2140;
+  --paleta-noche-hover: #2c2f57;
+  --paleta-malva: #94707a;
+  --paleta-malva-claro: #c9a2a2;
+  --paleta-crema: #f6ede8;
+  --paleta-peligro: #c2412f;
+
+  /* Interruptor de tema (mismos valores que la navbar de la tienda) */
+  --tema-pista: rgba(34, 34, 59, 0.22);
+  --tema-perilla: #ffffff;
+
+  /* Menú lateral del panel (contraste AA verificado sobre su fondo) */
+  --sidebar-bg: var(--paleta-crema);
+  --sidebar-texto: #2a2c45;
+  --sidebar-texto-suave: #585a74;
+  --sidebar-seccion: #7a5865;
+  --sidebar-borde: rgba(31, 33, 64, 0.1);
+  --sidebar-hover-bg: color-mix(in srgb, var(--paleta-noche) 7%, var(--paleta-crema));
+  --sidebar-activo-bg: var(--paleta-noche);
+  --sidebar-activo-texto: var(--paleta-crema);
+  --sidebar-indicador: var(--paleta-malva-claro);
+  --sidebar-icono-activo: var(--paleta-malva-claro);
+  --sidebar-foco: var(--paleta-malva);
+  --sidebar-onda-1: rgba(201, 162, 162, 0.38);
+  --sidebar-onda-2: rgba(148, 112, 122, 0.24);
+  --sidebar-onda-3: rgba(31, 33, 64, 0.12);
+
+  /* Barra superior del panel y avatar del perfil */
+  --barra-hover-bg: rgba(34, 34, 59, 0.07);
+  --avatar-bg: var(--paleta-noche);
+  --avatar-texto: var(--paleta-crema);
+
   font-family: 'Montserrat', sans-serif;
   color: var(--color-primary);
   background-color: var(--color-background);
@@ -63,6 +96,30 @@
   /* Variables auxiliares para modo oscuro */
   --bg-primary: #12131C;
   --bg-card: #1C1E2E;
+
+  --paleta-peligro: #f08a7c;
+
+  --tema-pista: #c9ada7;
+  --tema-perilla: #1c1e2e;
+
+  --sidebar-bg: var(--paleta-noche);
+  --sidebar-texto: #ece2de;
+  --sidebar-texto-suave: #c4b6b8;
+  --sidebar-seccion: #d9b8bb;
+  --sidebar-borde: rgba(242, 233, 228, 0.1);
+  --sidebar-hover-bg: color-mix(in srgb, #f2e9e4 8%, var(--paleta-noche));
+  --sidebar-activo-bg: var(--paleta-malva-claro);
+  --sidebar-activo-texto: var(--paleta-noche);
+  --sidebar-indicador: var(--paleta-noche);
+  --sidebar-icono-activo: var(--paleta-noche);
+  --sidebar-foco: var(--paleta-malva-claro);
+  --sidebar-onda-1: rgba(201, 162, 162, 0.2);
+  --sidebar-onda-2: rgba(148, 112, 122, 0.22);
+  --sidebar-onda-3: rgba(242, 233, 228, 0.07);
+
+  --barra-hover-bg: rgba(242, 233, 228, 0.1);
+  --avatar-bg: var(--paleta-malva-claro);
+  --avatar-texto: var(--paleta-noche);
 }
 
 /* Selector universal corregido (se cambió el guion por el asterisco) */

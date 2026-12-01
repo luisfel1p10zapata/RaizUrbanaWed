@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Sparkles,
   ShoppingBag,
@@ -23,6 +23,39 @@ import ProductRail from './ProductRail';
 import './Catalogo.css';
 
 const FILTROS_PUBLICO = ['Todos', 'Hombre', 'Mujer', 'Niño', 'Niña'];
+
+// Categorías de la landing (?categoria=<clave> en la URL)
+const CATEGORIAS_CATALOGO = {
+  ropa: 'Ropa',
+  tenis: 'Tenis',
+  bolsos: 'Bolsos',
+  accesorios: 'Accesorios',
+};
+
+/*
+ * Clasifica un producto por el nombre de su subcategoría (campo "tipo").
+ * En la base de datos, tenis ("Zapato") y bolsos ("Bolso") son subcategorías
+ * de Accesorios, por eso se revisan antes que los demás accesorios.
+ */
+const obtenerCategoriaCatalogo = (tipo) => {
+  const t = String(tipo || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+  if (['tenis', 'zapat', 'calzado', 'sneaker', 'bota'].some((k) => t.includes(k))) return 'tenis';
+  if (['bolso', 'cartera', 'morral', 'mochila', 'billetera', 'rinonera'].some((k) => t.includes(k))) {
+    return 'bolsos';
+  }
+  if (
+    ['accesorio', 'pulsera', 'collar', 'cadena', 'reloj', 'manilla', 'cintur', 'bufanda', 'gorra', 'sombrero', 'arete', 'anillo'].some(
+      (k) => t.includes(k)
+    )
+  ) {
+    return 'accesorios';
+  }
+  return 'ropa';
+};
 
 const COLOR_PALETTE = {
   Negro: '#17181c',
@@ -232,6 +265,20 @@ const Catalogo = () => {
   const [cargando, setCargando] = useState(true);
   const [filtroActivo, setFiltroActivo] = useState('Todos');
 
+  // Filtro por categoría que llega desde la landing (?categoria=ropa|tenis|bolsos|accesorios)
+  const [parametrosUrl, setParametrosUrl] = useSearchParams();
+  const categoriaParam = parametrosUrl.get('categoria');
+  const categoriaActiva = Object.hasOwn(CATEGORIAS_CATALOGO, categoriaParam ?? '')
+    ? categoriaParam
+    : null;
+  const refFiltros = useRef(null);
+
+  const quitarCategoria = () => {
+    const siguientes = new URLSearchParams(parametrosUrl);
+    siguientes.delete('categoria');
+    setParametrosUrl(siguientes, { replace: true });
+  };
+
   // Favoritos persistentes
   const [favoritos, setFavoritos] = useState(() => {
     try {
@@ -349,6 +396,7 @@ const Catalogo = () => {
             nombre: p.nombre,
             tipo: (p.tipo || 'Prenda').toUpperCase(),
             grupoCategoria: obtenerGrupoCategoria(p.tipo),
+            categoriaClave: obtenerCategoriaCatalogo(p.tipo),
             publicoNorm,
             precio: precioMin,
             descripcion:
@@ -404,11 +452,22 @@ const Catalogo = () => {
   }, [productoModal]);
 
   const productosFiltrados = useMemo(() => {
-    if (filtroActivo === 'Todos') return productosBase;
-    return productosBase.filter(
-      (p) => p.publicoNorm === filtroActivo || p.publicoNorm === 'Unisex'
-    );
-  }, [productosBase, filtroActivo]);
+    const porPublico =
+      filtroActivo === 'Todos'
+        ? productosBase
+        : productosBase.filter(
+            (p) => p.publicoNorm === filtroActivo || p.publicoNorm === 'Unisex'
+          );
+
+    if (!categoriaActiva) return porPublico;
+    return porPublico.filter((p) => p.categoriaClave === categoriaActiva);
+  }, [productosBase, filtroActivo, categoriaActiva]);
+
+  // Al llegar con una categoría, baja hasta los filtros para mostrar el resultado
+  useEffect(() => {
+    if (!categoriaActiva || cargando) return;
+    refFiltros.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [categoriaActiva, cargando]);
 
   // Productos para el riel colgante superior
   const itemsRiel = useMemo(() => {
@@ -527,7 +586,7 @@ const Catalogo = () => {
       />
 
       {/* BARRA DE FILTROS */}
-      <div className="catalogo-filter-bar">
+      <div className="catalogo-filter-bar" ref={refFiltros}>
         <div className="catalogo-container catalogo-filter-inner">
           <div className="catalogo-pills" role="tablist" aria-label="Filtrar por público">
             {FILTROS_PUBLICO.map((filtro) => (
@@ -544,6 +603,18 @@ const Catalogo = () => {
             ))}
           </div>
 
+          {categoriaActiva && (
+            <button
+              type="button"
+              className="catalogo-pill active catalogo-pill-categoria"
+              onClick={quitarCategoria}
+              aria-label={`Quitar el filtro de categoría ${CATEGORIAS_CATALOGO[categoriaActiva]}`}
+            >
+              {CATEGORIAS_CATALOGO[categoriaActiva]}
+              <X size={14} aria-hidden="true" />
+            </button>
+          )}
+
           <span className="catalogo-count">
             {productosFiltrados.length}{' '}
             {productosFiltrados.length === 1 ? 'PIEZA' : 'PIEZAS'}
@@ -557,6 +628,7 @@ const Catalogo = () => {
           <div className="catalogo-section-header">
             <span className="catalogo-selection-label">
               SELECCIÓN / {filtroActivo.toUpperCase()}
+              {categoriaActiva && ` · ${CATEGORIAS_CATALOGO[categoriaActiva].toUpperCase()}`}
             </span>
             <h2>Ropa y accesorios</h2>
           </div>
@@ -606,11 +678,17 @@ const Catalogo = () => {
             <div className="catalogo-empty">
               <Package size={36} />
               <h3>Sin piezas disponibles en esta categoría</h3>
-              <p>Aún no hay productos activos registrados para {filtroActivo}.</p>
+              <p>
+                Aún no hay productos activos registrados para {filtroActivo}
+                {categoriaActiva && ` en ${CATEGORIAS_CATALOGO[categoriaActiva]}`}.
+              </p>
               <button
                 type="button"
                 className="catalogo-btn-primary"
-                onClick={() => setFiltroActivo('Todos')}
+                onClick={() => {
+                  setFiltroActivo('Todos');
+                  if (categoriaActiva) quitarCategoria();
+                }}
               >
                 Ver todas las piezas
               </button>

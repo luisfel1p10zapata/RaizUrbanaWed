@@ -386,9 +386,6 @@ export default function Devoluciones() {
           <div className="ru-v-header-info">
             <div className="ru-eyebrow">MÓDULO</div>
             <h1 className="ru-v-title">Gestión de Devoluciones</h1>
-            <p className="ru-v-subtitle">
-              Administra las devoluciones de productos, define resoluciones y emite comprobantes oficiales
-            </p>
           </div>
         </div>
 

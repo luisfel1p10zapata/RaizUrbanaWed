@@ -244,32 +244,32 @@
 
 /* Colores temáticos para cada KPI de Roles */
 /* KPI 1: Total Roles (Neutro) */
-.ru-roles-root .ru-kpis-container .ru-kpi-card:nth-child(1) .ru-kpi-icon-box {
-  background-color: var(--soft-bg, #EDEBF0);
-  color: var(--primary, #22223B);
+.ru-roles-root .ru-kpis-container .ru-kpi-card:nth-child(1) {
+  --kpi-icon-bg: var(--soft-bg, #EDEBF0);
+  --kpi-color: var(--primary, #22223B);
 }
 
 /* KPI 2: Roles Activos (Verde / Activo) */
-.ru-roles-root .ru-kpis-container .ru-kpi-card:nth-child(2) .ru-kpi-icon-box {
-  background-color: var(--green-bg);
-  color: var(--green-fg);
+.ru-roles-root .ru-kpis-container .ru-kpi-card:nth-child(2) {
+  --kpi-icon-bg: var(--green-bg);
+  --kpi-color: var(--green-fg);
 }
 
 /* KPI 3: Roles Inactivos (Rojo / Cancelado) */
-.ru-roles-root .ru-kpis-container .ru-kpi-card:nth-child(3) .ru-kpi-icon-box {
-  background-color: var(--red-bg);
-  color: var(--red-fg);
+.ru-roles-root .ru-kpis-container .ru-kpi-card:nth-child(3) {
+  --kpi-icon-bg: var(--red-bg);
+  --kpi-color: var(--red-fg);
 }
 
 /* KPI 4: Sin Permisos (Ámbar / Warning) */
-.ru-roles-root .ru-kpis-container .ru-kpi-card:nth-child(4) .ru-kpi-icon-box {
-  background-color: var(--amber-bg);
-  color: var(--amber-fg);
+.ru-roles-root .ru-kpis-container .ru-kpi-card:nth-child(4) {
+  --kpi-icon-bg: var(--amber-bg);
+  --kpi-color: var(--amber-fg);
 }
 
-[data-theme="dark"] .ru-roles-root .ru-kpis-container .ru-kpi-card:nth-child(1) .ru-kpi-icon-box {
-  background-color: #252839;
-  color: #F2E9E4;
+[data-theme="dark"] .ru-roles-root .ru-kpis-container .ru-kpi-card:nth-child(1) {
+  --kpi-icon-bg: #252839;
+  --kpi-color: #F2E9E4;
 }
 
 /* ==================================================================

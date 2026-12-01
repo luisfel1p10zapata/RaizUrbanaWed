@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react';
-
 import {
   BrowserRouter,
   Routes,
@@ -10,8 +8,6 @@ import {
 import MainNavbar from '../components/navegacion/MainNavbar';
 import AdminLayout from '../components/layout/AdminLayout';
 
-import { consultarSesion } from '../features/usuarios/services/authService';
-
 import TerminosCondiciones from '../features/usuarios/components/TerminosCondiciones';
 
 // Ventas y catálogo
@@ -19,6 +15,7 @@ import Inicio from '../features/ventas/components/Inicio';
 import Catalogo from '../features/ventas/components/catalogo';
 import Ventas from '../features/ventas/components/Ventas';
 import Carrito from '../features/ventas/components/Carrito';
+import Licencias from '../features/ventas/components/Licencias';
 
 import Productos from '../features/control-de-existencias/components/Productos';
 import Categorias from '../features/control-de-existencias/components/Categorias';
@@ -41,7 +38,6 @@ import BajasInsumos from '../features/control-de-existencias/components/BajasIns
 
 // Procesos
 import Produccion from '../features/produccion/components/Produccion';
-import MetodoPago from '../features/ventas/components/MetodoPago';
 
 // Administración
 import Usuarios from '../features/usuarios/components/Usuarios';
@@ -55,65 +51,6 @@ import RestablecerContrasena from '../features/usuarios/components/RestablecerCo
 import ActivarCuenta from '../features/usuarios/components/ActivarCuenta';
 import Perfil from '../features/usuarios/components/Perfil';
 import RutaProtegida from '../features/usuarios/components/RutaProtegida';
-
-
-/**
- * Muestra el carrito con la navegación correspondiente
- * al rol de la persona que inició sesión.
- */
-const CarritoAdaptivePage = () => {
-  const [esAdmin, setEsAdmin] = useState(null);
-
-  useEffect(() => {
-    let activo = true;
-
-    consultarSesion()
-      .then((usuario) => {
-        if (!activo) return;
-
-        const admin =
-          usuario?.rol === 'Administrador' ||
-          usuario?.rol === 'Empleado';
-
-        setEsAdmin(admin);
-      })
-      .catch(() => {
-        if (activo) {
-          setEsAdmin(false);
-        }
-      });
-
-    return () => {
-      activo = false;
-    };
-  }, []);
-
-  if (esAdmin === null) {
-    return (
-      <>
-        <MainNavbar />
-
-        <p
-          role="status"
-          style={{ padding: '24px' }}
-        >
-          Cargando carrito...
-        </p>
-      </>
-    );
-  }
-
-  if (esAdmin) {
-    return <AdminLayout />;
-  }
-
-  return (
-    <>
-      <MainNavbar />
-      <Carrito />
-    </>
-  );
-};
 
 
 const AppRoutes = () => {
@@ -146,6 +83,16 @@ const AppRoutes = () => {
             <>
               <MainNavbar />
               <Catalogo />
+            </>
+          }
+        />
+
+        <Route
+          path="/licencias"
+          element={
+            <>
+              <MainNavbar />
+              <Licencias />
             </>
           }
         />
@@ -191,15 +138,17 @@ const AppRoutes = () => {
             }
           />
 
+          {/* El carrito siempre se muestra con la navbar de cliente,
+              también para Administrador y Empleado */}
           <Route
             path="/carrito"
-            element={<CarritoAdaptivePage />}
-          >
-            <Route
-              index
-              element={<Carrito />}
-            />
-          </Route>
+            element={
+              <>
+                <MainNavbar />
+                <Carrito />
+              </>
+            }
+          />
         </Route>
 
 
@@ -372,20 +321,6 @@ const AppRoutes = () => {
               <Route
                 path="/procesos/produccion"
                 element={<Produccion />}
-              />
-            </Route>
-
-
-            {/* Métodos de pago */}
-
-            <Route
-              element={
-                <RutaProtegida permiso="Metodo Pago" />
-              }
-            >
-              <Route
-                path="/procesos/metodo-pago"
-                element={<MetodoPago />}
               />
             </Route>
 

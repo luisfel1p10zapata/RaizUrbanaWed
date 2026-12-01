@@ -1,0 +1,35 @@
+/* =========================================================
+   LOGO RAÍZ URBANA (se adapta al tema con CSS)
+   El tamaño lo define quien lo usa con la altura de .logo-ru
+========================================================= */
+
+.logo-ru {
+    display: inline-flex;
+    align-items: center;
+
+    height: 48px;
+}
+
+.logo-ru-img {
+    display: block;
+
+    width: auto;
+    height: 100%;
+    max-width: none;
+
+    object-fit: contain;
+}
+
+/* Modo claro: se ve el logo de tinta oscura */
+.logo-ru-img--oscuro {
+    display: none;
+}
+
+/* Modo oscuro: se ve el logo de tinta clara */
+:root[data-theme="dark"] .logo-ru-img--claro {
+    display: none;
+}
+
+:root[data-theme="dark"] .logo-ru-img--oscuro {
+    display: block;
+}

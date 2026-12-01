@@ -547,9 +547,6 @@ export default function Produccion() {
           <div className="ru-v-header-info">
             <div className="ru-eyebrow">MÓDULO</div>
             <h1 className="ru-v-title">Gestión de Producción</h1>
-            <p className="ru-v-subtitle">
-              Planificación, seguimiento, productos no conformes y costeo de órdenes de fabricación
-            </p>
           </div>
         </div>
 

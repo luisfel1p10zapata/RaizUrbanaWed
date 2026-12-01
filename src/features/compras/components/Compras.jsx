@@ -2482,7 +2482,6 @@ export default function Compras() {
           <div className="ru-v-header-info">
             <div className="ru-eyebrow">MÓDULO</div>
             <h1 className="ru-v-title">Gestión de Compras</h1>
-            <p className="ru-v-subtitle">Registro y seguimiento de órdenes de compra de productos e insumos</p>
           </div>
         </div>
 

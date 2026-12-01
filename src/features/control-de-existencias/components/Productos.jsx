@@ -1402,7 +1402,6 @@ export default function Productos() {
         <div className="ru-v-header-info">
           <div className="ru-eyebrow">MÓDULO</div>
           <h1 className="ru-v-title">Gestión de Productos</h1>
-          <p className="ru-v-subtitle">Administra los productos y sus variantes en el sistema.</p>
         </div>
       </div>
 
