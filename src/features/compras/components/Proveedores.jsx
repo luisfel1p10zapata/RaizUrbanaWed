@@ -31,7 +31,6 @@ import {
   actualizarProveedorApi,
 } from "../services/proveedorService";
 
-
 const normalizarBusqueda = (valor) =>
   String(valor ?? "")
     .normalize("NFD")
@@ -42,40 +41,44 @@ const normalizarBusqueda = (valor) =>
 const validarProveedor = (
   { nombre, nit, direccion, telefono, email },
   proveedores,
-  idActual
+  idActual,
+  esEdicion = false
 ) => {
   const errores = {};
-  const razon = nombre.trim();
-  if (!razon) errores.nombre = "La razón social es obligatoria.";
-  else if (razon.length < 2)
-    errores.nombre = "Debe tener al menos 2 caracteres.";
-  else if (razon.length > 150) errores.nombre = "Máximo 150 caracteres.";
-  else if (!/^[\p{L}\p{N} .,&'()/-]+$/u.test(razon))
-    errores.nombre = "Contiene caracteres no permitidos.";
-  else if (!/[\p{L}]/u.test(razon)) errores.nombre = "Debe incluir letras.";
-  else if (
-    proveedores.some(
-      (p) =>
-        String(p.id) !== String(idActual ?? "") &&
-        p.nombre?.trim().toLocaleLowerCase("es") ===
-          razon.toLocaleLowerCase("es")
-    )
-  )
-    errores.nombre = "Ya existe un proveedor con este nombre.";
 
-  const identificacion = nit.trim();
-  if (identificacion && !/^\d{5,15}(?:-\d)?$/.test(identificacion))
-    errores.nit =
-      "Usa entre 5 y 15 dígitos; puedes añadir - y el dígito de verificación.";
-  else if (
-    identificacion &&
-    proveedores.some(
-      (p) =>
-        String(p.id) !== String(idActual ?? "") &&
-        p.nit?.trim() === identificacion
+  if (!esEdicion) {
+    const razon = nombre.trim();
+    if (!razon) errores.nombre = "La razón social es obligatoria.";
+    else if (razon.length < 2)
+      errores.nombre = "Debe tener al menos 2 caracteres.";
+    else if (razon.length > 150) errores.nombre = "Máximo 150 caracteres.";
+    else if (!/^[\p{L}\p{N} .,&'()/-]+$/u.test(razon))
+      errores.nombre = "Contiene caracteres no permitidos.";
+    else if (!/[\p{L}]/u.test(razon)) errores.nombre = "Debe incluir letras.";
+    else if (
+      proveedores.some(
+        (p) =>
+          String(p.id) !== String(idActual ?? "") &&
+          p.nombre?.trim().toLocaleLowerCase("es") ===
+            razon.toLocaleLowerCase("es")
+      )
     )
-  )
-    errores.nit = "Este NIT ya está registrado.";
+      errores.nombre = "Ya existe un proveedor con este nombre.";
+
+    const identificacion = nit.trim();
+    if (identificacion && !/^\d{5,15}(?:-\d)?$/.test(identificacion))
+      errores.nit =
+        "Usa entre 5 y 15 dígitos; puedes añadir - y el dígito de verificación.";
+    else if (
+      identificacion &&
+      proveedores.some(
+        (p) =>
+          String(p.id) !== String(idActual ?? "") &&
+          p.nit?.trim() === identificacion
+      )
+    )
+      errores.nit = "Este NIT ya está registrado.";
+  }
 
   const domicilio = direccion.trim();
   if (domicilio && domicilio.length < 5)
@@ -198,12 +201,15 @@ export default function Proveedores() {
   const [camposTocados, setCamposTocados] = useState({});
   const [intentoGuardar, setIntentoGuardar] = useState(false);
 
+  const esEdicion = modalMode === "edit";
+
   const erroresCampos = useMemo(
     () =>
       validarProveedor(
         { nombre, nit, direccion, telefono, email },
         proveedoresList,
-        modalMode === "edit" ? selectedProveedor?.id : null
+        esEdicion ? selectedProveedor?.id : null,
+        esEdicion
       ),
     [
       nombre,
@@ -212,7 +218,7 @@ export default function Proveedores() {
       telefono,
       email,
       proveedoresList,
-      modalMode,
+      esEdicion,
       selectedProveedor,
     ]
   );
@@ -272,9 +278,9 @@ export default function Proveedores() {
     setSelectedProveedor(prov);
     setNombre(prov.nombre || "");
     setNit(prov.nit || "");
-    setTelefono(prov.telefono || "");
-    setEmail(prov.email || "");
-    setDireccion(prov.direccion || "");
+    setTelefono(prov.telefono === "N/A" ? "" : prov.telefono || "");
+    setEmail(prov.email === "N/A" ? "" : prov.email || "");
+    setDireccion(prov.direccion === "N/A" ? "" : prov.direccion || "");
     setModalEstado(prov.estado || "Activo");
     setCamposTocados({});
     setIntentoGuardar(false);
@@ -295,14 +301,25 @@ export default function Proveedores() {
 
     setGuardando(true);
     try {
-      const datos = {
-        nombre: nombre.trim(),
-        nit: nit.trim() || null,
-        telefono: telefono.trim() || "N/A",
-        direccion: direccion.trim() || "N/A",
-        email: email.trim() || "N/A",
-        estado: modalEstado,
-      };
+      const datos =
+        modalMode === "edit"
+          ? {
+              nombre: selectedProveedor.nombre,
+              nit: selectedProveedor.nit || null,
+              telefono: telefono.trim() || "N/A",
+              direccion: direccion.trim() || "N/A",
+              email: email.trim() || "N/A",
+              estado: modalEstado,
+            }
+          : {
+              nombre: nombre.trim(),
+              nit: nit.trim() || null,
+              telefono: telefono.trim() || "N/A",
+              direccion: direccion.trim() || "N/A",
+              email: email.trim() || "N/A",
+              estado: modalEstado,
+            };
+
       if (modalMode === "edit") {
         await actualizarProveedorApi(selectedProveedor.id, datos);
       } else {
@@ -420,7 +437,6 @@ export default function Proveedores() {
     [totalCount, activeCount, conNitCount, inactiveCount]
   );
 
-  // Filas por página según el alto disponible (sin scroll en la tabla)
   const porPagina = useFilasPorPagina(tableSlotRef, {
     alCambiar: () => setCurrentPage(1),
     recalcularCon: filteredProveedores.length,
@@ -711,16 +727,26 @@ export default function Proveedores() {
                     placeholder="Ej: Textiles SA"
                     value={nombre}
                     onChange={(e) => {
+                      if (esEdicion) return;
                       setNombre(e.target.value);
                       tocarCampo("nombre");
                     }}
-                    onBlur={() => tocarCampo("nombre")}
-                    aria-invalid={Boolean(mostrarError("nombre"))}
-                    required
+                    onBlur={() => {
+                      if (!esEdicion) tocarCampo("nombre");
+                    }}
+                    aria-invalid={!esEdicion && Boolean(mostrarError("nombre"))}
+                    readOnly={esEdicion}
+                    disabled={esEdicion}
+                    title={
+                      esEdicion
+                        ? "La razón social no se puede modificar"
+                        : undefined
+                    }
+                    required={!esEdicion}
                     minLength={2}
                     maxLength={150}
                   />
-                  <CampoError mensaje={mostrarError("nombre")} />
+                  {!esEdicion && <CampoError mensaje={mostrarError("nombre")} />}
                 </div>
 
                 <div className="prov-field-group">
@@ -728,18 +754,30 @@ export default function Proveedores() {
                   <input
                     id="prov-nit"
                     type="text"
-                    placeholder="Ej: 900123456-7"
+                    placeholder={esEdicion && !nit ? "Sin NIT" : "Ej: 900123456-7"}
                     value={nit}
                     onChange={(e) => {
+                      if (esEdicion) return;
                       setNit(e.target.value);
                       tocarCampo("nit");
                     }}
-                    onBlur={() => tocarCampo("nit")}
-                    aria-invalid={Boolean(mostrarError("nit"))}
+                    onBlur={() => {
+                      if (!esEdicion) tocarCampo("nit");
+                    }}
+                    aria-invalid={!esEdicion && Boolean(mostrarError("nit"))}
+                    readOnly={esEdicion}
+                    disabled={esEdicion}
+                    title={
+                      esEdicion ? "El NIT no se puede modificar" : undefined
+                    }
                     maxLength={30}
                   />
-                  <CampoError mensaje={mostrarError("nit")} />
+                  {!esEdicion && <CampoError mensaje={mostrarError("nit")} />}
                 </div>
+              </div>
+
+              <div className="prov-section-divider">
+                Información de contacto
               </div>
 
               <div className="prov-field-group full">
@@ -757,10 +795,6 @@ export default function Proveedores() {
                   aria-invalid={Boolean(mostrarError("direccion"))}
                 />
                 <CampoError mensaje={mostrarError("direccion")} />
-              </div>
-
-              <div className="prov-section-divider">
-                Información de contacto
               </div>
 
               <div className="prov-form-row-2">
