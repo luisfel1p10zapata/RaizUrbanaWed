@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import {
   AlertCircle,
@@ -18,12 +18,25 @@ import {
   MapPin,
   PencilLine,
   Phone,
+  ShoppingBag,
   User,
   Users,
 } from 'lucide-react';
 
 import InterruptorTema from '../../../components/ui/InterruptorTema';
 import LogoRaizUrbana from '../../../components/ui/LogoRaizUrbana';
+import { apiRequest } from '../../../utils/apiClient';
+import { iniciarSesion } from '../services/authService';
+import {
+  consumirRetornoAuth,
+  esRutaCheckout,
+  esRutaInternaSegura,
+  guardarRetornoAuth,
+  leerCarritoLocal,
+  limpiarRetornoAuth,
+  obtenerRetornoAuth,
+  sincronizarCarritoLocalConServidor,
+} from '../../ventas/utils/carritoStorage';
 
 import {
   getDocumentoConfig,
@@ -32,9 +45,6 @@ import {
 } from '../utils/documentoValidation';
 
 import './registro.css';
-
-const API_REGISTRO =
-  'http://localhost:8000/api/auth/register';
 
 const FORMULARIO_INICIAL = {
   nombres: '',
@@ -186,27 +196,6 @@ function validarFormulario(datos, terminosAceptados) {
   return errores;
 }
 
-function obtenerMensajeError(data) {
-  if (typeof data?.detail === 'string') {
-    return data.detail;
-  }
-
-  if (Array.isArray(data?.detail)) {
-    return data.detail
-      .map((detalle) => {
-        const mensaje = detalle.msg || 'Dato inválido';
-
-        return mensaje.replace(
-          /^Value error,\s*/i,
-          ''
-        );
-      })
-      .join('. ');
-  }
-
-  return 'No fue posible completar el registro.';
-}
-
 /* =========================================
    PRESENTACIÓN POR PASOS
    Solo organiza visualmente los campos existentes.
@@ -334,6 +323,25 @@ export default function Registro() {
   const pasoAnterior = useRef(0);
 
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const destinoDesdeState = esRutaInternaSegura(location.state?.desde)
+    ? location.state.desde
+    : '';
+  const destinoRetorno = destinoDesdeState || obtenerRetornoAuth();
+  const vieneDelCarrito =
+    esRutaCheckout(destinoRetorno) ||
+    Boolean(location.state?.motivoCarrito);
+  const cantidadCarritoLocal = leerCarritoLocal().reduce(
+    (acc, item) => acc + Number(item.cantidad || 0),
+    0
+  );
+
+  useEffect(() => {
+    if (destinoDesdeState) {
+      guardarRetornoAuth(destinoDesdeState);
+    }
+  }, [destinoDesdeState]);
 
   const docConfig = getDocumentoConfig(
     formData.id_TipoDoc
@@ -436,13 +444,8 @@ export default function Registro() {
     setLoading(true);
 
     try {
-      const response = await fetch(API_REGISTRO, {
+      await apiRequest('auth', '/register', {
         method: 'POST',
-
-        headers: {
-          'Content-Type': 'application/json',
-        },
-
         body: JSON.stringify({
           terminosAceptados,
           nombres: formData.nombres.trim(),
@@ -457,12 +460,47 @@ export default function Registro() {
         }),
       });
 
-      const data = await response
-        .json()
-        .catch(() => null);
+      const rutaPendiente = destinoDesdeState || obtenerRetornoAuth();
+      const tieneCarritoLocal = leerCarritoLocal().length > 0;
 
-      if (!response.ok) {
-        throw new Error(obtenerMensajeError(data));
+      // Si viene del carrito o tenía productos guardados como visitante, iniciar sesión automáticamente,
+      // fusionar su carrito respetando el stock y volver directo al checkout.
+      if (vieneDelCarrito || esRutaCheckout(rutaPendiente) || tieneCarritoLocal) {
+        try {
+          await iniciarSesion(formData.email.trim(), formData.password);
+          const resultadoSync = await sincronizarCarritoLocalConServidor().catch(
+            () => null
+          );
+          const destinoFinal =
+            rutaPendiente && esRutaInternaSegura(rutaPendiente)
+              ? rutaPendiente
+              : '/checkout';
+          consumirRetornoAuth();
+
+          setSuccessMsg(
+            '¡Cuenta registrada! Redirigiendo al checkout para finalizar tu compra...'
+          );
+
+          window.setTimeout(() => {
+            navigate(destinoFinal, {
+              replace: true,
+              state: esRutaCheckout(destinoFinal)
+                ? {
+                    abrirCheckout: true,
+                    resumenSync: resultadoSync
+                      ? {
+                          ajustadosPorStock: resultadoSync.ajustadosPorStock || [],
+                          agotados: resultadoSync.agotados || [],
+                        }
+                      : null,
+                  }
+                : undefined,
+            });
+          }, 1200);
+          return;
+        } catch {
+          // Si el inicio de sesión automático falla, continuar al login preservando carrito y retorno
+        }
       }
 
       setSuccessMsg(
@@ -472,11 +510,17 @@ export default function Registro() {
       window.setTimeout(() => {
         navigate('/cuenta/inicio-sesion', {
           replace: true,
+          state: rutaPendiente
+            ? { desde: rutaPendiente, motivoCarrito: vieneDelCarrito }
+            : undefined,
         });
       }, 2500);
     } catch (err) {
+      const mensajeLimpio = String(err.message || '')
+        .replace(/^Value error,\s*/i, '')
+        .trim();
       setError(
-        err.message ||
+        mensajeLimpio ||
         'Ocurrió un error al registrar la cuenta.'
       );
     } finally {
@@ -1059,6 +1103,7 @@ export default function Registro() {
               to="/inicio"
               className="ru-register__brand"
               aria-label="Ir al inicio de Raíz Urbana"
+              onClick={() => limpiarRetornoAuth()}
             >
               <span>RAÍZ URBANA</span>
               <span className="ru-register__brand-line" aria-hidden="true" />
@@ -1095,6 +1140,7 @@ export default function Registro() {
                 className="ru-register__logo"
                 aria-label="Ir al inicio de Raíz Urbana"
                 title="Ir al inicio"
+                onClick={() => limpiarRetornoAuth()}
               >
                 <LogoRaizUrbana alt="" />
               </Link>
@@ -1176,6 +1222,32 @@ export default function Registro() {
                 ? 'Último paso'
                 : `Falta${pasosRestantes === 1 ? '' : 'n'} ${pasosRestantes} paso${pasosRestantes === 1 ? '' : 's'}`}
             </p>
+
+            {vieneDelCarrito && (
+              <div
+                role="status"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: '12px 14px',
+                  marginTop: '14px',
+                  borderRadius: '10px',
+                  border: '1px solid var(--rg-border)',
+                  background: 'var(--rg-input)',
+                  color: 'var(--rg-ink)',
+                  fontSize: '13px',
+                  lineHeight: 1.45,
+                }}
+              >
+                <ShoppingBag size={18} style={{ flexShrink: 0 }} aria-hidden="true" />
+                <span>
+                  {cantidadCarritoLocal > 0
+                    ? `Crea tu cuenta para finalizar tu compra. Conservaremos ${cantidadCarritoLocal} producto${cantidadCarritoLocal !== 1 ? 's' : ''} de tu carrito.`
+                    : 'Crea tu cuenta para finalizar tu compra. Tus productos del carrito se conservarán.'}
+                </span>
+              </div>
+            )}
 
             {error && (
               <div
@@ -1265,7 +1337,14 @@ export default function Registro() {
 
             <p className="ru-register__footer">
               ¿Ya tienes cuenta?{' '}
-              <Link to="/cuenta/inicio-sesion">
+              <Link
+                to="/cuenta/inicio-sesion"
+                state={
+                  destinoRetorno
+                    ? { desde: destinoRetorno, motivoCarrito: vieneDelCarrito }
+                    : undefined
+                }
+              >
                 Inicia sesión
               </Link>
             </p>

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 
 import useIdioma from '../../hooks/useIdioma';
+import useCarrito from '../../hooks/useCarrito';
 
 import {
     cerrarSesion,
@@ -29,6 +30,7 @@ const MainNavbar = () => {
     const navigate = useNavigate();
     const { pathname } = useLocation();
     const { t, idioma, cambiarIdioma } = useIdioma();
+    const { abrirDrawer, totalItems, drawerAbierto } = useCarrito();
 
     const [currentUser, setCurrentUser] = useState(null);
     const [cargandoSesion, setCargandoSesion] = useState(true);
@@ -222,18 +224,31 @@ const MainNavbar = () => {
                             />
                         )}
 
-                        {/* Carrito: solo navega a la ruta existente */}
-                        <NavLink
-                            to="/carrito"
-                            className="main-navbar-icon-link"
+                        {/* Carrito: abre el Drawer lateral global desde cualquier vista pública */}
+                        <button
+                            type="button"
+                            className={`main-navbar-icon-link main-navbar-cart-btn${drawerAbierto ? ' active' : ''}`}
                             aria-label={t('navbar.irAlCarrito')}
+                            aria-expanded={drawerAbierto}
                             title={t('navbar.carrito')}
+                            onClick={() => {
+                                setMenuAbierto(false);
+                                abrirDrawer();
+                            }}
                         >
                             <ShoppingBag size={19} aria-hidden="true" />
                             <span className="main-navbar-mobile-label">
                                 {t('navbar.carrito')}
                             </span>
-                        </NavLink>
+                            {totalItems > 0 && (
+                                <span
+                                    className="main-navbar-cart-badge"
+                                    aria-label={`${totalItems} productos en el carrito`}
+                                >
+                                    {totalItems > 99 ? '99+' : totalItems}
+                                </span>
+                            )}
+                        </button>
 
                         <span className="main-navbar-divider" aria-hidden="true" />
 

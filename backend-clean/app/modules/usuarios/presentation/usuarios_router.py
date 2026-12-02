@@ -1,4 +1,5 @@
 """Controlador / Router de presentación para la gestión de usuarios."""
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status # type: ignore
@@ -44,6 +45,8 @@ def listar_usuarios(
     search: str | None = Query(default=None, description="Búsqueda por nombre, correo o documento"),
     rol: str | None = Query(default=None, description="Filtrar por rol"),
     estado: EstadoUsuario | None = Query(default=None, description="Filtrar por estado"),
+    fecha_desde: date | None = Query(default=None, alias="fechaDesde", description="Fecha de registro desde (YYYY-MM-DD)"),
+    fecha_hasta: date | None = Query(default=None, alias="fechaHasta", description="Fecha de registro hasta (YYYY-MM-DD)"),
     page: int = Query(default=1, ge=1, description="Número de página"),
     page_size: int = Query(default=8, ge=1, le=100, alias="pageSize", description="Registros por página"),
     _usuario: dict[str, Any] = Depends(permiso_usuarios),
@@ -53,6 +56,8 @@ def listar_usuarios(
         search=search,
         rol=rol,
         estado=estado,
+        fecha_desde=fecha_desde,
+        fecha_hasta=fecha_hasta,
         page=page,
         page_size=page_size,
     )

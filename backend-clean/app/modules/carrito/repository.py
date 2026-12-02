@@ -75,7 +75,30 @@ class CarritoRepository:
                 pv.precio::float8 AS precio,
                 dc.cantidad,
                 pv.stock,
-                pv.foto_producto
+                COALESCE(
+                    NULLIF(
+                        CASE
+                            WHEN pv.foto_producto ~* '^(https?://|data:image/|/images/)'
+                            THEN BTRIM(pv.foto_producto)
+                        END,
+                        ''
+                    ),
+                    (
+                        SELECT pf.url
+                        FROM public.tb_producto_fotos pf
+                        WHERE pf.id_producto = pv.id_producto
+                          AND pf.url ~* '^(https?://|data:image/|/images/)'
+                        ORDER BY pf.orden ASC
+                        LIMIT 1
+                    ),
+                    NULLIF(
+                        CASE
+                            WHEN p.id_foto_producto ~* '^(https?://|data:image/|/images/)'
+                            THEN BTRIM(p.id_foto_producto)
+                        END,
+                        ''
+                    )
+                ) AS foto_producto
             FROM public.tb_det_carrito dc
             JOIN public.tb_producto_variante pv ON pv.id_producto_vari = dc.id_producto_vari
             JOIN public.tb_productos p ON p.id_producto = pv.id_producto
@@ -395,7 +418,30 @@ class CarritoRepository:
                         t.nombre AS talla,
                         pv.precio::float8 AS precio,
                         pv.stock,
-                        pv.foto_producto
+                        COALESCE(
+                            NULLIF(
+                                CASE
+                                    WHEN pv.foto_producto ~* '^(https?://|data:image/|/images/)'
+                                    THEN BTRIM(pv.foto_producto)
+                                END,
+                                ''
+                            ),
+                            (
+                                SELECT pf.url
+                                FROM public.tb_producto_fotos pf
+                                WHERE pf.id_producto = pv.id_producto
+                                  AND pf.url ~* '^(https?://|data:image/|/images/)'
+                                ORDER BY pf.orden ASC
+                                LIMIT 1
+                            ),
+                            NULLIF(
+                                CASE
+                                    WHEN p.id_foto_producto ~* '^(https?://|data:image/|/images/)'
+                                    THEN BTRIM(p.id_foto_producto)
+                                END,
+                                ''
+                            )
+                        ) AS foto_producto
                     FROM public.tb_producto_variante pv
                     JOIN public.tb_productos p ON p.id_producto = pv.id_producto
                     JOIN public.tb_colores c ON c.id_color = pv.id_color
@@ -424,6 +470,7 @@ class CarritoRepository:
         items_override: list[dict[str, Any]] | None = None,
         foto_comprobante: str | None = None,
         fecha_entrega: date | None = None,
+        usuario_actual: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         id_cliente_final = (
             int(cliente_id)
@@ -535,7 +582,62 @@ class CarritoRepository:
                     conn.rollback()
                     raise ValueError(str(exc).split("\n")[0]) from exc
 
-                # 6. Consultar total real calculado en BD y vaciar tb_det_carrito del usuario
+                # 6. Registrar origen 'carrito_web' y evento real de auditoría en la misma transacción
+                cursor.execute("SAVEPOINT sp_carrito_origen;")
+                try:
+                    cursor.execute(
+                        """
+                        UPDATE public.tb_ventas
+                           SET origen_creacion = 'carrito_web',
+                               id_usuario_creador = %s::INT
+                         WHERE id_venta = %s::INT;
+                        """,
+                        (int(id_usuario_sesion), id_venta),
+                    )
+                    cursor.execute("RELEASE SAVEPOINT sp_carrito_origen;")
+                except psycopg.errors.UndefinedColumn:
+                    cursor.execute("ROLLBACK TO SAVEPOINT sp_carrito_origen;")
+
+                total_und = sum(detalles_agrupados.values())
+                etiqueta_resp = "Cliente web"
+                if usuario_actual:
+                    noms = str(usuario_actual.get("nombres") or "").strip()
+                    apes = str(usuario_actual.get("apellidos") or "").strip()
+                    nom_comp = " ".join(p for p in (noms, apes) if p).strip()
+                    rol_u = str(usuario_actual.get("rol") or "").strip()
+                    if nom_comp:
+                        etiqueta_resp = f"{nom_comp} ({rol_u})" if rol_u else nom_comp
+
+                cursor.execute("SAVEPOINT sp_carrito_hist;")
+                try:
+                    cursor.execute(
+                        """
+                        INSERT INTO public.tb_ventas_historial (
+                            id_venta,
+                            accion,
+                            detalle,
+                            estado_nuevo,
+                            origen,
+                            id_usuario_responsable,
+                            usuario_responsable
+                        )
+                        VALUES (%s::INT, %s, %s, %s, %s, %s::INT, %s);
+                        """,
+                        (
+                            id_venta,
+                            "Venta registrada",
+                            f"Pedido creado desde el carrito/checkout público · Método: {mp['nombre']} · {total_und} unidad(es).",
+                            nombre_estado,
+                            "carrito_web",
+                            int(id_usuario_sesion),
+                            etiqueta_resp[:160],
+                        ),
+                    )
+                    cursor.execute("RELEASE SAVEPOINT sp_carrito_hist;")
+                except psycopg.Error:
+                    cursor.execute("ROLLBACK TO SAVEPOINT sp_carrito_hist;")
+
+                # 7. Consultar total real calculado en BD y vaciar tb_det_carrito del usuario
                 cursor.execute(
                     "SELECT costo_total::float8 AS costo_total FROM public.tb_ventas WHERE id_venta = %s::INT;",
                     (id_venta,),

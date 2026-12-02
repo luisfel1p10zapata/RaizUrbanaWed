@@ -22,6 +22,7 @@
   --fb-focus-ring: rgba(74, 78, 105, 0.14);
   --fb-clear-hover: rgba(34, 34, 59, 0.08);
   --fb-radius: 12px;
+  --fb-select-arrow: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%234A4E69' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'></polyline></svg>");
 }
 
 .ru-filters-card {
@@ -118,6 +119,7 @@
   --fb-focus: #C9ADA7;
   --fb-focus-ring: rgba(201, 173, 167, 0.16);
   --fb-clear-hover: rgba(255, 255, 255, 0.08);
+  --fb-select-arrow: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23C9ADA7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'></polyline></svg>");
   color-scheme: dark;
 }
 
@@ -241,6 +243,87 @@
 }
 
 /* ==========================================================================
+   FILTROS EN LÍNEA (mismo patrón visual de Producción para todos los módulos)
+   ========================================================================== */
+.ru-toolbar-filters .ru-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ru-toolbar-filters .ru-filter-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fb-icon);
+  white-space: nowrap;
+}
+
+.ru-toolbar-filters .ru-filter-select {
+  height: 36px;
+  padding: 4px 28px 4px 10px;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 12.5px;
+  border-radius: 8px;
+  border: 1px solid var(--fb-field-border);
+  background-color: var(--fb-field-bg);
+  color: var(--fb-text);
+  background-image: var(--fb-select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s ease, background-color 0.2s ease, box-shadow 0.15s ease;
+}
+
+.ru-toolbar-filters .ru-filter-date {
+  height: 36px;
+  padding: 4px 8px;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 12px;
+  width: 132px;
+  border-radius: 8px;
+  border: 1px solid var(--fb-field-border);
+  background-color: var(--fb-field-bg);
+  color: var(--fb-text);
+  outline: none;
+  transition: border-color 0.15s ease, background-color 0.2s ease, box-shadow 0.15s ease;
+}
+
+.ru-toolbar-filters .ru-filter-select:focus,
+.ru-toolbar-filters .ru-filter-date:focus {
+  background-color: var(--fb-field-focus-bg);
+  border-color: var(--fb-focus);
+  box-shadow: 0 0 0 3px var(--fb-focus-ring);
+}
+
+.ru-toolbar-filters .ru-clear-filters {
+  background: none;
+  border: none;
+  color: var(--info-blue, #4A76A8);
+  font-family: 'Montserrat', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 4px 6px;
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+
+.ru-toolbar-filters .ru-clear-filters:hover {
+  opacity: 0.8;
+}
+
+.ru-toolbar-filters .ru-filter-error {
+  font-size: 12px;
+  color: var(--negative, #D1495B);
+  font-weight: 600;
+  width: 100%;
+}
+
+/* ==========================================================================
    RESPONSIVE
    ========================================================================== */
 @media (max-height: 780px) and (min-width: 769px) {
@@ -267,9 +350,25 @@
     padding: 0 15px;
     font-size: 12px;
   }
+
+  .ru-toolbar-filters .ru-filter-select,
+  .ru-toolbar-filters .ru-filter-date {
+    height: 32px;
+    font-size: 12px;
+  }
 }
 
 @media (max-width: 768px) {
+  .ru-toolbar-filters .ru-filter-group,
+  .ru-toolbar-filters .ru-filter-dates {
+    flex-wrap: wrap;
+  }
+
+  .ru-toolbar-filters .ru-filter-select,
+  .ru-toolbar-filters .ru-filter-date {
+    flex: 1 1 135px;
+    min-width: 0;
+  }
   .ru-filters-card {
     padding: 12px 14px;
     margin-bottom: 12px;

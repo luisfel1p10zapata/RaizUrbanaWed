@@ -38,6 +38,9 @@ from app.modules.usuarios.domain.exceptions import (
 )
 
 
+CORREO_CLIENTE_GENERAL = "cliente.general@raizurbana.local"
+
+
 class UsuarioPostgresRepository:
     """Implementación de persistencia conectada a las funciones y procedimientos oficiales de Supabase."""
 
@@ -102,20 +105,101 @@ class UsuarioPostgresRepository:
         else:
             estado_enum = EstadoUsuario.ACTIVO
 
+        correo_limpio = str(f.get("correo") or "").strip()
+        es_sistema = correo_limpio.lower() == CORREO_CLIENTE_GENERAL
+        if es_sistema:
+            estado_enum = EstadoUsuario.ACTIVO
+
+        fecha_reg = f.get("fecha_registro")
+        if isinstance(fecha_reg, date):
+            fecha_final = fecha_reg
+        elif fecha_reg:
+            try:
+                fecha_final = date.fromisoformat(str(fecha_reg)[:10])
+            except ValueError:
+                fecha_final = date.today()
+        else:
+            fecha_final = date.today()
+
         return {
             "id": f["id_usuario"],
             "nombres": f["nombres"],
             "apellidos": f["apellidos"],
             "tipo_doc": tipo_doc_enum,
             "numero_doc": f["numerodoc"],
-            "correo": f["correo"],
+            "correo": correo_limpio,
             "telefono": f.get("telefono"),
             "direccion": f.get("direccion"),
             "genero": genero_enum,
             "rol": f.get("rol") or f.get("rol_nombre") or "Empleado",
             "estado": estado_enum,
-            "fecha_registro": date.today(),
+            "es_cuenta_sistema": es_sistema,
+            "fecha_registro": fecha_final,
         }
+
+    @staticmethod
+    def _cargar_fechas_registro(cursor) -> dict[int, date]:
+        """Obtiene fechas de registro reales si existe tb_usuario.fecha_registro o desde tablas auxiliares."""
+        fechas: dict[int, date] = {}
+        try:
+            cursor.execute(
+                """
+                SELECT 1
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'tb_usuario'
+                  AND column_name = 'fecha_registro'
+                LIMIT 1;
+                """
+            )
+            tiene_col = cursor.fetchone() is not None
+        except psycopg.Error:
+            tiene_col = False
+
+        if tiene_col:
+            cursor.execute(
+                "SELECT id_usuario, fecha_registro::date AS fecha_registro FROM public.tb_usuario WHERE fecha_registro IS NOT NULL;"
+            )
+            for row in cursor.fetchall():
+                if row["fecha_registro"]:
+                    fechas[int(row["id_usuario"])] = row["fecha_registro"]
+            return fechas
+
+        # Respaldo sin modificar la BD: usar la fecha de aceptación de términos o primer token si existe
+        try:
+            cursor.execute("SAVEPOINT sp_fecha_term;")
+            cursor.execute(
+                """
+                SELECT id_usuario, MIN(fecha_aceptacion)::date AS fecha
+                FROM public.tb_aceptacion_terminos
+                GROUP BY id_usuario;
+                """
+            )
+            for row in cursor.fetchall():
+                if row["fecha"]:
+                    fechas[int(row["id_usuario"])] = row["fecha"]
+            cursor.execute("RELEASE SAVEPOINT sp_fecha_term;")
+        except psycopg.Error:
+            cursor.execute("ROLLBACK TO SAVEPOINT sp_fecha_term;")
+
+        try:
+            cursor.execute("SAVEPOINT sp_fecha_tok;")
+            cursor.execute(
+                """
+                SELECT id_usuario, MIN(fecha_creacion)::date AS fecha
+                FROM public.tb_token_usuario
+                GROUP BY id_usuario;
+                """
+            )
+            for row in cursor.fetchall():
+                uid = int(row["id_usuario"])
+                if row["fecha"] and uid not in fechas:
+                    fechas[uid] = row["fecha"]
+            cursor.execute("RELEASE SAVEPOINT sp_fecha_tok;")
+        except psycopg.Error:
+            cursor.execute("ROLLBACK TO SAVEPOINT sp_fecha_tok;")
+
+        return fechas
 
     def obtener_por_id(self, usuario_id: int) -> dict[str, Any] | None:
         """Obtiene un usuario utilizando sp_obtener_usuario de Supabase."""
@@ -206,13 +290,45 @@ class UsuarioPostgresRepository:
                 estado_param = str(filtros.estado) if filtros.estado else None
                 buscar_param = filtros.search.strip() if filtros.search else None
 
-                # Invocar función oficial de Supabase
+                # Incluir la cuenta especial del sistema (Cliente General) en el listado.
+                # El filtro por estado se aplica tras mapear (Cliente General figura como Activo sin acceso web).
                 cursor.execute(
-                    "SELECT * FROM sp_listar_usuarios(%s, %s, NULL, false);",
-                    (id_rol, estado_param)
+                    "SELECT * FROM sp_listar_usuarios(%s, NULL, NULL, true);",
+                    (id_rol,)
                 )
                 todas_filas = cursor.fetchall()
+                fechas_por_usuario = self._cargar_fechas_registro(cursor)
+                for f in todas_filas:
+                    uid = int(f["id_usuario"])
+                    if uid in fechas_por_usuario:
+                        f["fecha_registro"] = fechas_por_usuario[uid]
+
                 todos_items = [self._mapear_fila(f) for f in todas_filas]
+                # Mostrar primero las cuentas especiales del sistema (Cliente General) para fácil referencia
+                todos_items.sort(key=lambda u: (0 if u.get("es_cuenta_sistema") else 1, u["id"]))
+
+                if estado_param:
+                    est_obj = self._normalizar_texto(estado_param)
+                    todos_items = [
+                        u for u in todos_items
+                        if self._normalizar_texto(
+                            u["estado"].value if hasattr(u["estado"], "value") else u["estado"]
+                        ) == est_obj
+                    ]
+
+                if filtros.fecha_desde:
+                    todos_items = [
+                        u for u in todos_items
+                        if isinstance(u.get("fecha_registro"), date)
+                        and u["fecha_registro"] >= filtros.fecha_desde
+                    ]
+
+                if filtros.fecha_hasta:
+                    todos_items = [
+                        u for u in todos_items
+                        if isinstance(u.get("fecha_registro"), date)
+                        and u["fecha_registro"] <= filtros.fecha_hasta
+                    ]
 
                 if buscar_param:
                     # Enriquecer con sigla y nombre completo de tb_tipodoc (ej. "Cédula de Ciudadanía")
@@ -291,6 +407,7 @@ class UsuarioPostgresRepository:
                             genero_val,
                             str(item.get("rol") or ""),
                             estado_val,
+                            "cuenta sistema ventas fisicas mostrador sin acceso web" if item.get("es_cuenta_sistema") else "",
                             *fechas_txt,
                         ]
                         haystack = self._normalizar_texto(" ".join(p for p in partes if p))
@@ -316,6 +433,10 @@ class UsuarioPostgresRepository:
         usr = self.obtener_por_id(usuario_id)
         if not usr:
             raise UsuarioNoEncontradoError(usuario_id)
+        if usr.get("es_cuenta_sistema"):
+            raise ValueError(
+                "La cuenta Cliente General no tiene acceso web y no admite enlaces de activación."
+            )
 
         token = secrets.token_urlsafe(32)
         token_hash = self._hash_token(token)

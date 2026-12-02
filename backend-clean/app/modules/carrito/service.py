@@ -92,5 +92,6 @@ class CarritoService:
             items_override=items_override,
             foto_comprobante=datos.foto_comprobante,
             fecha_entrega=datos.fecha_entrega,
+            usuario_actual=usuario_actual,
         )
         return CarritoConfirmarResponse.model_validate(res)

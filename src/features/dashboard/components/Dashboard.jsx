@@ -281,7 +281,7 @@ function ModalProductosVendidos({ productos, onClose }) {
       </div>
       <div className="ru-legend-row">
         <span className="ru-legend-item"><span className="sq" style={{ background: CHART.c1 }} /><span style={{ color: "var(--primary)" }}>Unidades</span></span>
-        <span className="ru-legend-item"><span className="sq" style={{ background: CHART.c2 }} /><span style={{ color: "var(--soft)" }}>Ingresos</span></span>
+        <span className="ru-legend-item"><span className="sq" style={{ background: CHART.c2 }} /><span style={{ color: "var(--secondary)" }}>Ingresos</span></span>
       </div>
       <div className="ru-table-wrap">
         <table className="ru-table">
@@ -596,7 +596,7 @@ export default function Dashboard() {
     : gananciasMensuales[0]?.mesLargo || "Periodo actual";
 
   return (
-    <div className="ru-root">
+    <div className="ru-root ru-dashboard-root">
       <div className="ru-page">
         <header className="ru-header">
           <h1>Dashboard</h1>
@@ -618,17 +618,7 @@ export default function Dashboard() {
         </div>
 
         {error && (
-          <div
-            role="alert"
-            style={{
-              marginBottom: 16,
-              padding: "10px 14px",
-              borderRadius: 10,
-              background: "rgba(216, 72, 58, 0.12)",
-              color: "#d8483a",
-              fontSize: 13,
-            }}
-          >
+          <div className="ru-dash-error" role="alert">
             {error}
           </div>
         )}
@@ -726,7 +716,7 @@ export default function Dashboard() {
                 </ResponsiveContainer>
                 <div className="ru-legend-row">
                   <span className="ru-legend-item"><span className="sq" style={{ background: CHART.c1 }} /><span style={{ color: "var(--primary)" }}>Unidades</span></span>
-                  <span className="ru-legend-item"><span className="sq" style={{ background: CHART.c2 }} /><span style={{ color: "var(--soft)" }}>Ingresos</span></span>
+                  <span className="ru-legend-item"><span className="sq" style={{ background: CHART.c2 }} /><span style={{ color: "var(--secondary)" }}>Ingresos</span></span>
                 </div>
               </>
             ) : (

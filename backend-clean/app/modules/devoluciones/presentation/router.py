@@ -191,9 +191,11 @@ def listar_candidatos_cambio():
 # --------------------------------------------------
 
 @router.get("/detalles-disponibles")
-def listar_detalles_disponibles():
+def listar_detalles_disponibles(
+    id_venta: int | None = Query(default=None, gt=0),
+):
     try:
-        return DevolucionService().listar_detalles_disponibles()
+        return DevolucionService().listar_detalles_disponibles(id_venta=id_venta)
 
     except Exception as error:
         manejar_error(error)

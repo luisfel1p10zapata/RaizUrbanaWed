@@ -22,6 +22,12 @@ export async function obtenerCatalogoPublico() {
   });
 }
 
+export async function obtenerVariantesPublicas() {
+  return apiRequest('producto-variantes', '', {
+    method: 'GET',
+  });
+}
+
 export async function obtenerCarrito() {
   return apiRequest('carrito', '', {
     method: 'GET',

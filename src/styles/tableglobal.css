@@ -98,6 +98,21 @@
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+.produccion-table-card .produccion-table-header-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.produccion-table-card .produccion-table-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .produccion-table-card .produccion-table-page {
   color: var(--tg-muted);
   font-size: 13px;
@@ -172,16 +187,30 @@
 /* ---------- Botones de acción en tabla (Paleta Ventas) ---------- */
 .produccion-table-card .ru-actions .ru-icon-btn.view { color: #4A76A8 !important; }
 .produccion-table-card .ru-actions .ru-icon-btn.edit { color: #C9973F !important; }
+.produccion-table-card .ru-actions .ru-icon-btn.advance { color: #1F9D55 !important; }
+.produccion-table-card .ru-actions .ru-icon-btn.mp-pay { color: #22223B !important; }
+.produccion-table-card .ru-actions .ru-icon-btn.mp-sync { color: #4A76A8 !important; }
 .produccion-table-card .ru-actions .ru-icon-btn.devolucion,
 .produccion-table-card .ru-actions .ru-icon-btn.return { color: #8B5CF6 !important; }
 .produccion-table-card .ru-actions .ru-icon-btn.cancel,
 .produccion-table-card .ru-actions .ru-icon-btn.delete { color: #D1495B !important; }
+.produccion-table-card .ru-actions .ru-icon-btn.cancel.mp-guarded { color: #C9973F !important; }
+.produccion-table-card .ru-actions .ru-icon-btn.factura { color: #4A4E69 !important; }
 
 [data-theme="dark"] .produccion-table-card .ru-actions .ru-icon-btn.view,
 .dark .produccion-table-card .ru-actions .ru-icon-btn.view { color: #60A5FA !important; }
 
 [data-theme="dark"] .produccion-table-card .ru-actions .ru-icon-btn.edit,
 .dark .produccion-table-card .ru-actions .ru-icon-btn.edit { color: #FBBF24 !important; }
+
+[data-theme="dark"] .produccion-table-card .ru-actions .ru-icon-btn.advance,
+.dark .produccion-table-card .ru-actions .ru-icon-btn.advance { color: #4ADE80 !important; }
+
+[data-theme="dark"] .produccion-table-card .ru-actions .ru-icon-btn.mp-pay,
+.dark .produccion-table-card .ru-actions .ru-icon-btn.mp-pay { color: #F2E9E4 !important; }
+
+[data-theme="dark"] .produccion-table-card .ru-actions .ru-icon-btn.mp-sync,
+.dark .produccion-table-card .ru-actions .ru-icon-btn.mp-sync { color: #60A5FA !important; }
 
 [data-theme="dark"] .produccion-table-card .ru-actions .ru-icon-btn.devolucion,
 .dark .produccion-table-card .ru-actions .ru-icon-btn.devolucion,
@@ -193,8 +222,14 @@
 [data-theme="dark"] .produccion-table-card .ru-actions .ru-icon-btn.delete,
 .dark .produccion-table-card .ru-actions .ru-icon-btn.delete { color: #F87171 !important; }
 
-[data-theme="dark"] .produccion-table-card .ru-actions .ru-icon-btn:hover,
-.dark .produccion-table-card .ru-actions .ru-icon-btn:hover {
+[data-theme="dark"] .produccion-table-card .ru-actions .ru-icon-btn.cancel.mp-guarded,
+.dark .produccion-table-card .ru-actions .ru-icon-btn.cancel.mp-guarded { color: #FBBF24 !important; }
+
+[data-theme="dark"] .produccion-table-card .ru-actions .ru-icon-btn.factura,
+.dark .produccion-table-card .ru-actions .ru-icon-btn.factura { color: #C9ADA7 !important; }
+
+[data-theme="dark"] .produccion-table-card .ru-actions .ru-icon-btn:hover:not(:disabled):not(.disabled),
+.dark .produccion-table-card .ru-actions .ru-icon-btn:hover:not(:disabled):not(.disabled) {
   background-color: rgba(255, 255, 255, 0.08);
 }
 

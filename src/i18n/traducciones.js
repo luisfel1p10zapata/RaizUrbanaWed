@@ -113,7 +113,7 @@ export const traducciones = {
     comoComprar: {
       etiqueta: 'CÓMO COMPRAR',
       titulo: 'Comprar es así de fácil',
-      nota: 'Para usar el carrito debes iniciar sesión con tu cuenta.',
+      nota: 'Puedes agregar productos al carrito libremente; solo te pediremos iniciar sesión al confirmar tu compra.',
       pasos: [
         {
           titulo: 'Explora el catálogo',
@@ -310,7 +310,7 @@ export const traducciones = {
     comoComprar: {
       etiqueta: 'HOW TO BUY',
       titulo: 'Shopping is this easy',
-      nota: 'You need to log in to your account to use the cart.',
+      nota: 'You can add products to your cart freely; we will only ask you to log in when confirming your purchase.',
       pasos: [
         {
           titulo: 'Browse the catalog',
