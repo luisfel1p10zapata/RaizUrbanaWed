@@ -7,12 +7,12 @@ import {
   validateObservaciones,
   validateDevolucionesForm,
 } from '../validations/devolucionesValidations';
-import { getFechaLocalHoy } from '../../../utils/dateUtils';
+import { obtenerHoyBogotaISO } from '../utils/ventasRules';
 
 const DEFAULT_INITIAL = {
   id_det_venta: '',
   cantidad: '1',
-  fecha_devolucion: getFechaLocalHoy(),
+  fecha_devolucion: obtenerHoyBogotaISO(),
   id_motivo: '',
   observaciones: '',
   reintegra_stock: true,

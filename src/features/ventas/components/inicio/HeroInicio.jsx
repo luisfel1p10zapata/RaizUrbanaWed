@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 
 import useIdioma from '../../../../hooks/useIdioma';
+import useCarrito from '../../../../hooks/useCarrito';
 import Destellos from './Destellos';
 
 /*
@@ -55,6 +56,7 @@ const TarjetaFlotante = ({ variante, icono, titulo, texto, extra }) => (
 
 const HeroInicio = () => {
   const { t } = useIdioma();
+  const { abrirDrawer } = useCarrito();
 
   return (
     <section className="inicio-hero" aria-labelledby="inicio-hero-titulo">
@@ -90,13 +92,14 @@ const HeroInicio = () => {
             <ArrowRight size={17} aria-hidden="true" className="ru-boton-flecha" />
           </Link>
 
-          <Link
-            to="/carrito"
+          <button
+            type="button"
             className="ru-boton ru-boton--oscuro"
             aria-label={t('hero.miCarritoAria')}
+            onClick={abrirDrawer}
           >
             {t('hero.miCarrito')}
-          </Link>
+          </button>
         </div>
       </div>
 

@@ -229,10 +229,14 @@
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
-.ru-v-remove-btn:hover {
+.ru-v-remove-btn:hover:not(:disabled) {
   background: var(--red-bg);
   color: var(--red-fg);
   border-color: var(--red-bd);
+}
+.ru-v-remove-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 [data-theme="dark"] .ru-v-remove-btn:hover,
 .dark .ru-v-remove-btn:hover,
@@ -338,20 +342,139 @@ input[type="number"].ru-form-input::-webkit-inner-spin-button { -webkit-appearan
 .ru-v-kv.plain { border: none; border-bottom: 1px solid var(--divider); border-radius: 0; padding: 13px 2px; margin: 0; }
 .ru-v-kv.plain:last-of-type { border-bottom: none; }
 
-/* Historial */
+/* Historial real de auditoría */
 .ru-v-timeline { display: flex; flex-direction: column; gap: 8px; }
-.ru-v-timeline-item { padding: 10px 12px; font-size: 12.5px; }
+.ru-v-timeline-item {
+  align-items: flex-start;
+  padding: 11px 13px;
+  font-size: 12.5px;
+}
 .ru-v-timeline-item.green { background: var(--green-bg); border-color: var(--green-bd); }
 .ru-v-timeline-item.blue  { background: var(--blue-bg);  border-color: var(--blue-bd); }
-.ru-v-timeline-icon { width: 26px; height: 26px; border-radius: 6px; background: var(--card-bg); border: 1px solid var(--card-border); }
+.ru-v-timeline-item.amber { background: var(--amber-bg); border-color: var(--amber-bd); }
+.ru-v-timeline-item.red   { background: var(--red-bg);   border-color: var(--red-bd); }
+.ru-v-timeline-icon { width: 26px; height: 26px; border-radius: 6px; background: var(--card-bg); border: 1px solid var(--card-border); margin-top: 1px; }
 .ru-v-timeline-item.green .ru-v-timeline-icon { color: var(--green-fg); }
-.ru-v-timeline-item.blue .ru-v-timeline-icon { color: var(--blue-fg); }
-.ru-v-timeline-item strong { display: block; font-size: 12.5px; }
-.ru-v-timeline-item small { font-size: 11.5px; color: var(--muted-text); }
+.ru-v-timeline-item.blue  .ru-v-timeline-icon { color: var(--blue-fg); }
+.ru-v-timeline-item.amber .ru-v-timeline-icon { color: var(--amber-fg); }
+.ru-v-timeline-item.red   .ru-v-timeline-icon { color: var(--red-fg); }
+.ru-v-timeline-content { flex: 1; min-width: 0; }
+.ru-v-timeline-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ru-v-timeline-item strong { display: inline; font-size: 12.5px; color: var(--primary); }
+.ru-v-timeline-item small { font-size: 11px; color: var(--muted-text); }
+.ru-v-timeline-transition {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  color: var(--primary);
+}
+.ru-v-timeline-detail {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--secondary);
+}
+.ru-v-timeline-motivo {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--red-fg);
+}
+.ru-v-timeline-user {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted-text);
+}
+
+/* Acciones Mercado Pago en VerVentaModal */
+.ru-v-mp-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+@keyframes ru-v-spin-kf {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.ru-v-spin {
+  animation: ru-v-spin-kf 0.85s linear infinite;
+}
+
+/* Motivo de cancelación y chips rápidos */
+.ru-v-cancel-reason-box {
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--red-bg);
+  border: 1px solid var(--red-bd);
+  color: var(--red-fg);
+}
+.ru-v-cancel-reason-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.ru-v-cancel-reason-box p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--primary);
+}
+
+.ru-v-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.ru-v-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border);
+  background: var(--background);
+  color: var(--secondary);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.ru-v-chip:hover {
+  border-color: var(--sel);
+  color: var(--primary);
+}
+.ru-v-chip.is-active {
+  background: var(--sel);
+  border-color: var(--sel);
+  color: #FFFFFF;
+}
+[data-theme="dark"] .ru-v-chip.is-active,
+.dark .ru-v-chip.is-active,
+.dark-mode .ru-v-chip.is-active {
+  color: #12131C;
+}
 
 /* Recibo */
 .ru-v-recibo { border: 1px dashed var(--soft); border-radius: var(--radius-sm); padding: 20px 18px; text-align: center; margin-bottom: 14px; background: var(--card-bg); }
-.ru-v-recibo-title { font-family: var(--font-logo); font-size: 16px; letter-spacing: 0.06em; font-weight: 600; text-transform: uppercase; }
+.ru-v-recibo-brand { font-family: var(--font-logo); font-size: 18px; letter-spacing: 0.14em; font-weight: 700; color: var(--primary); margin-bottom: 2px; }
+.ru-v-recibo-title { font-family: var(--font-logo); font-size: 14px; letter-spacing: 0.06em; font-weight: 600; text-transform: uppercase; color: var(--secondary); }
 .ru-v-recibo-sub { font-size: 12px; color: var(--muted-text); margin-top: 2px; }
 .ru-v-recibo-block { text-align: left; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--card-border); }
 .ru-v-recibo-label { font-size: 10px; letter-spacing: 0.1em; margin-bottom: 6px; }
@@ -423,4 +546,116 @@ input[type="number"].ru-form-input::-webkit-inner-spin-button { -webkit-appearan
   .ru-v-product-row { padding: 11px 12px; font-size: 13px; }
   .ru-form-input { padding: 11px 13px; font-size: 13px; }
   .ru-form-input.with-icon { padding-left: 36px; }
+}
+
+/* ==================================================================
+   IMPRESIÓN LIMPIA EXCLUSIVA DEL RECIBO (.ru-v-recibo)
+   Oculta el resto del panel administrativo, cabecera, tabla y botones
+   y fuerza alto contraste sobre fondo blanco (incluso desde modo oscuro).
+   ================================================================== */
+@media print {
+  @page {
+    size: auto;
+    margin: 12mm;
+  }
+
+  html,
+  body,
+  #root,
+  .admin-layout,
+  .admin-content,
+  .ru-ventas-root,
+  .ru-ventas-page {
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #FFFFFF !important;
+    color: #111111 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .ru-modal-overlay {
+    position: static !important;
+    inset: auto !important;
+    padding: 0 !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    display: block !important;
+  }
+
+  .ru-modal {
+    position: static !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+  }
+
+  .ru-modal-header,
+  .ru-modal-footer,
+  .ru-v-no-print {
+    display: none !important;
+  }
+
+  .ru-modal-body {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .ru-v-recibo,
+  .ru-v-recibo * {
+    visibility: visible !important;
+  }
+
+  .ru-v-recibo {
+    position: fixed !important;
+    top: 0 !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: 100% !important;
+    max-width: 110mm !important;
+    margin: 0 auto !important;
+    padding: 18px 20px !important;
+    border: 1px dashed #333333 !important;
+    border-radius: 0 !important;
+    background: #FFFFFF !important;
+    color: #111111 !important;
+    box-shadow: none !important;
+    page-break-inside: avoid;
+  }
+
+  .ru-v-recibo-brand,
+  .ru-v-recibo-title,
+  .ru-v-recibo-total,
+  .ru-v-recibo-line strong,
+  .ru-v-recibo-meta strong,
+  .ru-v-recibo-footer strong {
+    color: #111111 !important;
+  }
+
+  .ru-v-recibo-sub,
+  .ru-v-recibo-label,
+  .ru-v-recibo-meta,
+  .ru-v-recibo-footer,
+  .ru-v-recibo .ru-v-muted {
+    color: #444444 !important;
+  }
+
+  .ru-v-recibo-block,
+  .ru-v-recibo-meta {
+    border-color: #BBBBBB !important;
+  }
+
+  .ru-v-recibo-total {
+    border-top-color: #111111 !important;
+    border-bottom-color: #888888 !important;
+  }
 }

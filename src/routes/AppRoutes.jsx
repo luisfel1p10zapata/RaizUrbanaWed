@@ -15,6 +15,7 @@ import Inicio from '../features/ventas/components/Inicio';
 import Catalogo from '../features/ventas/components/catalogo';
 import Ventas from '../features/ventas/components/Ventas';
 import Carrito from '../features/ventas/components/Carrito';
+import CarritoDrawer from '../features/ventas/components/CarritoDrawer';
 import Licencias from '../features/ventas/components/Licencias';
 
 import Productos from '../features/control-de-existencias/components/Productos';
@@ -87,6 +88,37 @@ const AppRoutes = () => {
           }
         />
 
+        {/* Vista dedicada de Checkout (accesible en /checkout y /carrito, compatible con retorno MP) */}
+        <Route
+          path="/carrito"
+          element={
+            <>
+              <MainNavbar />
+              <Carrito />
+            </>
+          }
+        />
+
+        <Route
+          path="/checkout"
+          element={
+            <>
+              <MainNavbar />
+              <Carrito />
+            </>
+          }
+        />
+
+        <Route
+          path="/iniciar-sesion"
+          element={<Navigate to="/cuenta/inicio-sesion" replace />}
+        />
+
+        <Route
+          path="/registro"
+          element={<Navigate to="/cuenta/registro" replace />}
+        />
+
         <Route
           path="/licencias"
           element={
@@ -124,7 +156,7 @@ const AppRoutes = () => {
 
 
         {/* ========================================= */}
-        {/* PERFIL Y CARRITO CON SESIÓN ACTIVA        */}
+        {/* PERFIL CON SESIÓN ACTIVA                  */}
         {/* ========================================= */}
 
         <Route element={<RutaProtegida />}>
@@ -134,18 +166,6 @@ const AppRoutes = () => {
               <>
                 <MainNavbar />
                 <Perfil />
-              </>
-            }
-          />
-
-          {/* El carrito siempre se muestra con la navbar de cliente,
-              también para Administrador y Empleado */}
-          <Route
-            path="/carrito"
-            element={
-              <>
-                <MainNavbar />
-                <Carrito />
               </>
             }
           />
@@ -371,6 +391,7 @@ const AppRoutes = () => {
         />
 
       </Routes>
+      <CarritoDrawer />
     </BrowserRouter>
   );
 };

@@ -32,6 +32,7 @@ const AVATAR_COLORS = [
 ];
 
 const MAX_PAGE_SIZE = 10;
+const CORREO_CLIENTE_GENERAL = "cliente.general@raizurbana.local";
 
 const calcularPageSizeInicial = () => {
   if (typeof window === "undefined") return MAX_PAGE_SIZE;
@@ -74,12 +75,16 @@ function Avatar({ nombre, id, size }) {
   );
 }
 
-function StatusBadge({ estado }) {
-  const norm = (estado || "Activo").toLowerCase();
+function StatusBadge({ estado, esCuentaSistema = false }) {
+  const textoEstado = esCuentaSistema ? "Activo" : (estado || "Activo");
+  const norm = textoEstado.toLowerCase();
   const cls = norm === "activo" ? "active" : norm === "pendiente" ? "pending" : "inactive";
   return (
-    <span className={`ru-status ${cls}`}>
-      <span className="dot" /> {estado}
+    <span
+      className={`ru-status ${cls}`}
+      title={esCuentaSistema ? "Activo solo para ventas físicas (sin acceso web)" : undefined}
+    >
+      <span className="dot" /> {textoEstado}
     </span>
   );
 }
@@ -140,7 +145,8 @@ function TextInput({ icon, error, ...props }) {
    MODAL: CONSULTAR DETALLE DE USUARIO
    ============================================================ */
 function ViewUserModal({ user, index, onClose, onEdit }) {
-  const isPending = (user.estado || "").toLowerCase() === "pendiente";
+  const esSistema = Boolean(user.esCuentaSistema);
+  const isPending = !esSistema && (user.estado || "").toLowerCase() === "pendiente";
 
   return (
     <ModalShell
@@ -152,9 +158,11 @@ function ViewUserModal({ user, index, onClose, onEdit }) {
           <button type="button" className="btn btn-outline" onClick={onClose}>
             Cerrar
           </button>
-          <button type="button" className="btn btn-primary" onClick={onEdit}>
-            Editar usuario
-          </button>
+          {!esSistema && (
+            <button type="button" className="btn btn-primary" onClick={onEdit}>
+              Editar usuario
+            </button>
+          )}
         </>
       }
     >
@@ -162,13 +170,24 @@ function ViewUserModal({ user, index, onClose, onEdit }) {
         <Avatar nombre={user.nombre} id={user.id} size={58} />
         <div>
           <p className="ru-view-name">{user.nombre}</p>
-          <p className="ru-view-registered">Registrado: {user.registrado || user.fecha}</p>
+          <p className="ru-view-registered">
+            {esSistema ? "Cuenta especial del sistema · Sin acceso web" : `Registrado: ${user.registrado || user.fecha}`}
+          </p>
           <div className="ru-view-badges">
             <span className="ru-role-pill">{user.rol}</span>
-            <StatusBadge estado={user.estado} />
+            <StatusBadge estado={user.estado} esCuentaSistema={esSistema} />
           </div>
         </div>
       </div>
+
+      {esSistema && (
+        <div className="ru-activation-banner" style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          <ShieldCheck size={20} style={{ color: "var(--positive, #2E9E5B)", flexShrink: 0 }} />
+          <div style={{ fontSize: "12.5px", color: "var(--primary)" }}>
+            <strong>Cuenta especial sin acceso web:</strong> Permanece en estado <strong>Activo</strong> únicamente para asignar ventas físicas / de mostrador en el módulo de Ventas. No tiene contraseña, no puede iniciar sesión ni recuperar clave, y está protegida contra edición o desactivación.
+          </div>
+        </div>
+      )}
 
       {isPending && (
         <div className="ru-activation-banner" style={{ display: "flex", gap: "10px", alignItems: "center" }}>
@@ -873,6 +892,10 @@ export default function Usuarios() {
   const [totalPagesBackend, setTotalPagesBackend] = useState(1);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [rolFilter, setRolFilter] = useState("");
+  const [estadoFilter, setEstadoFilter] = useState("");
+  const [fechaDesde, setFechaDesde] = useState("");
+  const [fechaHasta, setFechaHasta] = useState("");
   const [pageSize, setPageSize] = useState(calcularPageSizeInicial);
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState(null);
@@ -1027,15 +1050,30 @@ export default function Usuarios() {
     }
   }, []);
 
-  const normalizarUsuario = useCallback((u) => ({
-    ...u,
-    nombres: u.nombres || "",
-    apellidos: u.apellidos || "",
-    nombre: u.nombre || `${u.nombres || ""} ${u.apellidos || ""}`.trim() || "Usuario",
-    cedula: u.cedula || u.numeroDoc || "N/A",
-    fecha: u.fecha || u.fechaRegistro || "Reciente",
-    registrado: u.registrado || u.fechaRegistro || u.fecha || "Reciente",
-  }), []);
+  const normalizarUsuario = useCallback((u) => {
+    const correoNorm = String(u.correo || "").trim().toLowerCase();
+    const esCuentaSistema = Boolean(
+      u.esCuentaSistema || correoNorm === CORREO_CLIENTE_GENERAL
+    );
+    return {
+      ...u,
+      nombres: u.nombres || "",
+      apellidos: u.apellidos || "",
+      nombre: u.nombre || `${u.nombres || ""} ${u.apellidos || ""}`.trim() || "Usuario",
+      cedula: u.cedula || u.numeroDoc || "N/A",
+      esCuentaSistema,
+      estado: esCuentaSistema ? "Activo" : (u.estado || "Activo"),
+      fecha: u.fecha || u.fechaRegistro || "Reciente",
+      registrado: u.registrado || u.fechaRegistro || u.fecha || "Reciente",
+    };
+  }, []);
+
+  const filtroFechasError =
+    fechaDesde && fechaHasta && fechaDesde > fechaHasta
+      ? 'La fecha "desde" no puede ser mayor que "hasta".'
+      : "";
+
+  const hayFiltrosActivos = Boolean(rolFilter || estadoFilter || fechaDesde || fechaHasta);
 
   const cargarUsuarios = useCallback(async () => {
     const seq = ++requestSeqRef.current;
@@ -1043,6 +1081,10 @@ export default function Usuarios() {
     try {
       const resp = await obtenerUsuarios({
         search: debouncedSearch,
+        rol: rolFilter,
+        estado: estadoFilter,
+        fechaDesde: filtroFechasError ? "" : fechaDesde,
+        fechaHasta: filtroFechasError ? "" : fechaHasta,
         page,
         pageSize,
       });
@@ -1076,7 +1118,17 @@ export default function Usuarios() {
         setLoading(false);
       }
     }
-  }, [debouncedSearch, page, pageSize, normalizarUsuario]);
+  }, [
+    debouncedSearch,
+    rolFilter,
+    estadoFilter,
+    fechaDesde,
+    fechaHasta,
+    filtroFechasError,
+    page,
+    pageSize,
+    normalizarUsuario,
+  ]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -1211,9 +1263,9 @@ export default function Usuarios() {
           <Avatar nombre={u.nombre} id={u.id} />
           <div className="ru-user-info">
             <div className="ru-user-name" title={u.nombre}>{u.nombre}</div>
-            <div className="ru-user-phone" title={u.correo}>
+            <div className="ru-user-phone" title={u.esCuentaSistema ? "Sin acceso web · Ventas físicas" : u.correo}>
               <span className="ru-inline-rol">{u.rol} · </span>
-              {u.correo}
+              {u.esCuentaSistema ? "Sin acceso web · Ventas físicas" : u.correo}
             </div>
           </div>
         </div>
@@ -1232,7 +1284,7 @@ export default function Usuarios() {
     {
       header: "Estado",
       className: "ru-col-estado",
-      render: (u) => <StatusBadge estado={u.estado} />,
+      render: (u) => <StatusBadge estado={u.estado} esCuentaSistema={u.esCuentaSistema} />,
     },
     {
       header: "Fecha Registro",
@@ -1243,6 +1295,23 @@ export default function Usuarios() {
       header: "Acciones",
       className: "ru-col-acciones",
       render: (u) => {
+        if (u.esCuentaSistema) {
+          return (
+            <div className="ru-actions">
+              <button className="ru-icon-btn view" onClick={() => setModal({ type: "view", userId: u.id })} title="Ver cuenta del sistema">
+                <Eye size={15} />
+              </button>
+              <span
+                className="ru-icon-btn"
+                title="Cuenta especial del sistema (sin acceso web, protegida contra edición o desactivación)"
+                style={{ opacity: 0.55, cursor: "default" }}
+                aria-label="Cuenta protegida del sistema"
+              >
+                <Lock size={14} />
+              </span>
+            </div>
+          );
+        }
         const estadoNorm = (u.estado || "").toLowerCase();
         const isInactive = estadoNorm === "inactivo";
         return (
@@ -1294,7 +1363,7 @@ export default function Usuarios() {
           </div>
         </div>
 
-        {/* Barra global de búsqueda + botón de crear lado a lado */}
+        {/* Barra global de búsqueda + filtros en línea + botón de crear lado a lado */}
         <FiltrarBuscarGlobal
           searchPlaceholder="Buscar por ID, documento, nombre, correo, teléfono, rol, estado o fecha..."
           searchValue={search}
@@ -1302,6 +1371,102 @@ export default function Usuarios() {
             setSearch(val);
             setPage(1);
           }}
+          filters={
+            <>
+              <div className="ru-filter-group">
+                <label htmlFor="usuarios-filtro-rol" className="ru-filter-label">
+                  Rol:
+                </label>
+                <select
+                  id="usuarios-filtro-rol"
+                  className="ru-filter-select"
+                  value={rolFilter}
+                  onChange={(e) => {
+                    setRolFilter(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">Todos los roles</option>
+                  {rolesDisponibles.map((r) => (
+                    <option key={r.id || r.nombre} value={r.nombre}>
+                      {r.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="ru-filter-group">
+                <label htmlFor="usuarios-filtro-estado" className="ru-filter-label">
+                  Estado:
+                </label>
+                <select
+                  id="usuarios-filtro-estado"
+                  className="ru-filter-select"
+                  value={estadoFilter}
+                  onChange={(e) => {
+                    setEstadoFilter(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">Todos los estados</option>
+                  <option value="Activo">Activo</option>
+                  <option value="Pendiente">Pendiente</option>
+                  <option value="Inactivo">Inactivo</option>
+                </select>
+              </div>
+
+              <div className="ru-filter-group ru-filter-dates">
+                <label htmlFor="usuarios-fecha-desde" className="ru-filter-label">
+                  Fecha desde:
+                </label>
+                <input
+                  id="usuarios-fecha-desde"
+                  type="date"
+                  className="ru-filter-date"
+                  value={fechaDesde}
+                  onChange={(e) => {
+                    setFechaDesde(e.target.value);
+                    setPage(1);
+                  }}
+                />
+                <label htmlFor="usuarios-fecha-hasta" className="ru-filter-label">
+                  hasta:
+                </label>
+                <input
+                  id="usuarios-fecha-hasta"
+                  type="date"
+                  className="ru-filter-date"
+                  value={fechaHasta}
+                  onChange={(e) => {
+                    setFechaHasta(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+
+              {hayFiltrosActivos && (
+                <button
+                  type="button"
+                  className="ru-clear-filters"
+                  onClick={() => {
+                    setRolFilter("");
+                    setEstadoFilter("");
+                    setFechaDesde("");
+                    setFechaHasta("");
+                    setPage(1);
+                  }}
+                >
+                  Limpiar filtros
+                </button>
+              )}
+
+              {filtroFechasError && (
+                <span className="ru-filter-error">
+                  ⚠️ {filtroFechasError}
+                </span>
+              )}
+            </>
+          }
           action={
             <button
               type="button"
@@ -1362,7 +1527,7 @@ export default function Usuarios() {
         />
       )}
 
-      {modal?.type === "edit" && activeUser && (
+      {modal?.type === "edit" && activeUser && !activeUser.esCuentaSistema && (
         <EditUserModal
           user={activeUser}
           index={activeIndex}

@@ -1,5 +1,5 @@
 /**
- * Servicio frontend para pasarela de pagos Mercado Pago (Modo Prueba / Sandbox).
+ * Servicio frontend para pasarela de pagos Mercado Pago.
  * Lee únicamente la clave pública desde import.meta.env.VITE_MP_PUBLIC_KEY.
  * MP_ACCESS_TOKEN jamás se maneja en el cliente; reside exclusivamente en backend-clean.
  */
@@ -18,26 +18,26 @@ export function tieneClavePublicaMP() {
 }
 
 /**
+ * Consulta la configuración pública del entorno de Mercado Pago (sandbox vs producción).
+ * @returns {Promise<{ sandbox: boolean, configurado: boolean }>}
+ */
+export async function obtenerConfigMercadoPago() {
+  const token = obtenerToken();
+  return apiRequest('pagos/mercadopago', '/config', {
+    method: 'GET',
+    ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+  });
+}
+
+/**
  * Solicita al backend FastAPI crear una preferencia de pago Checkout Pro en Mercado Pago
  * vinculada al ID real de la venta en PostgreSQL (external_reference).
- *
- * @param {{ ventaId: number, moneda?: string, frontendUrl?: string }} params
- * @returns {Promise<{
- *   preferenceId: string,
- *   initPoint?: string | null,
- *   sandboxInitPoint?: string | null,
- *   checkoutUrl: string,
- *   ventaId: number,
- *   codigoVenta: string,
- *   monto: number,
- *   moneda: string,
- *   sandbox: boolean
- * }>}
  */
 export async function crearPreferenciaMercadoPago({
   ventaId,
   moneda = 'COP',
   frontendUrl,
+  returnPath,
 }) {
   const idNumerico = Number(ventaId);
   if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
@@ -58,6 +58,7 @@ export async function crearPreferenciaMercadoPago({
       ventaId: idNumerico,
       moneda,
       frontendUrl: origin,
+      ...(returnPath ? { returnPath } : {}),
     }),
   });
 
@@ -74,10 +75,29 @@ export async function crearPreferenciaMercadoPago({
   };
 }
 
+/**
+ * Consulta y sincroniza directamente el estado del pago de una venta en Mercado Pago.
+ * Si el pago ya fue aprobado, el backend actualiza la venta a Procesando (Pagado) y audita el evento.
+ */
+export async function verificarEstadoMercadoPago(ventaId) {
+  const idNumerico = Number(ventaId);
+  if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
+    throw new Error('Se requiere un ID de venta válido para verificar el pago en Mercado Pago.');
+  }
+
+  const token = obtenerToken();
+  return apiRequest('pagos/mercadopago', `/verificar/${encodeURIComponent(idNumerico)}`, {
+    method: 'POST',
+    ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+  });
+}
+
 const mercadoPagoService = {
   MP_PUBLIC_KEY,
   tieneClavePublicaMP,
+  obtenerConfigMercadoPago,
   crearPreferenciaMercadoPago,
+  verificarEstadoMercadoPago,
 };
 
 export default mercadoPagoService;
