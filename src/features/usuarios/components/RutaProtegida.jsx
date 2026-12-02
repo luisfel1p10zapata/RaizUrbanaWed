@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 
 import { consultarSesion } from '../services/authService';
+import CargandoSesion from './CargandoSesion';
 
 export default function RutaProtegida({
     permiso,
@@ -39,11 +40,7 @@ export default function RutaProtegida({
     }, []);
 
     if (estado === 'cargando') {
-        return (
-            <p role="status">
-                Comprobando sesión...
-            </p>
-        );
+        return <CargandoSesion />;
     }
 
     if (estado === 'error') {

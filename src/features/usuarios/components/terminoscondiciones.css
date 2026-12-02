@@ -1,117 +1,547 @@
-/* =========================================================
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+/* =========================================
    TÉRMINOS Y CONDICIONES — RAÍZ URBANA
-   ========================================================= */
+   Página de lectura larga: scroll vertical normal.
+   El tema se lee de <html data-theme> (lo escribe useTheme).
+   Todo queda limitado a .ru-terms.
+   ========================================= */
 
-.ru-terms {
-    --terms-bg: #f4ece9;
-    --terms-card: #ffffff;
-    --terms-text: #22223b;
-    --terms-muted: #6f6c7c;
-    --terms-border: #dfc8c2;
-
-    min-height: 100vh;
-    padding: 32px 20px 60px;
-    color: var(--terms-text);
-    background: var(--terms-bg);
-}
-
-.ru-terms[data-theme='dark'] {
-    --terms-bg: #191a27;
-    --terms-card: #252635;
-    --terms-text: #f4edf0;
-    --terms-muted: #c2b9c3;
-    --terms-border: #4a4050;
-}
-
+.ru-terms,
 .ru-terms *,
 .ru-terms *::before,
 .ru-terms *::after {
     box-sizing: border-box;
 }
 
-.ru-terms__container {
-    width: min(100%, 820px);
-    margin: 0 auto;
+.ru-terms {
+    --tc-surface: rgba(244, 238, 233, 0.97);
+    --tc-ink: #1b1b28;
+    --tc-text: #34323f;
+    --tc-muted: #6c6977;
+    --tc-border: #cbbab4;
+    --tc-card-border: rgba(203, 186, 180, 0.75);
+    --tc-accent: #765e54;
+    --tc-focus: #9a8174;
+    --tc-soft: rgba(27, 27, 40, 0.04);
+    --tc-hover-bg: rgba(27, 27, 40, 0.06);
+    --tc-shadow: 0 24px 70px rgba(27, 27, 40, 0.18);
+    --tc-note-bg: rgba(209, 182, 168, 0.22);
+
+    /* Mismas fotos configuradas en inicio de sesión */
+    --tc-foto-claro: url('/images/login-claro.png');
+    --tc-foto-oscuro: url('/images/editorial.jpg');
+
+    --tc-ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --tc-t-rapida: 180ms;
+    --tc-t-tema: 350ms;
+
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    min-width: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: clip;
+    color: var(--tc-ink);
+    background: #1b1b28;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
 }
 
-.ru-terms__back {
-    display: inline-block;
-    margin-bottom: 18px;
-    color: var(--terms-text);
-    font-size: 13px;
-    font-weight: 600;
-    text-decoration: none;
-}
+:root[data-theme='dark'] .ru-terms {
+    --tc-surface: rgba(28, 30, 43, 0.96);
+    --tc-ink: #f2e9e4;
+    --tc-text: #ddd5d6;
+    --tc-muted: #b4adbb;
+    --tc-border: #575363;
+    --tc-card-border: #575363;
+    --tc-accent: #d1b6a8;
+    --tc-focus: #d1b6a8;
+    --tc-soft: rgba(242, 233, 228, 0.04);
+    --tc-hover-bg: rgba(242, 233, 228, 0.08);
+    --tc-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+    --tc-note-bg: rgba(209, 182, 168, 0.12);
 
-.ru-terms__back:hover {
-    text-decoration: underline;
-}
-
-.ru-terms__card {
-    padding: clamp(22px, 5vw, 46px);
-    background: var(--terms-card);
-    border: 1px solid var(--terms-border);
-    border-radius: 14px;
-    box-shadow: 0 8px 25px rgba(34, 34, 59, 0.06);
-}
-
-.ru-terms__eyebrow {
-    display: block;
-    margin-bottom: 8px;
-    color: var(--terms-muted);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
+    color-scheme: dark;
 }
 
 .ru-terms h1,
 .ru-terms h2,
-.ru-terms p {
-    margin-top: 0;
+.ru-terms p,
+.ru-terms ol,
+.ru-terms ul {
+    margin: 0;
 }
 
-.ru-terms h1 {
-    margin-bottom: 10px;
+.ru-terms a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.ru-terms a:focus-visible,
+.ru-terms button:focus-visible {
+    outline: 3px solid var(--tc-focus);
+    outline-offset: 3px;
+}
+
+/* =========================================
+   FONDO FIJO: DOS FOTOS QUE SE CRUZAN AL CAMBIAR DE TEMA
+   ========================================= */
+
+.ru-terms__background {
+    position: fixed;
+    z-index: -3;
+    inset: 0;
+    background: #1b1b28;
+}
+
+.ru-terms__photo {
+    position: absolute;
+    inset: 0;
+    background-repeat: no-repeat;
+    background-size: cover;
+    transition: opacity 600ms var(--tc-ease);
+}
+
+.ru-terms__photo--claro {
+    background-image: var(--tc-foto-claro);
+    background-position: center center;
+}
+
+.ru-terms__photo--oscuro {
+    background-image: var(--tc-foto-oscuro);
+    background-position: 62% 28%;
+    filter: brightness(0.9);
+    opacity: 0;
+}
+
+:root[data-theme='dark'] .ru-terms__photo--claro {
+    opacity: 0;
+}
+
+:root[data-theme='dark'] .ru-terms__photo--oscuro {
+    opacity: 1;
+}
+
+/* Velo suave: la foto acompaña sin competir con la lectura */
+.ru-terms__background::after {
+    position: absolute;
+    inset: 0;
+    background: rgba(244, 238, 233, 0.22);
+    content: '';
+    transition: background-color var(--tc-t-tema) ease;
+}
+
+:root[data-theme='dark'] .ru-terms__background::after {
+    background: rgba(20, 20, 30, 0.35);
+}
+
+/* =========================================
+   BARRA SUPERIOR: LOGO Y TEMA
+   ========================================= */
+
+.ru-terms__topbar {
+    display: flex;
+    width: 100%;
+    max-width: 1000px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0 auto;
+    padding: 24px 24px 0;
+}
+
+/* Cápsula clara/oscura para que el logo se lea sobre la foto */
+.ru-terms__logo {
+    display: inline-flex;
+    padding: 6px 14px;
+    border: 1px solid var(--tc-card-border);
+    border-radius: 18px;
+    background: var(--tc-surface);
+    box-shadow: 0 8px 24px rgba(27, 27, 40, 0.12);
+    transition:
+        transform 220ms var(--tc-ease),
+        background-color var(--tc-t-tema) ease,
+        border-color var(--tc-t-tema) ease;
+}
+
+.ru-terms__logo .logo-ru {
+    height: 52px;
+}
+
+.ru-terms__logo:hover,
+.ru-terms__logo:focus-visible {
+    transform: translateY(-2px);
+}
+
+.ru-terms__logo:active {
+    transform: translateY(0);
+}
+
+.ru-terms__theme {
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    background: rgba(20, 20, 30, 0.4);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    transition:
+        background-color var(--tc-t-rapida) ease,
+        border-color var(--tc-t-rapida) ease;
+
+    /* Variables que lee .ru-interruptor-tema */
+    --nav-ink: #ffffff;
+    --nav-track: rgba(255, 255, 255, 0.3);
+    --nav-knob: #ffffff;
+    --nav-focus: #d1b6a8;
+}
+
+:root[data-theme='dark'] .ru-terms__theme {
+    --nav-track: #c9ada7;
+    --nav-knob: #1c1e2e;
+}
+
+.ru-terms__theme:hover {
+    border-color: rgba(209, 182, 168, 0.7);
+    background: rgba(20, 20, 30, 0.55);
+}
+
+.ru-terms__theme .ru-interruptor-tema {
+    padding: 6px 12px;
+}
+
+/* =========================================
+   TARJETA DE LECTURA
+   ========================================= */
+
+.ru-terms__container {
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 20px 24px 56px;
+}
+
+.ru-terms__card {
+    padding: clamp(28px, 5vw, 64px);
+    border: 1px solid var(--tc-card-border);
+    border-radius: 30px;
+    background: var(--tc-surface);
+    box-shadow: var(--tc-shadow);
+    transition:
+        background-color var(--tc-t-tema) ease,
+        border-color var(--tc-t-tema) ease;
+    animation: ru-terms-entrada 450ms var(--tc-ease) both;
+}
+
+@keyframes ru-terms-entrada {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+
+.ru-terms__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 4px;
+    color: var(--tc-muted) !important;
+    font-size: 13.5px;
+    font-weight: 600;
+    transition: color var(--tc-t-rapida) ease;
+}
+
+.ru-terms__back svg {
+    transition: transform var(--tc-t-rapida) var(--tc-ease);
+}
+
+.ru-terms__back:hover {
+    color: var(--tc-ink) !important;
+}
+
+.ru-terms__back:hover svg {
+    transform: translateX(-3px);
+}
+
+.ru-terms__back:hover span,
+.ru-terms__back:focus-visible span {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.ru-terms__header {
+    margin-top: 24px;
+    padding-bottom: 28px;
+    border-bottom: 1px solid var(--tc-border);
+}
+
+.ru-terms__eyebrow {
+    display: block;
+    color: var(--tc-accent);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+}
+
+.ru-terms .ru-terms__header h1 {
+    margin-top: 8px;
+    color: var(--tc-ink);
     font-family: 'Playfair Display', Georgia, serif;
-    font-size: clamp(28px, 4vw, 38px);
-    line-height: 1.2;
+    font-size: clamp(32px, 5vw, 52px);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.03em;
 }
 
 .ru-terms__intro {
-    margin-bottom: 30px;
-    color: var(--terms-muted);
+    max-width: 62ch;
+    margin-top: 12px !important;
+    color: var(--tc-text);
+    font-size: clamp(15px, 1.4vw, 17px);
 }
 
-.ru-terms section+section {
-    margin-top: 24px;
+.ru-terms__draft {
+    display: flex;
+    max-width: 62ch;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 18px !important;
+    padding: 10px 14px;
+    border-left: 3px solid var(--tc-accent);
+    border-radius: 0 10px 10px 0;
+    color: var(--tc-text);
+    background: var(--tc-note-bg);
+    font-size: 13.5px;
+    line-height: 1.5;
 }
 
-.ru-terms h2 {
-    margin-bottom: 8px;
-    color: var(--terms-text);
-    font-size: 16px;
+.ru-terms__draft svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--tc-accent);
 }
 
-.ru-terms p {
-    color: var(--terms-text);
+/* =========================================
+   ÍNDICE
+   ========================================= */
+
+.ru-terms__toc {
+    margin-top: 28px;
+    padding: 20px 24px;
+    border: 1px solid var(--tc-border);
+    border-radius: 18px;
+    background: var(--tc-soft);
+}
+
+.ru-terms .ru-terms__toc h2 {
+    color: var(--tc-ink);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.ru-terms__toc ol {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 24px;
+    margin-top: 12px !important;
+    padding-left: 22px;
+    color: var(--tc-muted);
     font-size: 14px;
-    line-height: 1.7;
 }
 
-.ru-terms .ru-terms__intro {
-    color: var(--terms-muted);
+.ru-terms__toc li::marker {
+    font-size: 12px;
+    font-weight: 700;
 }
 
-@media (max-width: 600px) {
+.ru-terms__toc li {
+    padding: 3px 0;
+}
+
+/* En línea: el número queda alineado con la primera línea si el título se parte */
+.ru-terms__toc a {
+    display: inline;
+    border-radius: 4px;
+    color: var(--tc-ink);
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 4px;
+    transition: text-decoration-color var(--tc-t-rapida) ease, color var(--tc-t-rapida) ease;
+}
+
+.ru-terms__toc a:hover,
+.ru-terms__toc a:focus-visible {
+    color: var(--tc-accent);
+    text-decoration-color: currentColor;
+}
+
+/* =========================================
+   SECCIONES
+   ========================================= */
+
+.ru-terms__body {
+    margin-top: 12px;
+}
+
+.ru-terms__section {
+    max-width: 72ch;
+    padding: 28px 0;
+    border-bottom: 1px solid var(--tc-border);
+    /* Deja espacio al saltar desde el índice */
+    scroll-margin-top: 24px;
+}
+
+.ru-terms__section:last-child {
+    border-bottom: 0;
+}
+
+.ru-terms .ru-terms__section h2 {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    color: var(--tc-ink);
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: clamp(21px, 2.2vw, 26px);
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.ru-terms__section h2 span {
+    flex-shrink: 0;
+    color: var(--tc-accent);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.ru-terms__section p,
+.ru-terms__section ul {
+    margin-top: 12px !important;
+    overflow-wrap: break-word;
+    color: var(--tc-text);
+}
+
+.ru-terms__section ul {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-left: 22px;
+}
+
+.ru-terms__section li::marker {
+    color: var(--tc-accent);
+}
+
+/* Resalta brevemente la sección a la que se llegó desde el índice */
+.ru-terms__section:target h2 {
+    color: var(--tc-accent);
+    transition: color var(--tc-t-tema) ease;
+}
+
+.ru-terms__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 24px;
+    margin-top: 12px;
+    padding-top: 24px;
+    border-top: 1px solid var(--tc-border);
+}
+
+.ru-terms__footer p {
+    max-width: 52ch;
+    color: var(--tc-muted);
+    font-size: 14px;
+}
+
+/* =========================================
+   CELULARES
+   ========================================= */
+
+@media (max-width: 640px) {
     .ru-terms {
-        padding: 20px 14px 40px;
+        font-size: 15px;
+    }
+
+    .ru-terms__topbar {
+        padding: 16px 16px 0;
+    }
+
+    .ru-terms__logo {
+        padding: 4px 10px;
+        border-radius: 14px;
+    }
+
+    .ru-terms__logo .logo-ru {
+        height: 42px;
+    }
+
+    .ru-terms__theme .ru-interruptor-tema {
+        min-height: 36px;
+        padding: 4px 10px;
+    }
+
+    .ru-terms__container {
+        padding: 14px 12px 32px;
     }
 
     .ru-terms__card {
-        padding: 22px;
+        padding: 22px 18px 26px;
+        border-radius: 22px;
     }
 
-    .ru-terms h1 {
-        font-size: 28px;
+    .ru-terms__header {
+        margin-top: 18px;
+        padding-bottom: 22px;
+    }
+
+    .ru-terms__toc {
+        padding: 16px 18px;
+    }
+
+    .ru-terms__toc ol {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ru-terms__section {
+        padding: 22px 0;
+    }
+
+    .ru-terms .ru-terms__section h2 {
+        gap: 10px;
+    }
+}
+
+/* =========================================
+   MOVIMIENTO REDUCIDO
+   ========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .ru-terms *,
+    .ru-terms *::before,
+    .ru-terms *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+
+    .ru-terms__logo:hover,
+    .ru-terms__logo:focus-visible,
+    .ru-terms__back:hover svg {
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html:has(.ru-terms) {
+        scroll-behavior: smooth;
     }
 }

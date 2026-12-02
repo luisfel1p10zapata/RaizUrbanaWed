@@ -1,6 +1,11 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-/* Estilos exclusivos de recuperación de contraseña. */
+/* =========================================
+   RECUPERAR CONTRASEÑA — RAÍZ URBANA
+   Misma familia visual que inicio de sesión y registro.
+   El tema se lee de <html data-theme> (lo escribe useTheme).
+   Todo queda limitado a .ru-recovery.
+   ========================================= */
 
 .ru-recovery,
 .ru-recovery *,
@@ -9,38 +14,76 @@
     box-sizing: border-box;
 }
 
+/* =========================================
+   COLORES (MODO CLARO Y OSCURO)
+   ========================================= */
+
 .ru-recovery {
-    --rr-page: #f4eee9;
-    --rr-surface: #ffffff;
-    --rr-input: #fcfbfa;
-    --rr-ink: #1b1b28;
-    --rr-muted: #767381;
-    --rr-border: #e7e2de;
-    --rr-accent: #1b1b28;
-    --rr-button-text: #ffffff;
-    --rr-focus: #9a8174;
-    --rr-logo-bg: #ffffff;
+    --rc-surface: rgba(244, 238, 233, 0.96);
+    --rc-input: rgba(252, 251, 250, 0.45);
+    --rc-input-hover: rgba(252, 251, 250, 0.8);
+    --rc-ink: #1b1b28;
+    --rc-muted: #6c6977;
+    --rc-border: #cbbab4;
+    --rc-card-border: rgba(203, 186, 180, 0.75);
+    --rc-accent: #1b1b28;
+    --rc-button-text: #ffffff;
+    --rc-focus: #9a8174;
+    --rc-focus-ring: rgba(154, 129, 116, 0.2);
+    --rc-hover-bg: rgba(27, 27, 40, 0.06);
+    --rc-shadow: 0 24px 70px rgba(27, 27, 40, 0.18);
+    --rc-error: #9b3028;
+    --rc-error-bg: #fff1ef;
+    --rc-error-border: #eab9b4;
+    --rc-ok: #2f6b3f;
+    --rc-ok-bg: #edf6ef;
+    --rc-ok-border: #b5d6bd;
 
-    display: grid;
-    place-items: center;
+    /* Mismas fotos configuradas en inicio de sesión */
+    --rc-foto-claro: url('/images/login-claro.png');
+    --rc-foto-oscuro: url('/images/editorial.jpg');
 
+    --rc-ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --rc-t-rapida: 180ms;
+    --rc-t-tema: 350ms;
+
+    position: relative;
+    isolation: isolate;
     width: 100%;
+    min-width: 0;
     min-height: 100vh;
-    min-height: 100svh;
-    padding: 24px clamp(16px, 4vw, 64px);
-
-    background:
-        radial-gradient(ellipse at 8% 12%,
-            rgba(201, 173, 167, 0.18),
-            transparent 46%),
-        var(--rr-page);
-
-    color: var(--rr-ink);
+    min-height: 100dvh;
+    /* Solo recorta decoración fuera del borde; el contenido hace crecer la vista */
+    overflow: clip;
+    color: var(--rc-ink);
+    background: #1b1b28;
     font-family: 'Plus Jakarta Sans', sans-serif;
     font-size: 14px;
     line-height: 1.5;
+}
 
-    isolation: isolate;
+:root[data-theme='dark'] .ru-recovery {
+    --rc-surface: rgba(28, 30, 43, 0.95);
+    --rc-input: rgba(35, 37, 53, 0.65);
+    --rc-input-hover: rgba(42, 44, 62, 0.85);
+    --rc-ink: #f2e9e4;
+    --rc-muted: #b4adbb;
+    --rc-border: #575363;
+    --rc-card-border: #575363;
+    --rc-accent: #d1b6a8;
+    --rc-button-text: #1b1b28;
+    --rc-focus: #d1b6a8;
+    --rc-focus-ring: rgba(209, 182, 168, 0.22);
+    --rc-hover-bg: rgba(242, 233, 228, 0.08);
+    --rc-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+    --rc-error: #ffc2b8;
+    --rc-error-bg: #362324;
+    --rc-error-border: #70403c;
+    --rc-ok: #b9e3c3;
+    --rc-ok-bg: #1f3326;
+    --rc-ok-border: #3f6b4b;
+
+    color-scheme: dark;
 }
 
 .ru-recovery h1,
@@ -49,322 +92,384 @@
     margin: 0;
 }
 
-.ru-recovery input,
-.ru-recovery button {
+.ru-recovery button,
+.ru-recovery input {
     font: inherit;
 }
 
 .ru-recovery a {
-    text-underline-offset: 4px;
-}
-
-.ru-recovery__layout {
-    width: 100%;
-    max-width: 1080px;
-    min-width: 0;
-}
-
-/* Navegación dentro del flujo para evitar superposiciones. */
-
-.ru-recovery__navigation {
-    display: flex;
-    align-items: center;
-    margin-bottom: 16px;
-}
-
-.ru-recovery__back {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-
-    min-height: 32px;
-
-    color: var(--rr-ink);
-    font-size: 12px;
-    font-weight: 600;
+    color: inherit;
     text-decoration: none;
-
-    transition: opacity 180ms ease;
 }
 
-.ru-recovery__back:hover {
-    opacity: 0.7;
+.ru-recovery a:focus-visible,
+.ru-recovery button:focus-visible {
+    outline: 3px solid var(--rc-focus);
+    outline-offset: 3px;
 }
 
-/* Tarjeta principal sin altura fija. */
+/* =========================================
+   FONDO: DOS FOTOS QUE SE CRUZAN AL CAMBIAR DE TEMA
+   ========================================= */
 
-.ru-recovery__shell {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-
-    width: 100%;
-    min-width: 0;
-
-    overflow: hidden;
-    border: 1px solid rgba(27, 27, 40, 0.07);
-    border-radius: 24px;
-
-    background: var(--rr-surface);
-
-    box-shadow:
-        0 28px 70px rgba(35, 29, 32, 0.1),
-        0 4px 16px rgba(35, 29, 32, 0.03);
-}
-
-/* Panel de marca */
-
-.ru-recovery__brand {
-    position: relative;
-
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 38px;
-
-    min-width: 0;
-    padding: clamp(30px, 3.4vw, 44px);
-    overflow: hidden;
-
-    color: #f8f3ef;
-
-    background:
-        radial-gradient(ellipse at 95% 5%,
-            rgba(201, 173, 167, 0.14),
-            transparent 55%),
-        linear-gradient(145deg,
-            #292938 0%,
-            #1b1b28 58%,
-            #15151f 100%);
-}
-
-.ru-recovery__brand-top,
-.ru-recovery__hero,
-.ru-recovery__brand-footer {
-    position: relative;
-    z-index: 1;
-}
-
-.ru-recovery__brand-top {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
-}
-
-.ru-recovery__brand-logo {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-
-    width: 150px;
-    height: 76px;
-    padding: 10px 16px;
-
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 14px;
-
-    background: var(--rr-logo-bg);
-}
-
-.ru-recovery__brand-logo img {
-    display: block;
-    width: auto;
-    max-width: 100%;
-    height: 100%;
-    object-fit: contain;
-}
-
-.ru-recovery__brand-label {
-    color: #c6bac2;
-    font-size: 9px;
-    font-weight: 600;
-    letter-spacing: 2.1px;
-}
-
-.ru-recovery__eyebrow {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-
-    margin-bottom: 20px;
-
-    color: #d1b8ad;
-    font-size: 9px;
-    font-weight: 600;
-    letter-spacing: 1.8px;
-}
-
-.ru-recovery__eyebrow::before {
-    content: '';
-    flex: 0 0 26px;
-    height: 1px;
-    background: #bda296;
-}
-
-.ru-recovery .ru-recovery__hero-title {
-    color: #faf5f0;
-    font-family: 'Playfair Display', Georgia, serif;
-    font-size: clamp(36px, 3.7vw, 52px);
-    font-weight: 400;
-    line-height: 1.14;
-    letter-spacing: -1.2px;
-}
-
-.ru-recovery__hero-title em {
-    color: #d5b9aa;
-    font-weight: 400;
-}
-
-.ru-recovery .ru-recovery__hero-description {
-    max-width: 330px;
-    margin-top: 20px;
-
-    color: #c1bec9;
-    font-size: 13px;
-    line-height: 1.85;
-}
-
-.ru-recovery__modules {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 24px;
-}
-
-.ru-recovery__modules span {
-    padding: 7px 12px;
-
-    border: 1px solid rgba(227, 210, 199, 0.16);
-    border-radius: 999px;
-
-    background: rgba(255, 255, 255, 0.035);
-    color: #e0d5ce;
-    font-size: 10px;
-    font-weight: 500;
-}
-
-.ru-recovery__brand-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-
-    padding-top: 18px;
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
-
-    color: #b9b3be;
-    font-size: 9px;
-}
-
-.ru-recovery__brand-footer>span:first-child {
-    color: #e2d5cb;
-    font-weight: 600;
-    letter-spacing: 2px;
-}
-
-/* Decoración */
-
-.ru-recovery__decoration {
+.ru-recovery__background {
     position: absolute;
-    right: -230px;
-    bottom: -300px;
+    z-index: -3;
+    inset: 0;
+    background: #1b1b28;
+}
 
-    width: 650px;
-    height: 650px;
+.ru-recovery__photo {
+    position: absolute;
+    inset: 0;
+    background-repeat: no-repeat;
+    background-size: cover;
+    transition: opacity 600ms var(--rc-ease);
+}
 
-    border: 1px solid rgba(213, 185, 170, 0.15);
-    border-radius: 50%;
+.ru-recovery__photo--claro {
+    background-image: var(--rc-foto-claro);
+    background-position: center center;
+}
 
+.ru-recovery__photo--oscuro {
+    background-image: var(--rc-foto-oscuro);
+    background-position: 62% 28%;
+    filter: brightness(0.9);
+    opacity: 0;
+}
+
+:root[data-theme='dark'] .ru-recovery__photo--claro {
+    opacity: 0;
+}
+
+:root[data-theme='dark'] .ru-recovery__photo--oscuro {
+    opacity: 1;
+}
+
+/* Velo ligero: el texto se lee sin tapar la fotografía */
+.ru-recovery__background::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg,
+            rgba(244, 238, 233, 0.3) 0%,
+            rgba(244, 238, 233, 0.14) 35%,
+            rgba(244, 238, 233, 0.02) 65%);
+    content: '';
     pointer-events: none;
 }
 
-.ru-recovery__decoration::before,
-.ru-recovery__decoration::after {
-    content: '';
-    position: absolute;
-    border-radius: 50%;
+:root[data-theme='dark'] .ru-recovery__background::after {
+    background:
+        linear-gradient(0deg, rgba(20, 20, 30, 0.3), transparent 60%),
+        linear-gradient(90deg,
+            rgba(20, 20, 30, 0.22) 0%,
+            rgba(20, 20, 30, 0.08) 48%,
+            rgba(20, 20, 30, 0.24) 100%);
 }
 
-.ru-recovery__decoration::before {
-    inset: 48px;
-    border: 1px solid rgba(213, 185, 170, 0.11);
+/* =========================================
+   DISTRIBUCIÓN PRINCIPAL
+   ========================================= */
+
+.ru-recovery__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
 }
 
-.ru-recovery__decoration::after {
-    inset: 100px;
-    background: rgba(213, 185, 170, 0.035);
+.ru-recovery__visual {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(35px, 4vw, 65px);
+    color: #1b1b28;
 }
 
-/* Formulario */
+:root[data-theme='dark'] .ru-recovery__visual {
+    color: #ffffff;
+}
+
+.ru-recovery__topbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.ru-recovery__brand {
+    display: inline-flex;
+    width: fit-content;
+    flex-direction: column;
+    gap: 12px;
+    border-radius: 4px;
+    color: #1b1b28 !important;
+    font-size: clamp(15px, 1.5vw, 22px);
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-shadow: 0 1px 8px rgba(244, 238, 233, 0.8);
+}
+
+:root[data-theme='dark'] .ru-recovery__brand {
+    color: #ffffff !important;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.4);
+}
+
+.ru-recovery__brand-line,
+.ru-recovery__hero-line {
+    display: block;
+    height: 2px;
+    background: #765e54;
+}
+
+:root[data-theme='dark'] .ru-recovery__brand-line,
+:root[data-theme='dark'] .ru-recovery__hero-line {
+    background: #d1b6a8;
+}
+
+.ru-recovery__brand-line {
+    width: 66px;
+    transition: width 300ms var(--rc-ease);
+}
+
+.ru-recovery__brand:hover .ru-recovery__brand-line,
+.ru-recovery__brand:focus-visible .ru-recovery__brand-line {
+    width: 96px;
+}
+
+.ru-recovery__hero {
+    max-width: 540px;
+    padding-bottom: clamp(36px, 7vh, 95px);
+}
+
+.ru-recovery .ru-recovery__hero h1 {
+    color: #1b1b28;
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: clamp(40px, 4.1vw, 68px);
+    font-weight: 500;
+    line-height: 1.12;
+    letter-spacing: -0.035em;
+    /* Halo claro: se lee sobre zonas oscuras de la foto sin añadir un velo */
+    text-shadow:
+        0 0 2px rgba(244, 238, 233, 0.9),
+        0 0 18px rgba(244, 238, 233, 0.95),
+        0 0 32px rgba(244, 238, 233, 0.6);
+}
+
+.ru-recovery__hero h1 em {
+    color: #594238;
+    font-weight: 500;
+}
+
+:root[data-theme='dark'] .ru-recovery .ru-recovery__hero h1 {
+    color: #ffffff;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme='dark'] .ru-recovery__hero h1 em {
+    color: #d1b6a8;
+}
+
+.ru-recovery__hero-line {
+    width: 100px;
+    margin-top: 26px;
+}
+
+.ru-recovery__hero p {
+    max-width: 380px;
+    margin-top: 20px;
+    font-size: clamp(14px, 1.1vw, 17px);
+    font-weight: 600;
+    text-shadow:
+        0 0 2px rgba(244, 238, 233, 0.9),
+        0 0 12px rgba(244, 238, 233, 0.95);
+}
+
+:root[data-theme='dark'] .ru-recovery__hero p {
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* =========================================
+   CONTROL DE TEMA (InterruptorTema)
+   ========================================= */
+
+.ru-recovery__theme {
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    background: rgba(20, 20, 30, 0.32);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    transition:
+        background-color var(--rc-t-rapida) ease,
+        border-color var(--rc-t-rapida) ease;
+
+    /* Variables que lee .ru-interruptor-tema */
+    --nav-ink: #ffffff;
+    --nav-track: rgba(255, 255, 255, 0.3);
+    --nav-knob: #ffffff;
+    --nav-focus: #d1b6a8;
+}
+
+:root[data-theme='dark'] .ru-recovery__theme {
+    --nav-track: #c9ada7;
+    --nav-knob: #1c1e2e;
+}
+
+.ru-recovery__theme:hover {
+    border-color: rgba(209, 182, 168, 0.7);
+    background: rgba(20, 20, 30, 0.48);
+}
+
+.ru-recovery__theme .ru-interruptor-tema {
+    padding: 6px 12px;
+}
+
+/* =========================================
+   TARJETA, LOGO Y ENCABEZADO
+   ========================================= */
 
 .ru-recovery__panel {
     display: flex;
+    min-width: 0;
     align-items: center;
     justify-content: center;
-
-    min-width: 0;
-    padding: clamp(28px, 3.4vw, 44px);
-
-    background: var(--rr-surface);
+    padding: clamp(24px, 2.5vw, 40px);
 }
 
-.ru-recovery__content {
+.ru-recovery__card {
     width: 100%;
-    max-width: 370px;
-    min-width: 0;
+    max-width: 560px;
+    padding: clamp(30px, 4vw, 60px) clamp(28px, 4vw, 60px);
+    border: 1px solid var(--rc-card-border);
+    border-radius: 30px;
+    background: var(--rc-surface);
+    box-shadow: var(--rc-shadow);
+    transition:
+        background-color var(--rc-t-tema) ease,
+        border-color var(--rc-t-tema) ease,
+        box-shadow var(--rc-t-tema) ease;
+    animation: ru-recovery-entrada 450ms var(--rc-ease) both;
 }
 
-.ru-recovery__form-logo {
+@keyframes ru-recovery-entrada {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+
+.ru-recovery__logo-row {
     display: flex;
     align-items: center;
     justify-content: center;
-
-    height: 62px;
-    margin-bottom: 24px;
+    gap: clamp(16px, 2vw, 30px);
+    margin-bottom: 18px;
 }
 
-.ru-recovery__form-logo img {
-    display: block;
-    width: auto;
-    max-width: 180px;
-    max-height: 62px;
-    object-fit: contain;
+.ru-recovery__logo {
+    display: inline-flex;
+    padding: 4px 8px;
+    border-radius: 14px;
+    transition:
+        transform 220ms var(--rc-ease),
+        opacity 220ms ease,
+        background-color 220ms ease;
+}
+
+.ru-recovery__logo .logo-ru {
+    height: 88px;
+}
+
+.ru-recovery__logo:hover,
+.ru-recovery__logo:focus-visible {
+    background: var(--rc-hover-bg);
+    transform: translateY(-2px);
+}
+
+.ru-recovery__logo:active {
+    opacity: 0.8;
+    transform: translateY(0);
+}
+
+.ru-recovery__logo-line {
+    flex: 1;
+    max-width: 110px;
+    height: 1px;
+    background: var(--rc-border);
+    transition: background-color var(--rc-t-tema) ease;
 }
 
 .ru-recovery__heading {
-    margin-bottom: 25px;
+    margin-bottom: 28px;
     text-align: center;
 }
 
-.ru-recovery__subtitle {
-    display: block;
-    margin-bottom: 9px;
-
-    color: var(--rr-muted);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 2px;
-}
-
-.ru-recovery__heading h2 {
-    color: var(--rr-ink);
+.ru-recovery .ru-recovery__heading h2 {
+    color: var(--rc-ink);
     font-family: 'Playfair Display', Georgia, serif;
-    font-size: clamp(26px, 2.5vw, 32px);
-    font-weight: 500;
-    line-height: 1.25;
-    letter-spacing: -0.6px;
-    overflow-wrap: break-word;
+    font-size: clamp(30px, 2.9vw, 44px);
+    font-weight: 700;
+    line-height: 1.14;
+    letter-spacing: -0.035em;
+    transition: color var(--rc-t-tema) ease;
 }
 
 .ru-recovery__heading p {
-    max-width: 300px;
-    margin: 12px auto 0;
-
-    color: var(--rr-muted);
-    font-size: 12px;
-    line-height: 1.75;
+    margin-top: 10px;
+    color: var(--rc-ink);
+    font-size: clamp(14px, 1.15vw, 17px);
+    transition: color var(--rc-t-tema) ease;
 }
+
+/* =========================================
+   AVISOS DE ÉXITO Y ERROR
+   ========================================= */
+
+.ru-recovery__alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 18px;
+    padding: 11px 14px;
+    border: 1px solid;
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+    font-size: 13.5px;
+    line-height: 1.45;
+    animation: ru-recovery-aviso 220ms var(--rc-ease) both;
+}
+
+.ru-recovery__alert svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.ru-recovery__alert--error {
+    border-color: var(--rc-error-border);
+    color: var(--rc-error);
+    background: var(--rc-error-bg);
+}
+
+.ru-recovery__alert--success {
+    border-color: var(--rc-ok-border);
+    color: var(--rc-ok);
+    background: var(--rc-ok-bg);
+}
+
+@keyframes ru-recovery-aviso {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+}
+
+/* =========================================
+   FORMULARIO
+   ========================================= */
 
 .ru-recovery__form {
     display: flex;
@@ -376,441 +481,487 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    min-width: 0;
 }
 
 .ru-recovery__field label {
-    color: var(--rr-ink);
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.ru-recovery__input-wrap {
-    position: relative;
     display: flex;
     align-items: center;
-    min-width: 0;
+    gap: 10px;
+    color: var(--rc-ink);
+    font-size: 14px;
+    font-weight: 700;
+    transition: color var(--rc-t-tema) ease;
 }
 
-.ru-recovery__input-icon {
-    position: absolute;
-    left: 15px;
-    color: var(--rr-muted);
-    pointer-events: none;
+.ru-recovery__field label svg {
+    flex-shrink: 0;
+    transition: color var(--rc-t-rapida) ease;
 }
 
-.ru-recovery__input-wrap input {
-    display: block;
+.ru-recovery__field:focus-within label svg {
+    color: var(--rc-focus);
+}
 
+.ru-recovery__field input {
     width: 100%;
     min-width: 0;
-    height: 48px;
-    padding: 0 15px 0 44px;
-
-    border: 1px solid var(--rr-border);
-    border-radius: 10px;
-    outline: none;
-
-    background: var(--rr-input);
-    color: var(--rr-ink);
-    font-size: 13px;
-
+    min-height: 54px;
+    padding: 0 17px;
+    border: 1px solid var(--rc-border);
+    border-radius: 14px;
+    color: var(--rc-ink);
+    background: var(--rc-input);
     transition:
-        border-color 180ms ease,
-        box-shadow 180ms ease;
+        border-color var(--rc-t-rapida) ease,
+        box-shadow var(--rc-t-rapida) ease,
+        background-color var(--rc-t-tema) ease,
+        color var(--rc-t-tema) ease;
 }
 
-.ru-recovery__input-wrap input::placeholder {
-    color: var(--rr-muted);
-    opacity: 0.85;
+.ru-recovery__field input::placeholder {
+    color: var(--rc-muted);
+    opacity: 1;
 }
 
-.ru-recovery__input-wrap input:focus {
-    border-color: var(--rr-focus);
-    box-shadow: 0 0 0 3px rgba(154, 129, 116, 0.13);
+.ru-recovery__field input:hover {
+    border-color: var(--rc-focus);
+    background: var(--rc-input-hover);
+}
+
+.ru-recovery__field input:focus {
+    border-color: var(--rc-focus);
+    background: var(--rc-input-hover);
+    box-shadow: 0 0 0 4px var(--rc-focus-ring);
+    outline: none;
 }
 
 .ru-recovery__submit {
     display: flex;
+    width: 100%;
+    min-height: 54px;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-
-    width: 100%;
-    min-height: 48px;
-    padding: 13px 16px;
-
-    border: 1px solid transparent;
-    border-radius: 10px;
-
-    background: var(--rr-accent);
-    color: var(--rr-button-text);
-
-    font-size: 10px;
+    gap: 12px;
+    padding: 12px 18px;
+    border: 1px solid var(--rc-accent);
+    border-radius: 14px;
+    color: var(--rc-button-text);
+    background: var(--rc-accent);
     font-weight: 700;
-    line-height: 1.6;
-    letter-spacing: 0.5px;
     cursor: pointer;
-
     transition:
-        transform 180ms ease,
-        box-shadow 180ms ease;
-}
-
-.ru-recovery__submit span {
-    min-width: 0;
+        transform var(--rc-t-rapida) var(--rc-ease),
+        box-shadow var(--rc-t-rapida) ease,
+        opacity var(--rc-t-rapida) ease,
+        background-color var(--rc-t-tema) ease,
+        border-color var(--rc-t-tema) ease,
+        color var(--rc-t-tema) ease;
 }
 
 .ru-recovery__submit svg {
-    flex-shrink: 0;
+    transition: transform var(--rc-t-rapida) var(--rc-ease);
 }
 
 .ru-recovery__submit:hover:not(:disabled) {
+    box-shadow: 0 10px 24px rgba(27, 27, 40, 0.22);
     transform: translateY(-1px);
-    box-shadow: 0 7px 18px rgba(27, 27, 40, 0.16);
+}
+
+.ru-recovery__submit:hover:not(:disabled) svg {
+    transform: translateX(3px);
 }
 
 .ru-recovery__submit:active:not(:disabled) {
-    transform: translateY(0);
+    box-shadow: none;
+    transform: translateY(1px);
 }
 
+/* Solo se deshabilita mientras envía la solicitud */
 .ru-recovery__submit:disabled {
     opacity: 0.7;
     cursor: wait;
 }
 
+.ru-recovery__spinner {
+    animation: ru-recovery-spin 0.8s linear infinite;
+}
+
+@keyframes ru-recovery-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 .ru-recovery__login-link {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-
     width: fit-content;
-    max-width: 100%;
-    min-height: 36px;
-    margin: 18px auto 0;
+    align-items: center;
+    gap: 8px;
+    margin: 26px auto 0;
+    border-radius: 4px;
+    color: var(--rc-ink) !important;
+    font-size: 14px;
+    font-weight: 700;
+}
 
-    color: var(--rr-ink);
-    font-size: 11px;
-    font-weight: 600;
-    text-decoration: none;
+.ru-recovery__login-link span {
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 4px;
+    transition: text-decoration-color var(--rc-t-rapida) ease;
 }
 
 .ru-recovery__login-link svg {
-    flex-shrink: 0;
+    transition: transform var(--rc-t-rapida) var(--rc-ease);
 }
 
-.ru-recovery__login-link:hover {
-    text-decoration: underline;
+.ru-recovery__login-link:hover span,
+.ru-recovery__login-link:focus-visible span {
+    text-decoration-color: currentColor;
 }
 
-.ru-recovery__access-note {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-
-    margin-top: 18px;
-    padding-top: 16px;
-    border-top: 1px solid var(--rr-border);
-
-    color: var(--rr-muted);
-    font-size: 10px;
-    text-align: center;
+.ru-recovery__login-link:hover svg {
+    transform: translateX(-3px);
 }
 
-.ru-recovery__access-note svg {
-    flex-shrink: 0;
+.ru-recovery__login-link:active {
+    opacity: 0.7;
 }
 
-/* Mensajes completos, sin alturas máximas ni recortes. */
+/* =========================================
+   RESTABLECER CONTRASEÑA: CAMPOS DE CLAVE, BARRA Y ERRORES
+   (los usa RestablecerContrasena.jsx)
+   ========================================= */
 
-.ru-recovery__alert {
+.ru-recovery__password-wrap {
+    position: relative;
+}
+
+.ru-recovery__password-wrap input {
+    padding-right: 56px !important;
+}
+
+.ru-recovery__field input[aria-invalid='true'] {
+    border-color: #b4533f;
+}
+
+:root[data-theme='dark'] .ru-recovery__field input[aria-invalid='true'] {
+    border-color: #f0a090;
+}
+
+.ru-recovery__password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 7px;
+    display: grid;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    color: var(--rc-ink);
+    background: transparent;
+    cursor: pointer;
+    transform: translateY(-50%);
+    transition: background-color var(--rc-t-rapida) ease;
+}
+
+.ru-recovery__password-toggle:hover {
+    background: var(--rc-hover-bg);
+}
+
+.ru-recovery__password-toggle:active {
+    background: var(--rc-focus-ring);
+}
+
+.ru-recovery__password-toggle:focus-visible {
+    outline-offset: 0;
+}
+
+.ru-recovery__field-error {
     display: flex;
     align-items: flex-start;
-    gap: 9px;
-
-    margin-bottom: 20px;
-    padding: 12px 14px;
-
-    border: 1px solid;
-    border-radius: 10px;
-
-    font-size: 12px;
-    line-height: 1.65;
-    overflow-wrap: anywhere;
+    gap: 5px;
+    color: var(--rc-error);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    animation: ru-recovery-aviso 200ms var(--rc-ease) both;
 }
 
-.ru-recovery__alert svg {
+.ru-recovery__field-error svg {
     flex-shrink: 0;
     margin-top: 1px;
 }
 
-.ru-recovery__alert span {
-    min-width: 0;
+.ru-recovery__meter {
+    --rc-meter-color: var(--rc-border);
+
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 2px;
 }
 
-.ru-recovery__alert--error {
-    border-color: #efc9c5;
-    background: #fff2f0;
-    color: #9d352b;
+.ru-recovery__meter--baja {
+    --rc-meter-color: #b4533f;
 }
 
-.ru-recovery__alert--success {
-    border-color: #c9e3d1;
-    background: #edf7f0;
-    color: #24643a;
+.ru-recovery__meter--media {
+    --rc-meter-color: #9a8174;
 }
 
-.ru-recovery a:focus-visible,
-.ru-recovery button:focus-visible {
-    outline: 2px solid var(--rr-focus);
-    outline-offset: 4px;
+.ru-recovery__meter--completa {
+    --rc-meter-color: #3f7d4e;
 }
 
-/* Modo oscuro */
-
-.ru-recovery[data-theme='dark'] {
-    --rr-page: #12131c;
-    --rr-surface: #1c1e2b;
-    --rr-input: #232535;
-    --rr-ink: #f2e9e4;
-    --rr-muted: #b4adbb;
-    --rr-border: #393b4d;
-    --rr-accent: #d1b6a8;
-    --rr-button-text: #1b1b28;
-    --rr-focus: #d1b6a8;
-    --rr-logo-bg: #1c1e2b;
-
-    color-scheme: dark;
+:root[data-theme='dark'] .ru-recovery__meter--baja {
+    --rc-meter-color: #f0a090;
 }
 
-.ru-recovery[data-theme='dark'] .ru-recovery__shell {
-    border-color: rgba(255, 255, 255, 0.07);
-    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.28);
+:root[data-theme='dark'] .ru-recovery__meter--media {
+    --rc-meter-color: #d1b6a8;
 }
 
-.ru-recovery[data-theme='dark'] .ru-recovery__alert--error {
-    border-color: #70403c;
-    background: #362324;
-    color: #ffc2b8;
+:root[data-theme='dark'] .ru-recovery__meter--completa {
+    --rc-meter-color: #7fc28e;
 }
 
-.ru-recovery[data-theme='dark'] .ru-recovery__alert--success {
-    border-color: #385845;
-    background: #203129;
-    color: #b7e3c4;
+.ru-recovery__meter-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    color: var(--rc-muted);
+    font-size: 12px;
+    font-weight: 600;
 }
 
-/* Portátiles con menor altura disponible */
+.ru-recovery__meter-head strong {
+    color: var(--rc-meter-color);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    transition: color var(--rc-t-rapida) ease;
+}
 
-@media (min-width: 761px) and (max-height: 760px) {
-    .ru-recovery {
-        padding-block: 16px;
+.ru-recovery__meter-track {
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px var(--rc-border);
+}
+
+.ru-recovery__meter-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--rc-meter-color);
+    transition:
+        width 320ms var(--rc-ease),
+        background-color var(--rc-t-rapida) ease;
+}
+
+.ru-recovery__meter-text {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    color: var(--rc-muted);
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.ru-recovery__meter--completa .ru-recovery__meter-text {
+    color: var(--rc-meter-color);
+    font-weight: 600;
+}
+
+.ru-recovery__meter-text svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+/* =========================================
+   ESCRITORIO Y PORTÁTIL DE MENOR ALTURA
+   ========================================= */
+
+@media (min-width: 861px) and (max-height: 860px) {
+    .ru-recovery__visual {
+        padding: 28px clamp(32px, 3.5vw, 50px);
     }
 
-    .ru-recovery__navigation {
+    .ru-recovery__hero {
+        padding-bottom: 25px;
+    }
+
+    .ru-recovery__panel {
+        padding: 20px 26px;
+    }
+
+    .ru-recovery__card {
+        padding: 26px clamp(28px, 3.5vw, 48px);
+    }
+
+    .ru-recovery__logo-row {
         margin-bottom: 10px;
     }
 
-    .ru-recovery__brand,
-    .ru-recovery__panel {
-        padding-block: 26px;
-    }
-
-    .ru-recovery__brand {
-        gap: 26px;
-    }
-
-    .ru-recovery__brand-logo {
+    .ru-recovery__logo .logo-ru {
         height: 64px;
-    }
-
-    .ru-recovery__form-logo {
-        height: 50px;
-        margin-bottom: 18px;
-    }
-
-    .ru-recovery__form-logo img {
-        max-height: 50px;
     }
 
     .ru-recovery__heading {
         margin-bottom: 20px;
     }
 
-    .ru-recovery__access-note {
-        margin-top: 14px;
-        padding-top: 12px;
-    }
-}
-
-/* Tabletas y celulares: formulario primero */
-
-@media (max-width: 760px) {
-    .ru-recovery {
-        padding: 16px;
+    .ru-recovery .ru-recovery__heading h2 {
+        font-size: clamp(28px, 2.6vw, 38px);
     }
 
-    .ru-recovery__layout {
-        max-width: 520px;
+    .ru-recovery__field input,
+    .ru-recovery__submit {
+        min-height: 48px;
     }
 
-    .ru-recovery__shell {
-        grid-template-columns: minmax(0, 1fr);
-        border-radius: 20px;
-    }
-
-    .ru-recovery__panel {
-        grid-row: 1;
-        padding: 28px;
-    }
-
-    .ru-recovery__brand {
-        grid-row: 2;
-        padding: 24px 28px;
-        gap: 22px;
-    }
-
-    .ru-recovery__brand-top {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
+    .ru-recovery__form {
         gap: 16px;
     }
 
-    .ru-recovery__brand-logo {
-        flex-shrink: 0;
-        width: 116px;
-        height: 58px;
-        padding: 8px 12px;
+    .ru-recovery__login-link {
+        margin-top: 20px;
+    }
+}
+
+/* =========================================
+   TABLETAS Y CELULARES
+   ========================================= */
+
+@media (max-width: 860px) {
+    .ru-recovery__layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
     }
 
-    .ru-recovery__brand-label {
-        max-width: 125px;
-        font-size: 8px;
-        line-height: 1.8;
-        text-align: right;
-        letter-spacing: 1.4px;
+    .ru-recovery__photo--claro {
+        background-position: 30% center;
     }
 
-    .ru-recovery__eyebrow {
-        margin-bottom: 12px;
-        font-size: 8px;
-        letter-spacing: 1.2px;
+    .ru-recovery__photo--oscuro {
+        background-position: 50% 30%;
     }
 
-    .ru-recovery .ru-recovery__hero-title {
-        font-size: 34px;
+    .ru-recovery__visual {
+        min-height: 200px;
+        padding: 24px;
     }
 
-    .ru-recovery .ru-recovery__hero-description {
-        margin-top: 14px;
-        font-size: 12px;
+    .ru-recovery__brand {
+        gap: 7px;
+        font-size: 14px;
     }
 
-    .ru-recovery__modules {
-        margin-top: 18px;
+    .ru-recovery__theme .ru-interruptor-tema {
+        min-height: 36px;
+        padding: 4px 10px;
     }
 
-    .ru-recovery__input-wrap input {
+    .ru-recovery__hero {
+        padding: 24px 0 0;
+    }
+
+    .ru-recovery .ru-recovery__hero h1 {
+        font-size: clamp(30px, 7vw, 44px);
+    }
+
+    .ru-recovery__hero-line {
+        width: 75px;
+        margin-top: 12px;
+    }
+
+    .ru-recovery__hero p {
+        margin-top: 10px;
+        font-size: 13px;
+    }
+
+    .ru-recovery__panel {
+        align-items: flex-start;
+        padding: 8px 16px 24px;
+    }
+
+    .ru-recovery__card {
+        max-width: 560px;
+        padding: 22px 22px 24px;
+        border-radius: 22px;
+    }
+
+    .ru-recovery__logo .logo-ru {
+        height: 56px;
+    }
+
+    .ru-recovery__heading {
+        margin-bottom: 18px;
+    }
+
+    .ru-recovery .ru-recovery__heading h2 {
+        font-size: clamp(26px, 6vw, 34px);
+    }
+
+    .ru-recovery__heading p {
+        font-size: 14px;
+    }
+
+    /* 16px evita el zoom automático de iOS al enfocar */
+    .ru-recovery__field input {
+        min-height: 48px;
         font-size: 16px;
     }
-}
 
-@media (max-width: 380px) {
-    .ru-recovery {
-        padding: 12px;
-    }
-
-    .ru-recovery__brand,
-    .ru-recovery__panel {
-        padding-inline: 20px;
-    }
-
-    .ru-recovery__heading h2 {
-        font-size: 26px;
-    }
-
-    .ru-recovery .ru-recovery__hero-title {
-        font-size: 30px;
-    }
-
-    .ru-recovery__brand-label {
-        letter-spacing: 0.8px;
+    .ru-recovery__submit {
+        min-height: 50px;
     }
 }
+
+@media (max-width: 480px) {
+    .ru-recovery__visual {
+        min-height: 170px;
+        padding: 18px 16px;
+    }
+
+    .ru-recovery__hero {
+        padding-top: 16px;
+    }
+
+    .ru-recovery .ru-recovery__hero h1 {
+        font-size: 28px;
+    }
+
+    .ru-recovery__hero p {
+        display: none;
+    }
+
+    .ru-recovery__card {
+        padding: 20px 16px 22px;
+    }
+}
+
+/* =========================================
+   MOVIMIENTO REDUCIDO
+   ========================================= */
 
 @media (prefers-reduced-motion: reduce) {
 
     .ru-recovery *,
     .ru-recovery *::before,
     .ru-recovery *::after {
-        transition: none !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
     }
-}
 
-.ru-recovery__password-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    padding: 8px;
-    color: inherit;
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-}
-
-.ru-recovery__field-error {
-    display: block;
-    margin-top: 6px;
-    color: #d8483a;
-    font-size: 12px;
-    line-height: 1.4;
-}
-
-.ru-recovery .ru-recovery__requirements {
-  margin-top: 10px;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.ru-recovery .ru-recovery__requirements ul {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px 12px;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ru-recovery .ru-recovery__requirements li {
-  display: flex;
-  gap: 6px;
-  align-items: flex-start;
-}
-
-.ru-recovery .ru-recovery__requirements .is-complete {
-  color: #16804a;
-}
-
-.ru-recovery .ru-recovery__requirements .is-pending {
-  color: #777486;
-}
-
-.ru-recovery[data-theme='dark']
-  .ru-recovery__requirements .is-complete {
-  color: #72d6a1;
-}
-
-.ru-recovery[data-theme='dark']
-  .ru-recovery__requirements .is-pending {
-  color: #c2b9c3;
-}
-
-@media (max-width: 600px) {
-  .ru-recovery .ru-recovery__requirements ul {
-    grid-template-columns: 1fr;
-  }
+    .ru-recovery__logo:hover,
+    .ru-recovery__logo:focus-visible,
+    .ru-recovery__submit:hover:not(:disabled),
+    .ru-recovery__submit:hover:not(:disabled) svg,
+    .ru-recovery__login-link:hover svg {
+        transform: none;
+    }
 }
