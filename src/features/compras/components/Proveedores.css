@@ -594,6 +594,13 @@ html[data-theme="dark"] .prov-modal-overlay,
   opacity: 1;
 }
 
+.prov-modal-overlay .prov-field-group input:disabled,
+.prov-modal-overlay .prov-field-group input[readonly] {
+  background-color: var(--prov-soft-bg);
+  color: var(--prov-muted);
+  cursor: not-allowed;
+}
+
 .prov-modal-overlay [aria-invalid="true"] {
   border-color: var(--prov-red-text);
 }
