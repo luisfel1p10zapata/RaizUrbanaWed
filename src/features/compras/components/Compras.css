@@ -1819,16 +1819,127 @@
 
 }
 
-.compras-modal-backdrop .compras-tipo-selector button:hover {
-
-  border-color: var(--dark) !important;
-
+/* Tarjetas "Productos / Insumos": sin ícono, centradas y con estados claros */
+.compras-modal-backdrop .compras-tipo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
 }
 
-.compras-modal-backdrop .compras-tipo-selector button[aria-pressed="true"] {
+.compras-modal-backdrop .compras-tipo-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 78px;
+  padding: 16px 18px 16px 20px;
+  text-align: left;
+  border-radius: 15px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
 
-  outline: 1px solid var(--dark);
+/* Franja lateral que aparece al seleccionar */
+.compras-modal-backdrop .compras-tipo-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--dark);
+  transform: scaleY(0);
+  transition: transform 0.2s ease;
+}
 
+.compras-modal-backdrop .compras-tipo-card-texto {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.compras-modal-backdrop .compras-tipo-card-texto strong {
+  font-size: 15px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.compras-modal-backdrop .compras-tipo-card-texto small {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.compras-modal-backdrop .compras-tipo-card-check {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--dark);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.compras-modal-backdrop .compras-tipo-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--dark);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+}
+
+.compras-modal-backdrop .compras-tipo-card:active {
+  transform: translateY(0);
+}
+
+.compras-modal-backdrop .compras-tipo-card:focus-visible {
+  outline: 2px solid var(--dark);
+  outline-offset: 3px;
+}
+
+.compras-modal-backdrop .compras-tipo-card.is-selected {
+  border-color: var(--dark);
+  background: var(--soft-bg);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18);
+}
+
+.compras-modal-backdrop .compras-tipo-card.is-selected::before {
+  transform: scaleY(1);
+}
+
+.compras-modal-backdrop .compras-tipo-card.is-selected .compras-tipo-card-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (max-width: 560px) {
+  .compras-modal-backdrop .compras-tipo-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .compras-modal-backdrop .compras-tipo-card {
+    min-height: 66px;
+    padding: 14px 16px 14px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compras-modal-backdrop .compras-tipo-card,
+  .compras-modal-backdrop .compras-tipo-card::before,
+  .compras-modal-backdrop .compras-tipo-card-check {
+    transition: none;
+  }
+
+  .compras-modal-backdrop .compras-tipo-card:hover {
+    transform: none;
+  }
 }
 
 
@@ -1899,4 +2010,24 @@
 
 @media (max-width: 380px) {
   .ru-compras-root .ru-v-title { font-size: 21px; }
+}
+
+/* Texto que explica el efecto de un cambio de estado de la compra */
+.compras-modal-backdrop .compras-estado-ayuda {
+  display: block;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--amber-bd);
+  background: var(--amber-bg);
+  color: var(--amber-fg);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.compras-modal-backdrop .compras-estado-ayuda--modal {
+  margin: 4px 24px 14px;
 }

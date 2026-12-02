@@ -2,12 +2,16 @@
 """Servicio de aplicación para el módulo de Compras."""
 
 from datetime import date
+import math
 
 from app.modules.compras.domain.schemas import (
     CompraCreate,
     CompraUpdate,
     CompraResponse,
     CompraMetricasResponse,
+    CompraPagina,
+    ESTADO_POR_DEFECTO,
+    ESTADOS_FINALES,
     fecha_hoy_colombia,
 )
 
@@ -77,7 +81,7 @@ class CompraService:
         self,
         datos: CompraCreate,
     ) -> CompraResponse:
-        """Registra una compra y sus detalles."""
+        """Registra una compra y sus detalles. Siempre queda en estado Pendiente."""
 
         if datos.estado == "Anulada":
             raise CompraInvalidaError(
@@ -85,6 +89,8 @@ class CompraService:
             )
 
         cabecera, detalles = self._preparar_datos(datos, es_creacion=True)
+        # Regla de negocio: toda compra nueva queda Pendiente (aún no suma stock).
+        cabecera["estado"] = ESTADO_POR_DEFECTO
 
         compra = self.repositorio.guardar_compra_transaccional(
             cabecera=cabecera,
@@ -123,6 +129,56 @@ class CompraService:
             for registro in registros
         ]
 
+    def listar_compras_paginado(
+        self,
+        buscar: str | None = None,
+        estado: str | None = None,
+        metodo_pago: str | None = None,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        page: int = 1,
+        page_size: int = 10,
+    ) -> CompraPagina:
+        """Lista compras con filtros combinados y paginación en el backend."""
+
+        if fecha_desde and fecha_hasta and fecha_desde > fecha_hasta:
+            raise CompraInvalidaError(
+                "La fecha \"Desde\" no puede ser posterior a la fecha \"Hasta\"."
+            )
+
+        page = max(1, int(page or 1))
+        page_size = max(1, min(int(page_size or 10), 100))
+
+        filtros = {
+            "buscar": buscar,
+            "estado": estado,
+            "metodo_pago": metodo_pago,
+            "fecha_desde": fecha_desde,
+            "fecha_hasta": fecha_hasta,
+        }
+
+        total = self.repositorio.contar(**filtros)
+        total_pages = max(1, math.ceil(total / page_size))
+        page = min(page, total_pages)
+
+        registros = self.repositorio.listar(
+            **filtros,
+            limite=page_size,
+            offset=(page - 1) * page_size,
+        )
+
+        return CompraPagina(
+            items=[CompraResponse.model_validate(r) for r in registros],
+            total=total,
+            page=page,
+            page_size=page_size,
+            total_pages=total_pages,
+        )
+
+    def listar_metodos_pago(self) -> list[str]:
+        """Métodos de pago usados en las compras registradas (para los filtros)."""
+        return self.repositorio.listar_metodos_pago()
+
     def obtener_metricas(self) -> CompraMetricasResponse:
         """Obtiene métricas y estadísticas del módulo de compras."""
         datos = self.repositorio.obtener_metricas()
@@ -141,12 +197,28 @@ class CompraService:
 
         return CompraResponse.model_validate(registro)
 
+    def _validar_compra_modificable(self, compra_id: int) -> dict:
+        """Solo se puede editar o cambiar de estado una compra que no esté en un estado final."""
+
+        compra = self.repositorio.obtener_por_id(compra_id)
+        if compra is None:
+            raise CompraNoEncontradaError(compra_id)
+
+        estado = compra.get("estado")
+        if estado in ESTADOS_FINALES:
+            raise CompraInvalidaError(
+                f"La compra #{compra_id} está {estado} y ya no se puede editar ni cambiar de estado."
+            )
+        return compra
+
     def actualizar_compra(
         self,
         compra_id: int,
         datos: CompraUpdate,
     ) -> CompraResponse:
-        """Actualiza una compra y sus detalles."""
+        """Actualiza los datos de una compra Pendiente y, si se indica, su estado."""
+
+        self._validar_compra_modificable(compra_id)
 
         cabecera, detalles = self._preparar_datos(datos, es_creacion=False)
 
@@ -163,7 +235,9 @@ class CompraService:
         compra_id: int,
         estado: str,
     ) -> CompraResponse:
-        """Cambia únicamente el estado de una compra."""
+        """Cambia únicamente el estado de una compra Pendiente."""
+
+        self._validar_compra_modificable(compra_id)
 
         compra = self.repositorio.cambiar_estado(
             compra_id=compra_id,
@@ -176,7 +250,9 @@ class CompraService:
         self,
         compra_id: int,
     ) -> CompraResponse:
-        """Anula una compra cambiando su estado a Anulada y revirtiendo stock solo si aplica."""
+        """Anula una compra Pendiente. No modifica el stock, porque aún no se había sumado."""
+
+        self._validar_compra_modificable(compra_id)
 
         compra = self.repositorio.anular_compra(compra_id)
 
@@ -185,6 +261,7 @@ class CompraService:
     def eliminar_compra(self, compra_id: int) -> None:
         """Compatibilidad: anula la compra sin eliminarla físicamente."""
 
+        self._validar_compra_modificable(compra_id)
         self.repositorio.anular_compra(compra_id)
 
     def obtener_catalogo_recursos(self) -> dict:

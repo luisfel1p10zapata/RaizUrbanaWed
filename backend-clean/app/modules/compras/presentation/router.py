@@ -2,7 +2,7 @@
 """Endpoints del módulo de Compras."""
 
 from datetime import date
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 
 from app.modules.compras.application.service import (
     CompraService,
@@ -14,6 +14,7 @@ from app.modules.compras.domain.schemas import (
     CompraEstadoUpdate,
     CompraResponse,
     CompraMetricasResponse,
+    CompraPagina,
 )
 
 from app.modules.compras.domain.exceptions import (
@@ -129,6 +130,40 @@ def obtener_catalogo_recursos():
     """Retorna proveedores, métodos de pago, insumos y variantes reales."""
     try:
         return CompraService().obtener_catalogo_recursos()
+    except Exception as error:
+        manejar_error(error)
+
+
+@router.get("/paginado", response_model=CompraPagina)
+def listar_compras_paginado(
+    buscar: str | None = None,
+    estado: str | None = None,
+    metodo_pago: str | None = None,
+    fecha_desde: date | None = None,
+    fecha_hasta: date | None = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
+):
+    """Listar compras con buscador, filtros combinados y paginación en el backend."""
+    try:
+        return CompraService().listar_compras_paginado(
+            buscar=buscar,
+            estado=estado,
+            metodo_pago=metodo_pago,
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
+            page=page,
+            page_size=page_size,
+        )
+    except Exception as error:
+        manejar_error(error)
+
+
+@router.get("/metodos-pago", response_model=list[str])
+def listar_metodos_pago_compras():
+    """Métodos de pago que aparecen en las compras registradas (para el filtro)."""
+    try:
+        return CompraService().listar_metodos_pago()
     except Exception as error:
         manejar_error(error)
 

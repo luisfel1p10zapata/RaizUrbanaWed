@@ -33,6 +33,39 @@ export async function obtenerCompras(params = {}) {
 }
 
 /**
+ * Obtener una página de compras con buscador y filtros combinados.
+ * Los filtros y la paginación se resuelven en el backend.
+ * Retorna { items, total, page, pageSize, totalPages }.
+ */
+export async function obtenerComprasPaginado(params = {}) {
+  const query = new URLSearchParams();
+  if (params.buscar) query.append('buscar', params.buscar);
+  if (params.estado) query.append('estado', params.estado);
+  if (params.metodoPago) query.append('metodo_pago', params.metodoPago);
+  if (params.fechaDesde) query.append('fecha_desde', params.fechaDesde);
+  if (params.fechaHasta) query.append('fecha_hasta', params.fechaHasta);
+  query.append('page', String(params.page || 1));
+  query.append('page_size', String(params.pageSize || 10));
+
+  const datos = await solicitar(`/paginado?${query.toString()}`);
+  return {
+    items: Array.isArray(datos?.items) ? datos.items : [],
+    total: Number(datos?.total) || 0,
+    page: Number(datos?.page) || 1,
+    pageSize: Number(datos?.pageSize) || Number(params.pageSize) || 10,
+    totalPages: Number(datos?.totalPages) || 1,
+  };
+}
+
+/**
+ * Obtener los métodos de pago usados en las compras registradas (para filtros).
+ */
+export async function obtenerMetodosPagoCompras() {
+  const datos = await solicitar('/metodos-pago');
+  return Array.isArray(datos) ? datos : [];
+}
+
+/**
  * Obtener métricas consolidadas de compras desde Supabase.
  */
 export async function obtenerMetricasCompras() {
@@ -136,6 +169,8 @@ export async function obtenerCatalogoRecursos() {
 
 const compraService = {
   obtenerCompras,
+  obtenerComprasPaginado,
+  obtenerMetodosPagoCompras,
   obtenerComprasProductos,
   obtenerComprasInsumos,
   obtenerCompraPorId,

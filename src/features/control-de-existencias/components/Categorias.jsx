@@ -38,6 +38,51 @@ function EstadoBadge({ activo }) {
   );
 }
 
+// Tonos suaves de la paleta para el marcador de categorías sin imagen
+const TONOS_MINIATURA = ['verde', 'azul', 'ambar', 'rosa'];
+const RETRASO_BUSQUEDA_MS = 300;
+
+const tonoPorNombre = (nombre) => {
+  const texto = String(nombre || '');
+  let suma = 0;
+  for (let i = 0; i < texto.length; i += 1) suma += texto.charCodeAt(i);
+  return TONOS_MINIATURA[suma % TONOS_MINIATURA.length];
+};
+
+const obtenerFotoCategoria = (categoria) =>
+  String(categoria?.fotoCategoria || categoria?.foto_categoria || '').trim();
+
+/**
+ * Miniatura de la categoría. Si no hay imagen o no carga,
+ * muestra la inicial del nombre sobre un fondo suave (nunca una imagen rota).
+ */
+function CategoriaMiniatura({ nombre, foto, tamano = 'tabla' }) {
+  const [fotoFallida, setFotoFallida] = useState('');
+  const mostrarFoto = Boolean(foto) && fotoFallida !== foto;
+  const inicial = (String(nombre || '').trim().charAt(0) || '?').toLocaleUpperCase('es');
+
+  return (
+    <div
+      className={`cat-miniatura cat-miniatura--${tamano}${
+        mostrarFoto ? '' : ` cat-miniatura--inicial cat-miniatura--${tonoPorNombre(nombre)}`
+      }`}
+    >
+      {mostrarFoto ? (
+        <img
+          src={foto}
+          alt={`Imagen de la categoría ${nombre}`}
+          loading="lazy"
+          onError={() => setFotoFallida(foto)}
+        />
+      ) : (
+        <div className="cat-miniatura-letra" aria-hidden="true">
+          {inicial}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ModalShell({ children, className = '' }) {
   return (
     <div className="ru-cat-modal-overlay" role="dialog" aria-modal="true">
@@ -73,6 +118,11 @@ export default function Categorias() {
   const [categorias, setCategorias] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState('');
+  const [busquedaAplicada, setBusquedaAplicada] = useState('');
+  const [filtroEstado, setFiltroEstado] = useState('');
+  // Resultado del backend según el buscador y el filtro de estado
+  const [resultadoFiltrado, setResultadoFiltrado] = useState(null);
+  const [recargaFiltro, setRecargaFiltro] = useState(0);
   const [modal, setModal] = useState(null);
   const [selected, setSelected] = useState(null);
   const [formNombre, setFormNombre] = useState('');
@@ -128,19 +178,54 @@ export default function Categorias() {
     };
   }, [avisar]);
 
-  // Filtrado por texto en tiempo real
-  const filtradas = useMemo(() => {
-    const resultado = categorias;
+  // El buscador espera un momento antes de consultar el backend
+  useEffect(() => {
+    const id = setTimeout(() => setBusquedaAplicada(busqueda.trim()), RETRASO_BUSQUEDA_MS);
+    return () => clearTimeout(id);
+  }, [busqueda]);
 
-    const texto = busqueda.trim().toLowerCase();
-    if (!texto) return resultado;
+  const hayFiltros = Boolean(busquedaAplicada || filtroEstado);
 
-    return resultado.filter((categoria) =>
-      `${categoria.id} ${categoria.nombre} ${categoria.estado ? 'activo' : 'inactivo'}`
-        .toLowerCase()
-        .includes(texto)
-    );
-  }, [categorias, busqueda]);
+  // Buscador + filtro de estado aplicados en el backend (combinados)
+  useEffect(() => {
+    if (!hayFiltros) return undefined;
+    let activo = true;
+    obtenerCategorias({
+      buscar: busquedaAplicada || undefined,
+      estado: filtroEstado === '' ? undefined : filtroEstado === 'activo',
+    })
+      .then((data) => {
+        if (!activo) return;
+        const lista = Array.isArray(data) ? data : [];
+        setResultadoFiltrado(lista.map(normalizarCategoriaUI));
+      })
+      .catch((error) => {
+        if (!activo) return;
+        console.error('Error al filtrar categorías:', error);
+        avisar('error', error.message || 'No se pudieron filtrar las categorías.');
+      });
+    return () => {
+      activo = false;
+    };
+  }, [hayFiltros, busquedaAplicada, filtroEstado, recargaFiltro, avisar]);
+
+  // Sin filtros se usa la lista completa; con filtros, la respuesta del backend
+  const filtradas = useMemo(
+    () => (hayFiltros ? resultadoFiltrado || [] : categorias),
+    [hayFiltros, resultadoFiltrado, categorias]
+  );
+
+  const recargarFiltro = useCallback(() => {
+    setRecargaFiltro((actual) => actual + 1);
+  }, []);
+
+  const limpiarFiltros = () => {
+    setBusqueda('');
+    setBusquedaAplicada('');
+    setFiltroEstado('');
+    setResultadoFiltrado(null);
+    setPagina(1);
+  };
 
   const totalPaginas = Math.max(1, Math.ceil(filtradas.length / pageSize));
   const paginaActual = Math.min(Math.max(1, pagina), totalPaginas);
@@ -350,6 +435,7 @@ export default function Categorias() {
       setFormFoto('');
       setFormFotoNombre('');
       setPagina(1);
+      recargarFiltro();
       avisar('exito', '¡Categoría registrada correctamente!');
     } catch (error) {
       setErrorServidor(error.message || 'No se pudo registrar la categoría.');
@@ -381,6 +467,7 @@ export default function Categorias() {
         )
       );
       setModal(null);
+      recargarFiltro();
       avisar('info', '¡Categoría actualizada correctamente!');
     } catch (error) {
       setErrorServidor(error.message || 'No se pudo actualizar la categoría.');
@@ -407,6 +494,7 @@ export default function Categorias() {
             : c
         )
       );
+      recargarFiltro();
       avisar('info', `Estado de la categoría "${categoria.nombre}" actualizado a ${nuevoEstado ? 'Activo' : 'Inactivo'}.`);
     } catch (error) {
       avisar('error', error.message || 'Error al cambiar el estado de la categoría.');
@@ -430,6 +518,7 @@ export default function Categorias() {
       });
       setModal(null);
       setSelected(null);
+      recargarFiltro();
       avisar('exito', 'Categoría eliminada correctamente.');
     } catch (error) {
       setModal(null);
@@ -455,9 +544,10 @@ export default function Categorias() {
       className: 'ru-cat-col-nombre',
       render: (categoria) => (
         <div className="categoria-name">
-          <span className="folder-cell-icon">
-            <Icons.Categoria width={16} height={16} />
-          </span>
+          <CategoriaMiniatura
+            nombre={categoria.nombre}
+            foto={obtenerFotoCategoria(categoria)}
+          />
           <div className="ru-cat-name-wrap">
             <strong title={categoria.nombre}>{categoria.nombre}</strong>
             <span className="ru-cat-inline-id">{categoria.id}</span>
@@ -568,9 +658,41 @@ export default function Categorias() {
 
         {/* Barra global de búsqueda + botón crear lado a lado (idéntica a Ventas) */}
         <FiltrarBuscarGlobal
-          searchPlaceholder="Buscar por ID, nombre o estado..."
+          searchPlaceholder="Buscar por ID o nombre..."
           searchValue={busqueda}
           onSearchChange={cambiarBusqueda}
+          filters={
+            <>
+              <div className="ru-filter-group">
+                <label htmlFor="categorias-filtro-estado" className="ru-filter-label">
+                  Estado:
+                </label>
+                <select
+                  id="categorias-filtro-estado"
+                  className="ru-filter-select"
+                  value={filtroEstado}
+                  onChange={(event) => {
+                    setFiltroEstado(event.target.value);
+                    setPagina(1);
+                  }}
+                >
+                  <option value="">Todos</option>
+                  <option value="activo">Activo</option>
+                  <option value="inactivo">Inactivo</option>
+                </select>
+              </div>
+
+              {(busqueda.trim() || filtroEstado) && (
+                <button
+                  type="button"
+                  className="ru-clear-filters"
+                  onClick={limpiarFiltros}
+                >
+                  Limpiar filtros
+                </button>
+              )}
+            </>
+          }
           action={
             <button type="button" className="btn btn-primary" onClick={abrirRegistrar}>
               <Icons.Plus width={16} height={16} />
@@ -659,7 +781,7 @@ export default function Categorias() {
                       {subiendoFoto ? 'Subiendo imagen...' : 'Seleccionar imagen'}
                     </strong>
                     <span className="cat-upload-subtitle">
-                      JPG, PNG o WEBP · Opcional
+                      JPG, PNG o WEBP · Máx. 5 MB · Opcional
                     </span>
                   </span>
                 </button>
@@ -744,22 +866,26 @@ export default function Categorias() {
             <div><span>ID</span><strong>{selected.id}</strong></div>
             <div><span>Nombre</span><strong>{selected.nombre}</strong></div>
             <div><span>Estado</span><EstadoBadge activo={selected.estado} /></div>
-            {(selected.fotoCategoria || selected.foto_categoria) && (
-              <div>
-                <span>Imagen</span>
+            <div>
+              <span>Imagen</span>
+              {obtenerFotoCategoria(selected) ? (
                 <a
-                  href={selected.fotoCategoria || selected.foto_categoria}
+                  className="cat-miniatura-enlace"
+                  href={obtenerFotoCategoria(selected)}
                   target="_blank"
                   rel="noreferrer"
+                  title="Abrir imagen en una pestaña nueva"
                 >
-                  <img
-                    src={selected.fotoCategoria || selected.foto_categoria}
-                    alt={selected.nombre}
-                    style={{ width: '56px', height: '56px', objectFit: 'cover', borderRadius: '8px', display: 'block' }}
+                  <CategoriaMiniatura
+                    nombre={selected.nombre}
+                    foto={obtenerFotoCategoria(selected)}
+                    tamano="detalle"
                   />
                 </a>
-              </div>
-            )}
+              ) : (
+                <CategoriaMiniatura nombre={selected.nombre} foto="" tamano="detalle" />
+              )}
+            </div>
           </div>
           <div className="categoria-modal-footer">
             <button className="categoria-secondary-button" type="button" onClick={() => setModal(null)}>
@@ -827,7 +953,7 @@ export default function Categorias() {
                       {subiendoFoto ? 'Subiendo imagen...' : 'Seleccionar imagen'}
                     </strong>
                     <span className="cat-upload-subtitle">
-                      JPG, PNG o WEBP · Opcional
+                      JPG, PNG o WEBP · Máx. 5 MB · Opcional
                     </span>
                   </span>
                 </button>
