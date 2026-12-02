@@ -1,23 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
+  ChevronDown,
   CreditCard,
   Eye,
   EyeOff,
   FileText,
+  LoaderCircle,
   Lock,
   Mail,
   MapPin,
+  PencilLine,
   Phone,
   User,
+  Users,
 } from 'lucide-react';
 
-import useTheme from '../../../components/hooks/useTheme';
+import InterruptorTema from '../../../components/ui/InterruptorTema';
+import LogoRaizUrbana from '../../../components/ui/LogoRaizUrbana';
 
 import {
   getDocumentoConfig,
@@ -201,16 +207,96 @@ function obtenerMensajeError(data) {
   return 'No fue posible completar el registro.';
 }
 
+/* =========================================
+   PRESENTACIÓN POR PASOS
+   Solo organiza visualmente los campos existentes.
+   ========================================= */
+
+const PASOS = [
+  {
+    titulo: 'Datos personales',
+    descripcion: 'Cuéntanos quién eres.',
+    campos: ['nombres', 'apellidos', 'id_TipoDoc', 'numeroDoc'],
+  },
+  {
+    titulo: 'Contacto',
+    descripcion: 'Así podremos comunicarnos contigo.',
+    campos: ['email', 'telefono', 'genero', 'direccion'],
+  },
+  {
+    titulo: 'Seguridad',
+    descripcion: 'Protege tu cuenta con una contraseña segura.',
+    campos: ['password', 'confirmarPassword'],
+  },
+  {
+    titulo: 'Confirmación',
+    descripcion: 'Revisa tus datos antes de crear la cuenta.',
+    campos: ['terminos'],
+  },
+];
+
+const ULTIMO_PASO = PASOS.length - 1;
+
+const OPCIONES_TIPO_DOC = [
+  { valor: 'CC', texto: 'Cédula de Ciudadanía (CC)' },
+  { valor: 'CE', texto: 'Cédula de Extranjería (CE)' },
+  { valor: 'Pasaporte', texto: 'Pasaporte' },
+  { valor: 'TI', texto: 'Tarjeta de Identidad (TI)' },
+];
+
+const OPCIONES_GENERO = ['Masculino', 'Femenino', 'Otro'];
+
+// Frases cortas para indicar qué requisito de la contraseña falta
+const PENDIENTE_PASSWORD = {
+  longitud: 'mínimo 8 caracteres',
+  mayuscula: 'una mayúscula',
+  minuscula: 'una minúscula',
+  numero: 'un número',
+  especial: 'un carácter especial',
+  bytes: 'no superar 72 bytes',
+};
+
+function obtenerNivelPassword(password, requisitos) {
+  const cumplidos = requisitos.filter(
+    (requisito) => requisito.cumplido
+  ).length;
+
+  const porcentaje = password
+    ? Math.round((cumplidos / requisitos.length) * 100)
+    : 0;
+
+  const pendientes = requisitos.filter(
+    (requisito) => !requisito.cumplido
+  );
+
+  let nivel = 'vacio';
+  let texto =
+    'Escribe una contraseña para ver cuánto cumple.';
+
+  if (password && pendientes.length === 0) {
+    nivel = 'completa';
+    texto = 'La contraseña cumple todos los requisitos.';
+  } else if (password) {
+    nivel = porcentaje < 50 ? 'baja' : 'media';
+    texto = `Falta: ${pendientes
+      .map((requisito) => PENDIENTE_PASSWORD[requisito.id])
+      .join(', ')}.`;
+  }
+
+  return { porcentaje, nivel, texto };
+}
+
 function MensajeCampo({ id, mensaje }) {
   if (!mensaje) return null;
 
   return (
     <small
       id={id}
-      className="ru-register__security-error"
+      className="ru-register__field-error"
       role="alert"
     >
-      {mensaje}
+      <AlertCircle size={13} aria-hidden="true" />
+      <span>{mensaje}</span>
     </small>
   );
 }
@@ -241,13 +327,13 @@ export default function Registro() {
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const navigate = useNavigate();
-  const { theme } = useTheme();
+  // Estado visual: paso actual y sentido de la animación
+  const [paso, setPaso] = useState(0);
+  const [sentido, setSentido] = useState('adelante');
+  const tituloPasoRef = useRef(null);
+  const pasoAnterior = useRef(0);
 
-  const logoSrc =
-    theme === 'dark'
-      ? '/images/logoDark.png'
-      : '/images/logo-ru.png';
+  const navigate = useNavigate();
 
   const docConfig = getDocumentoConfig(
     formData.id_TipoDoc
@@ -255,6 +341,11 @@ export default function Registro() {
 
   const requisitosPassword =
     obtenerRequisitosPassword(formData.password);
+
+  const nivelPassword = obtenerNivelPassword(
+    formData.password,
+    requisitosPassword
+  );
 
   const errores = validarFormulario(
     formData,
@@ -393,736 +484,794 @@ export default function Registro() {
     }
   };
 
-  return (
-    <main
-      className="ru-register"
-      data-theme={theme === 'dark' ? 'dark' : 'light'}
+  /* ---------- Navegación entre pasos (solo visual) ---------- */
+
+  // Al cambiar de paso, el foco va al título del paso nuevo
+  useEffect(() => {
+    if (pasoAnterior.current === paso) return;
+
+    pasoAnterior.current = paso;
+    tituloPasoRef.current?.focus();
+  }, [paso]);
+
+  const irAPaso = (destino) => {
+    if (loading || successMsg) return;
+
+    setSentido(destino < paso ? 'atras' : 'adelante');
+    setPaso(destino);
+  };
+
+  // Valida solo los campos del paso con las reglas existentes
+  const handleContinuar = (event) => {
+    event.preventDefault();
+
+    if (loading || successMsg) return;
+
+    const campos = PASOS[paso].campos;
+
+    setCamposRevisados((actual) => ({
+      ...actual,
+      ...Object.fromEntries(
+        campos.map((campo) => [campo, true])
+      ),
+    }));
+
+    const primerCampoConError = campos.find(
+      (campo) => errores[campo]
+    );
+
+    if (primerCampoConError) {
+      document.getElementById(primerCampoConError)?.focus();
+      return;
+    }
+
+    irAPaso(paso + 1);
+  };
+
+  const pasoConErrores = (indice) =>
+    PASOS[indice].campos.some((campo) => errores[campo]);
+
+  const pasosRestantes = ULTIMO_PASO - paso;
+
+  // En el resumen basta la sigla (CC, CE, TI) o «Pasaporte»
+  const tipoDocCorto =
+    OPCIONES_TIPO_DOC.find(
+      (opcion) => opcion.valor === formData.id_TipoDoc
+    )?.valor || formData.id_TipoDoc;
+
+  const describir = (...ids) =>
+    ids.filter(Boolean).join(' ') || undefined;
+
+  /* ---------- Bloques de campos ---------- */
+
+  const campoTexto = ({
+    id,
+    etiqueta,
+    Icono,
+    tipo = 'text',
+    completo = false,
+    ...props
+  }) => (
+    <div
+      className={`ru-register__field${completo ? ' ru-register__field--full' : ''}`}
     >
-      <div className="ru-register__layout">
-        <nav className="ru-register__navigation">
-          <Link to="/" className="ru-register__back">
-            <ArrowLeft size={17} aria-hidden="true" />
-            Volver al inicio
-          </Link>
-        </nav>
+      <label htmlFor={id}>{etiqueta} *</label>
 
-        <section
-          className="ru-register__shell"
-          aria-label="Registro en Raíz Urbana"
+      <div className="ru-register__input-wrap">
+        <Icono size={17} aria-hidden="true" />
+
+        <input
+          id={id}
+          name={id}
+          type={tipo}
+          value={formData[id]}
+          onChange={handleChange}
+          aria-invalid={Boolean(mostrarError(id))}
+          aria-describedby={
+            mostrarError(id) ? `${id}-error` : undefined
+          }
+          required
+          {...props}
+        />
+      </div>
+
+      <MensajeCampo
+        id={`${id}-error`}
+        mensaje={mostrarError(id)}
+      />
+    </div>
+  );
+
+  const pasoPersonales = (
+    <div className="ru-register__grid">
+      {campoTexto({
+        id: 'nombres',
+        etiqueta: 'Nombres',
+        Icono: User,
+        placeholder: 'Tus nombres',
+        maxLength: 80,
+        autoComplete: 'given-name',
+      })}
+
+      {campoTexto({
+        id: 'apellidos',
+        etiqueta: 'Apellidos',
+        Icono: User,
+        placeholder: 'Tus apellidos',
+        maxLength: 80,
+        autoComplete: 'family-name',
+      })}
+
+      <div className="ru-register__field">
+        <label htmlFor="id_TipoDoc">
+          Tipo de documento *
+        </label>
+
+        <div className="ru-register__input-wrap ru-register__input-wrap--select">
+          <FileText size={17} aria-hidden="true" />
+
+          <select
+            id="id_TipoDoc"
+            name="id_TipoDoc"
+            value={formData.id_TipoDoc}
+            onChange={handleChange}
+            aria-invalid={Boolean(
+              mostrarError('id_TipoDoc')
+            )}
+            aria-describedby={
+              mostrarError('id_TipoDoc')
+                ? 'id_TipoDoc-error'
+                : undefined
+            }
+            required
+          >
+            <option value="">Seleccionar</option>
+
+            {OPCIONES_TIPO_DOC.map((opcion) => (
+              <option key={opcion.valor} value={opcion.valor}>
+                {opcion.texto}
+              </option>
+            ))}
+          </select>
+
+          <ChevronDown
+            className="ru-register__chevron"
+            size={16}
+            aria-hidden="true"
+          />
+        </div>
+
+        <MensajeCampo
+          id="id_TipoDoc-error"
+          mensaje={mostrarError('id_TipoDoc')}
+        />
+      </div>
+
+      <div className="ru-register__field">
+        <label htmlFor="numeroDoc">
+          Número de documento *
+        </label>
+
+        <div className="ru-register__input-wrap">
+          <CreditCard size={17} aria-hidden="true" />
+
+          <input
+            id="numeroDoc"
+            type="text"
+            name="numeroDoc"
+            placeholder={docConfig.placeholder}
+            maxLength={docConfig.maxLength}
+            inputMode={docConfig.inputMode}
+            value={formData.numeroDoc}
+            onChange={handleChange}
+            aria-invalid={Boolean(
+              mostrarError('numeroDoc')
+            )}
+            aria-describedby={
+              mostrarError('numeroDoc')
+                ? 'numeroDoc-error'
+                : formData.id_TipoDoc
+                  ? 'numero-doc-ayuda'
+                  : undefined
+            }
+            required
+          />
+        </div>
+
+        {mostrarError('numeroDoc') ? (
+          <MensajeCampo
+            id="numeroDoc-error"
+            mensaje={mostrarError('numeroDoc')}
+          />
+        ) : (
+          formData.id_TipoDoc && (
+            <small
+              id="numero-doc-ayuda"
+              className="ru-register__hint"
+            >
+              {docConfig.hint}
+            </small>
+          )
+        )}
+      </div>
+    </div>
+  );
+
+  const pasoContacto = (
+    <div className="ru-register__grid">
+      {campoTexto({
+        id: 'email',
+        etiqueta: 'Correo electrónico',
+        Icono: Mail,
+        tipo: 'email',
+        completo: true,
+        placeholder: 'tu@correo.com',
+        autoComplete: 'email',
+        autoCapitalize: 'none',
+        spellCheck: false,
+      })}
+
+      {campoTexto({
+        id: 'telefono',
+        etiqueta: 'Teléfono',
+        Icono: Phone,
+        tipo: 'tel',
+        placeholder: '300 000 0000',
+        maxLength: 20,
+        autoComplete: 'tel',
+      })}
+
+      <div className="ru-register__field">
+        <label htmlFor="genero">Género *</label>
+
+        <div className="ru-register__input-wrap ru-register__input-wrap--select">
+          <Users size={17} aria-hidden="true" />
+
+          <select
+            id="genero"
+            name="genero"
+            value={formData.genero}
+            onChange={handleChange}
+            required
+            aria-invalid={Boolean(mostrarError('genero'))}
+            aria-describedby={
+              mostrarError('genero')
+                ? 'genero-error'
+                : undefined
+            }
+          >
+            <option value="">Seleccionar</option>
+
+            {OPCIONES_GENERO.map((opcion) => (
+              <option key={opcion} value={opcion}>
+                {opcion}
+              </option>
+            ))}
+          </select>
+
+          <ChevronDown
+            className="ru-register__chevron"
+            size={16}
+            aria-hidden="true"
+          />
+        </div>
+
+        <MensajeCampo
+          id="genero-error"
+          mensaje={mostrarError('genero')}
+        />
+      </div>
+
+      {campoTexto({
+        id: 'direccion',
+        etiqueta: 'Dirección',
+        Icono: MapPin,
+        completo: true,
+        placeholder: 'Calle, barrio, ciudad',
+        maxLength: 200,
+        autoComplete: 'street-address',
+      })}
+    </div>
+  );
+
+  const pasoSeguridad = (
+    <div className="ru-register__grid">
+      <div className="ru-register__field ru-register__field--full">
+        <label htmlFor="password">Contraseña *</label>
+
+        <div className="ru-register__input-wrap">
+          <Lock size={17} aria-hidden="true" />
+
+          <input
+            id="password"
+            type={showPassword ? 'text' : 'password'}
+            name="password"
+            placeholder="Crea tu contraseña"
+            value={formData.password}
+            onChange={handleChange}
+            autoComplete="new-password"
+            aria-invalid={Boolean(mostrarError('password'))}
+            aria-describedby={describir(
+              mostrarError('password') && 'password-error',
+              'password-estado'
+            )}
+            required
+            className="ru-register__password"
+          />
+
+          <button
+            type="button"
+            className="ru-register__password-toggle"
+            onClick={() =>
+              setShowPassword((actual) => !actual)
+            }
+            aria-label={
+              showPassword
+                ? 'Ocultar contraseña'
+                : 'Mostrar contraseña'
+            }
+            aria-pressed={showPassword}
+            aria-controls="password"
+          >
+            {showPassword ? (
+              <EyeOff size={18} aria-hidden="true" />
+            ) : (
+              <Eye size={18} aria-hidden="true" />
+            )}
+          </button>
+        </div>
+
+        {/* Barra calculada con las mismas reglas de obtenerRequisitosPassword */}
+        <div
+          className={`ru-register__meter ru-register__meter--${nivelPassword.nivel}`}
         >
-          <aside className="ru-register__brand">
-            <div className="ru-register__brand-top">
-              <div className="ru-register__brand-logo">
-                <img
-                  src={logoSrc}
-                  alt="Raíz Urbana"
-                />
-              </div>
+          <div className="ru-register__meter-head">
+            <span>Requisitos de la contraseña</span>
+            <strong aria-hidden="true">
+              {nivelPassword.porcentaje}%
+            </strong>
+          </div>
 
-              <span className="ru-register__brand-label">
-                RAÍZ URBANA
-              </span>
-            </div>
-
-            <div className="ru-register__hero">
-              <span className="ru-register__eyebrow">
-                TU MARCA, EN UN SOLO LUGAR
-              </span>
-
-              <h1 className="ru-register__hero-title">
-                Moda que refleja
-                <br />
-                <em>tu esencia.</em>
-              </h1>
-
-              <p className="ru-register__hero-description">
-                Crea tu cuenta para conocer nuestros
-                productos y gestionar tu información.
-              </p>
-
-              <div className="ru-register__modules">
-                <span>Catálogo</span>
-                <span>Cuenta</span>
-                <span>Seguridad</span>
-              </div>
-            </div>
-
-            <footer className="ru-register__brand-footer">
-              <span>RAÍZ URBANA</span>
-              <span>© {new Date().getFullYear()}</span>
-            </footer>
-
-            <div
-              className="ru-register__decoration"
-              aria-hidden="true"
+          <div
+            className="ru-register__meter-track"
+            role="progressbar"
+            aria-label="Requisitos de la contraseña cumplidos"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={nivelPassword.porcentaje}
+            aria-valuetext={`${nivelPassword.porcentaje} %`}
+          >
+            <span
+              className="ru-register__meter-fill"
+              style={{ width: `${nivelPassword.porcentaje}%` }}
             />
-          </aside>
+          </div>
 
-          <div className="ru-register__panel">
-            <div className="ru-register__content">
-              <header className="ru-register__heading">
-                <div className="ru-register__form-logo">
-                  <img
-                    src={logoSrc}
-                    alt="Raíz Urbana"
-                  />
-                </div>
+          <p
+            id="password-estado"
+            className="ru-register__meter-text"
+          >
+            {nivelPassword.nivel === 'completa' && (
+              <Check size={14} aria-hidden="true" />
+            )}
+            <span>{nivelPassword.texto}</span>
+          </p>
+        </div>
 
-                <div className="ru-register__heading-text">
-                  <span className="ru-register__subtitle">
-                    CREA TU CUENTA
-                  </span>
+        <MensajeCampo
+          id="password-error"
+          mensaje={mostrarError('password')}
+        />
+      </div>
 
-                  <h2>Registro</h2>
+      <div className="ru-register__field ru-register__field--full">
+        <label htmlFor="confirmarPassword">
+          Confirmar contraseña *
+        </label>
 
-                  <p>
-                    Completa tus datos para crear tu
-                    cuenta en Raíz Urbana.
-                  </p>
-                </div>
-              </header>
+        <div className="ru-register__input-wrap">
+          <Lock size={17} aria-hidden="true" />
 
-              {error && (
-                <div
-                  className="ru-register__alert ru-register__alert--error"
-                  role="alert"
-                >
-                  <AlertCircle
-                    size={18}
-                    aria-hidden="true"
-                  />
+          <input
+            id="confirmarPassword"
+            type={showConfirmPassword ? 'text' : 'password'}
+            name="confirmarPassword"
+            placeholder="Repite tu contraseña"
+            value={formData.confirmarPassword}
+            onChange={handleChange}
+            autoComplete="new-password"
+            aria-invalid={Boolean(
+              mostrarError('confirmarPassword')
+            )}
+            aria-describedby={
+              mostrarError('confirmarPassword')
+                ? 'confirmarPassword-error'
+                : undefined
+            }
+            required
+            className="ru-register__password"
+          />
 
-                  <span>{error}</span>
-                </div>
-              )}
+          <button
+            type="button"
+            className="ru-register__password-toggle"
+            onClick={() =>
+              setShowConfirmPassword((actual) => !actual)
+            }
+            aria-label={
+              showConfirmPassword
+                ? 'Ocultar confirmación'
+                : 'Mostrar confirmación'
+            }
+            aria-pressed={showConfirmPassword}
+            aria-controls="confirmarPassword"
+          >
+            {showConfirmPassword ? (
+              <EyeOff size={18} aria-hidden="true" />
+            ) : (
+              <Eye size={18} aria-hidden="true" />
+            )}
+          </button>
+        </div>
 
-              {successMsg && (
-                <div
-                  className="ru-register__alert ru-register__alert--success"
-                  role="status"
-                >
-                  <CheckCircle2
-                    size={18}
-                    aria-hidden="true"
-                  />
+        <MensajeCampo
+          id="confirmarPassword-error"
+          mensaje={mostrarError('confirmarPassword')}
+        />
+      </div>
+    </div>
+  );
 
-                  <span>{successMsg}</span>
-                </div>
-              )}
+  // Resumen sin contraseña: solo se muestran datos de perfil
+  const gruposResumen = [
+    {
+      paso: 0,
+      filas: [
+        ['Nombre', `${formData.nombres.trim()} ${formData.apellidos.trim()}`],
+        ['Documento', `${tipoDocCorto} ${formData.numeroDoc}`],
+      ],
+    },
+    {
+      paso: 1,
+      filas: [
+        ['Correo', formData.email.trim()],
+        ['Teléfono', formData.telefono.trim()],
+        ['Género', formData.genero],
+        ['Dirección', formData.direccion.trim()],
+      ],
+    },
+  ];
 
-              <form
-                onSubmit={handleSubmit}
-                onBlurCapture={handleBlur}
-                className="ru-register__form"
-                aria-busy={loading}
-                noValidate
+  const pasoConfirmacion = (
+    <div className="ru-register__confirm">
+      <div className="ru-register__summary">
+        {gruposResumen.map((grupo) => (
+          <section
+            key={grupo.paso}
+            className={`ru-register__summary-group${pasoConErrores(grupo.paso) ? ' has-error' : ''}`}
+            aria-label={PASOS[grupo.paso].titulo}
+          >
+            <header>
+              <h4>{PASOS[grupo.paso].titulo}</h4>
+
+              <button
+                type="button"
+                className="ru-register__edit"
+                onClick={() => irAPaso(grupo.paso)}
+                disabled={loading || Boolean(successMsg)}
+                aria-label={`Editar ${PASOS[grupo.paso].titulo.toLowerCase()}`}
               >
-                <fieldset className="ru-register__section">
-                  <legend>Datos personales</legend>
+                <PencilLine size={14} aria-hidden="true" />
+                <span>Editar</span>
+              </button>
+            </header>
 
-                  <div className="ru-register__grid">
-                    <div className="ru-register__field">
-                      <label htmlFor="nombres">
-                        Nombres *
-                      </label>
-
-                      <div className="ru-register__input-wrap">
-                        <User size={16} aria-hidden="true" />
-
-                        <input
-                          id="nombres"
-                          type="text"
-                          name="nombres"
-                          placeholder="Tus nombres"
-                          value={formData.nombres}
-                          onChange={handleChange}
-                          maxLength={80}
-                          autoComplete="given-name"
-                          aria-invalid={Boolean(
-                            mostrarError('nombres')
-                          )}
-                          aria-describedby={
-                            mostrarError('nombres')
-                              ? 'nombres-error'
-                              : undefined
-                          }
-                          required
-                        />
-                      </div>
-
-                      <MensajeCampo
-                        id="nombres-error"
-                        mensaje={mostrarError('nombres')}
-                      />
-                    </div>
-
-                    <div className="ru-register__field">
-                      <label htmlFor="apellidos">
-                        Apellidos *
-                      </label>
-
-                      <div className="ru-register__input-wrap">
-                        <User size={16} aria-hidden="true" />
-
-                        <input
-                          id="apellidos"
-                          type="text"
-                          name="apellidos"
-                          placeholder="Tus apellidos"
-                          value={formData.apellidos}
-                          onChange={handleChange}
-                          maxLength={80}
-                          autoComplete="family-name"
-                          aria-invalid={Boolean(
-                            mostrarError('apellidos')
-                          )}
-                          aria-describedby={
-                            mostrarError('apellidos')
-                              ? 'apellidos-error'
-                              : undefined
-                          }
-                          required
-                        />
-                      </div>
-
-                      <MensajeCampo
-                        id="apellidos-error"
-                        mensaje={mostrarError('apellidos')}
-                      />
-                    </div>
-                  </div>
-                </fieldset>
-
-                <fieldset className="ru-register__section">
-                  <legend>Identificación</legend>
-
-                  <div className="ru-register__grid">
-                    <div className="ru-register__field">
-                      <label htmlFor="id_TipoDoc">
-                        Tipo de documento *
-                      </label>
-
-                      <div className="ru-register__input-wrap">
-                        <FileText
-                          size={16}
-                          aria-hidden="true"
-                        />
-
-                        <select
-                          id="id_TipoDoc"
-                          name="id_TipoDoc"
-                          value={formData.id_TipoDoc}
-                          onChange={handleChange}
-                          aria-invalid={Boolean(
-                            mostrarError('id_TipoDoc')
-                          )}
-                          aria-describedby={
-                            mostrarError('id_TipoDoc')
-                              ? 'tipo-doc-error'
-                              : undefined
-                          }
-                          required
-                        >
-                          <option value="">
-                            Seleccionar
-                          </option>
-
-                          <option value="CC">
-                            Cédula de Ciudadanía (CC)
-                          </option>
-
-                          <option value="CE">
-                            Cédula de Extranjería (CE)
-                          </option>
-
-                          <option value="Pasaporte">
-                            Pasaporte
-                          </option>
-
-                          <option value="TI">
-                            Tarjeta de Identidad (TI)
-                          </option>
-                        </select>
-                      </div>
-
-                      <MensajeCampo
-                        id="tipo-doc-error"
-                        mensaje={mostrarError('id_TipoDoc')}
-                      />
-                    </div>
-
-                    <div className="ru-register__field">
-                      <label htmlFor="numeroDoc">
-                        Número de documento *
-                      </label>
-
-                      <div className="ru-register__input-wrap">
-                        <CreditCard
-                          size={16}
-                          aria-hidden="true"
-                        />
-
-                        <input
-                          id="numeroDoc"
-                          type="text"
-                          name="numeroDoc"
-                          placeholder={docConfig.placeholder}
-                          maxLength={docConfig.maxLength}
-                          inputMode={docConfig.inputMode}
-                          value={formData.numeroDoc}
-                          onChange={handleChange}
-                          aria-invalid={Boolean(
-                            mostrarError('numeroDoc')
-                          )}
-                          aria-describedby={
-                            mostrarError('numeroDoc')
-                              ? 'numero-doc-error'
-                              : formData.id_TipoDoc
-                                ? 'numero-doc-ayuda'
-                                : undefined
-                          }
-                          required
-                        />
-                      </div>
-
-                      {mostrarError('numeroDoc') ? (
-                        <MensajeCampo
-                          id="numero-doc-error"
-                          mensaje={mostrarError('numeroDoc')}
-                        />
-                      ) : (
-                        formData.id_TipoDoc && (
-                          <small
-                            id="numero-doc-ayuda"
-                            style={{
-                              display: 'block',
-                              marginTop: 4,
-                              fontSize: 11,
-                              opacity: 0.72,
-                            }}
-                          >
-                            {docConfig.hint}
-                          </small>
-                        )
-                      )}
-                    </div>
-                  </div>
-                </fieldset>
-
-                <fieldset className="ru-register__section">
-                  <legend>Acceso y seguridad</legend>
-
-                  <div className="ru-register__grid">
-                    <div className="ru-register__field ru-register__field--full">
-                      <label htmlFor="email">
-                        Correo electrónico *
-                      </label>
-
-                      <div className="ru-register__input-wrap">
-                        <Mail size={16} aria-hidden="true" />
-
-                        <input
-                          id="email"
-                          type="email"
-                          name="email"
-                          placeholder="tu@correo.com"
-                          value={formData.email}
-                          onChange={handleChange}
-                          autoComplete="email"
-                          aria-invalid={Boolean(
-                            mostrarError('email')
-                          )}
-                          aria-describedby={
-                            mostrarError('email')
-                              ? 'email-error'
-                              : undefined
-                          }
-                          required
-                        />
-                      </div>
-
-                      <MensajeCampo
-                        id="email-error"
-                        mensaje={mostrarError('email')}
-                      />
-                    </div>
-
-                    <div className="ru-register__field">
-                      <label htmlFor="password">
-                        Contraseña *
-                      </label>
-
-                      <div className="ru-register__input-wrap">
-                        <Lock size={16} aria-hidden="true" />
-
-                        <input
-                          id="password"
-                          type={
-                            showPassword
-                              ? 'text'
-                              : 'password'
-                          }
-                          name="password"
-                          placeholder="Crea tu contraseña"
-                          value={formData.password}
-                          onChange={handleChange}
-                          autoComplete="new-password"
-                          aria-invalid={Boolean(
-                            mostrarError('password')
-                          )}
-                          aria-describedby="password-requisitos"
-                          required
-                          className="ru-register__password"
-                        />
-
-                        <button
-                          type="button"
-                          className="ru-register__password-toggle"
-                          onClick={() =>
-                            setShowPassword(
-                              (actual) => !actual
-                            )
-                          }
-                          aria-label={
-                            showPassword
-                              ? 'Ocultar contraseña'
-                              : 'Mostrar contraseña'
-                          }
-                          aria-pressed={showPassword}
-                          aria-controls="password"
-                        >
-                          {showPassword ? (
-                            <EyeOff
-                              size={16}
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Eye
-                              size={16}
-                              aria-hidden="true"
-                            />
-                          )}
-                        </button>
-                      </div>
-
-                      <MensajeCampo
-                        id="password-error"
-                        mensaje={mostrarError('password')}
-                      />
-                    </div>
-
-                    <div className="ru-register__field">
-                      <label htmlFor="confirmarPassword">
-                        Confirmar contraseña *
-                      </label>
-
-                      <div className="ru-register__input-wrap">
-                        <Lock size={16} aria-hidden="true" />
-
-                        <input
-                          id="confirmarPassword"
-                          type={
-                            showConfirmPassword
-                              ? 'text'
-                              : 'password'
-                          }
-                          name="confirmarPassword"
-                          placeholder="Repite tu contraseña"
-                          value={formData.confirmarPassword}
-                          onChange={handleChange}
-                          autoComplete="new-password"
-                          aria-invalid={Boolean(
-                            mostrarError('confirmarPassword')
-                          )}
-                          aria-describedby={
-                            mostrarError('confirmarPassword')
-                              ? 'confirmacion-error'
-                              : undefined
-                          }
-                          required
-                          className="ru-register__password"
-                        />
-
-                        <button
-                          type="button"
-                          className="ru-register__password-toggle"
-                          onClick={() =>
-                            setShowConfirmPassword(
-                              (actual) => !actual
-                            )
-                          }
-                          aria-label={
-                            showConfirmPassword
-                              ? 'Ocultar confirmación'
-                              : 'Mostrar confirmación'
-                          }
-                          aria-pressed={showConfirmPassword}
-                          aria-controls="confirmarPassword"
-                        >
-                          {showConfirmPassword ? (
-                            <EyeOff
-                              size={16}
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Eye
-                              size={16}
-                              aria-hidden="true"
-                            />
-                          )}
-                        </button>
-                      </div>
-
-                      <MensajeCampo
-                        id="confirmacion-error"
-                        mensaje={mostrarError(
-                          'confirmarPassword'
-                        )}
-                      />
-                    </div>
-
-                    <div
-                      id="password-requisitos"
-                      className="ru-register__field ru-register__field--full"
-                    >
-                      <strong>
-                        Requisitos de la contraseña
-                      </strong>
-
-                      <ul className="ru-register__requirements">
-                        {requisitosPassword.map(
-                          (requisito) => (
-                            <li
-                              key={requisito.id}
-                              className={
-                                requisito.cumplido
-                                  ? 'is-complete'
-                                  : 'is-pending'
-                              }
-                            >
-                              <span aria-hidden="true">
-                                {requisito.cumplido
-                                  ? '✓'
-                                  : '○'}
-                              </span>
-
-                              <span>
-                                {requisito.texto}
-                                {' — '}
-                                {requisito.cumplido
-                                  ? 'Cumplido'
-                                  : 'Pendiente'}
-                              </span>
-                            </li>
-                          )
-                        )}
-                      </ul>
-                    </div>
-                  </div>
-                </fieldset>
-
-                <fieldset className="ru-register__section">
-                  <legend>Contacto y perfil</legend>
-
-                  <div className="ru-register__grid">
-                    <div className="ru-register__field">
-                      <label htmlFor="telefono">
-                        Teléfono *
-                      </label>
-
-                      <div className="ru-register__input-wrap">
-                        <Phone
-                          size={16}
-                          aria-hidden="true"
-                        />
-
-                        <input
-                          id="telefono"
-                          type="tel"
-                          name="telefono"
-                          placeholder="300 000 0000"
-                          value={formData.telefono}
-                          onChange={handleChange}
-                          maxLength={20}
-                          autoComplete="tel"
-                          aria-invalid={Boolean(
-                            mostrarError('telefono')
-                          )}
-                          aria-describedby={
-                            mostrarError('telefono')
-                              ? 'telefono-error'
-                              : undefined
-                          }
-                          required
-                        />
-                      </div>
-
-                      <MensajeCampo
-                        id="telefono-error"
-                        mensaje={mostrarError('telefono')}
-                      />
-                    </div>
-
-                    <div className="ru-register__field">
-                      <label htmlFor="genero">
-                        Género *
-                      </label>
-
-                      <select
-                        id="genero"
-                        name="genero"
-                        value={formData.genero}
-                        onChange={handleChange}
-                        required
-                        className="ru-register__select-plain"
-                        aria-invalid={Boolean(
-                          mostrarError('genero')
-                        )}
-                        aria-describedby={
-                          mostrarError('genero')
-                            ? 'genero-error'
-                            : undefined
-                        }
-                      >
-                        <option value="">
-                          Seleccionar
-                        </option>
-
-                        <option value="Masculino">
-                          Masculino
-                        </option>
-
-                        <option value="Femenino">
-                          Femenino
-                        </option>
-
-                        <option value="Otro">
-                          Otro
-                        </option>
-                      </select>
-
-                      <MensajeCampo
-                        id="genero-error"
-                        mensaje={mostrarError('genero')}
-                      />
-                    </div>
-
-                    <div className="ru-register__field ru-register__field--full">
-                      <label htmlFor="direccion">
-                        Dirección *
-                      </label>
-
-                      <div className="ru-register__input-wrap">
-                        <MapPin
-                          size={16}
-                          aria-hidden="true"
-                        />
-
-                        <input
-                          id="direccion"
-                          type="text"
-                          name="direccion"
-                          placeholder="Calle, barrio, ciudad"
-                          value={formData.direccion}
-                          onChange={handleChange}
-                          maxLength={200}
-                          autoComplete="street-address"
-                          aria-invalid={Boolean(
-                            mostrarError('direccion')
-                          )}
-                          aria-describedby={
-                            mostrarError('direccion')
-                              ? 'direccion-error'
-                              : undefined
-                          }
-                          required
-                        />
-                      </div>
-
-                      <MensajeCampo
-                        id="direccion-error"
-                        mensaje={mostrarError('direccion')}
-                      />
-                    </div>
-                  </div>
-                </fieldset>
-
-                <div className="ru-register__terms">
-                  <label htmlFor="terminos">
-                    <input
-                      id="terminos"
-                      name="terminos"
-                      type="checkbox"
-                      checked={terminosAceptados}
-                      onChange={(event) => {
-                        setTerminosAceptados(
-                          event.target.checked
-                        );
-
-                        marcarCampo('terminos');
-                        setError('');
-                      }}
-                      aria-invalid={Boolean(
-                        mostrarError('terminos')
-                      )}
-                      aria-describedby={
-                        mostrarError('terminos')
-                          ? 'terminos-error'
-                          : undefined
-                      }
-                      required
-                    />
-
-                    <span>
-                      He leído y acepto los{' '}
-                      <Link
-                        to="/terminos-y-condiciones"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        términos y condiciones
-                      </Link>
-                      .
-                    </span>
-                  </label>
-
-                  <MensajeCampo
-                    id="terminos-error"
-                    mensaje={mostrarError('terminos')}
-                  />
+            <dl>
+              {grupo.filas.map(([clave, valor]) => (
+                <div key={clave}>
+                  <dt>{clave}</dt>
+                  <dd>{valor || '—'}</dd>
                 </div>
+              ))}
+            </dl>
+
+            {pasoConErrores(grupo.paso) && (
+              <p className="ru-register__summary-warning">
+                <AlertCircle size={13} aria-hidden="true" />
+                Hay datos por corregir en este paso.
+              </p>
+            )}
+          </section>
+        ))}
+      </div>
+
+      <div className="ru-register__terms">
+        <label htmlFor="terminos">
+          <input
+            id="terminos"
+            name="terminos"
+            type="checkbox"
+            checked={terminosAceptados}
+            onChange={(event) => {
+              setTerminosAceptados(event.target.checked);
+
+              marcarCampo('terminos');
+              setError('');
+            }}
+            aria-invalid={Boolean(mostrarError('terminos'))}
+            aria-describedby={
+              mostrarError('terminos')
+                ? 'terminos-error'
+                : undefined
+            }
+            required
+          />
+
+          <span className="ru-register__checkbox" aria-hidden="true">
+            <Check size={13} />
+          </span>
+
+          <span>
+            He leído y acepto los{' '}
+            <Link
+              to="/terminos-y-condiciones"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              términos y condiciones
+            </Link>
+            .
+          </span>
+        </label>
+
+        <MensajeCampo
+          id="terminos-error"
+          mensaje={mostrarError('terminos')}
+        />
+      </div>
+    </div>
+  );
+
+  const contenidoPasos = [
+    pasoPersonales,
+    pasoContacto,
+    pasoSeguridad,
+    pasoConfirmacion,
+  ];
+
+  const bloqueado = loading || Boolean(successMsg);
+
+  return (
+    <main className="ru-register">
+      {/* Mismas fotos que inicio de sesión; ambas montadas para cruzarlas sin parpadeo */}
+      <div className="ru-register__background" aria-hidden="true">
+        <div className="ru-register__photo ru-register__photo--claro" />
+        <div className="ru-register__photo ru-register__photo--oscuro" />
+      </div>
+
+      <section
+        className="ru-register__layout"
+        aria-label="Registro en Raíz Urbana"
+      >
+        <aside className="ru-register__visual">
+          <div className="ru-register__topbar">
+            <Link
+              to="/inicio"
+              className="ru-register__brand"
+              aria-label="Ir al inicio de Raíz Urbana"
+            >
+              <span>RAÍZ URBANA</span>
+              <span className="ru-register__brand-line" aria-hidden="true" />
+            </Link>
+
+            <div className="ru-register__theme">
+              <InterruptorTema />
+            </div>
+          </div>
+
+          <div className="ru-register__hero">
+            <h1>
+              Moda que refleja
+              <br />
+              <em>tu esencia.</em>
+            </h1>
+
+            <span className="ru-register__hero-line" aria-hidden="true" />
+
+            <p>
+              Crea tu cuenta para conocer nuestros
+              productos y gestionar tu información.
+            </p>
+          </div>
+        </aside>
+
+        <div className="ru-register__panel">
+          <div className="ru-register__card">
+            <div className="ru-register__logo-row">
+              <span className="ru-register__logo-line" aria-hidden="true" />
+
+              <Link
+                to="/inicio"
+                className="ru-register__logo"
+                aria-label="Ir al inicio de Raíz Urbana"
+                title="Ir al inicio"
+              >
+                <LogoRaizUrbana alt="" />
+              </Link>
+
+              <span className="ru-register__logo-line" aria-hidden="true" />
+            </div>
+
+            <header className="ru-register__heading">
+              <h2>Crea tu cuenta</h2>
+            </header>
+
+            {/* Indicador de pasos */}
+            <nav
+              className="ru-register__stepper"
+              aria-label="Pasos del registro"
+            >
+              <ol>
+                {PASOS.map((item, indice) => {
+                  const estado =
+                    indice < paso
+                      ? 'hecho'
+                      : indice === paso
+                        ? 'actual'
+                        : 'pendiente';
+
+                  return (
+                    <li
+                      key={item.titulo}
+                      className={`ru-register__step-item is-${estado}`}
+                      aria-current={
+                        indice === paso ? 'step' : undefined
+                      }
+                    >
+                      {indice < paso ? (
+                        <button
+                          type="button"
+                          onClick={() => irAPaso(indice)}
+                          disabled={bloqueado}
+                          aria-label={`Volver al paso ${indice + 1}: ${item.titulo}`}
+                        >
+                          <span className="ru-register__step-dot">
+                            <Check size={14} aria-hidden="true" />
+                          </span>
+                          <span className="ru-register__step-name">
+                            {item.titulo}
+                          </span>
+                        </button>
+                      ) : (
+                        <span className="ru-register__step-static">
+                          <span className="ru-register__step-dot">
+                            {indice + 1}
+                          </span>
+                          <span className="ru-register__step-name">
+                            {item.titulo}
+                          </span>
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+
+              <span className="ru-register__step-bar" aria-hidden="true">
+                <span
+                  style={{
+                    width: `${(paso / ULTIMO_PASO) * 100}%`,
+                  }}
+                />
+              </span>
+            </nav>
+
+            <p
+              className="ru-register__step-status"
+              aria-live="polite"
+            >
+              Paso {paso + 1} de {PASOS.length}
+              {' · '}
+              {pasosRestantes === 0
+                ? 'Último paso'
+                : `Falta${pasosRestantes === 1 ? '' : 'n'} ${pasosRestantes} paso${pasosRestantes === 1 ? '' : 's'}`}
+            </p>
+
+            {error && (
+              <div
+                className="ru-register__alert ru-register__alert--error"
+                role="alert"
+              >
+                <AlertCircle size={18} aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {successMsg && (
+              <div
+                className="ru-register__alert ru-register__alert--success"
+                role="status"
+              >
+                <CheckCircle2 size={18} aria-hidden="true" />
+                <span>{successMsg}</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={
+                paso < ULTIMO_PASO
+                  ? handleContinuar
+                  : handleSubmit
+              }
+              onBlurCapture={handleBlur}
+              className="ru-register__form"
+              aria-busy={loading}
+              noValidate
+            >
+              <fieldset
+                key={paso}
+                className={`ru-register__step ru-register__step--${sentido}`}
+              >
+                <legend
+                  ref={tituloPasoRef}
+                  tabIndex={-1}
+                  className="ru-register__step-title"
+                >
+                  {PASOS[paso].titulo}
+                  <span>{PASOS[paso].descripcion}</span>
+                </legend>
+
+                {contenidoPasos[paso]}
+              </fieldset>
+
+              <div className="ru-register__actions">
+                {paso > 0 && (
+                  <button
+                    type="button"
+                    className="ru-register__prev"
+                    onClick={() => irAPaso(paso - 1)}
+                    disabled={bloqueado}
+                  >
+                    <ArrowLeft size={18} aria-hidden="true" />
+                    <span>Anterior</span>
+                  </button>
+                )}
 
                 <button
                   type="submit"
                   className="ru-register__submit"
-                  disabled={
-                    loading || Boolean(successMsg)
-                  }
+                  disabled={bloqueado}
                 >
                   <span>
-                    {loading
-                      ? 'REGISTRANDO CUENTA...'
-                      : 'REGISTRAR CUENTA'}
+                    {paso < ULTIMO_PASO
+                      ? 'Continuar'
+                      : loading
+                        ? 'Registrando cuenta...'
+                        : 'Registrar cuenta'}
                   </span>
 
-                  <ArrowRight
-                    size={18}
-                    aria-hidden="true"
-                  />
+                  {loading ? (
+                    <LoaderCircle
+                      className="ru-register__spinner"
+                      size={18}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <ArrowRight size={18} aria-hidden="true" />
+                  )}
                 </button>
-              </form>
+              </div>
+            </form>
 
-              <p className="ru-register__footer">
-                ¿Ya tienes cuenta?{' '}
-
-                <Link to="/cuenta/inicio-sesion">
-                  Inicia sesión
-                </Link>
-              </p>
-            </div>
+            <p className="ru-register__footer">
+              ¿Ya tienes cuenta?{' '}
+              <Link to="/cuenta/inicio-sesion">
+                Inicia sesión
+              </Link>
+            </p>
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
     </main>
   );
 }

@@ -2,9 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import {
+  AlertCircle,
   ArrowLeft,
+  Check,
+  ChevronDown,
   Edit,
   Info,
+  LoaderCircle,
+  Lock,
   LogOut,
   Mail,
   MapPin,
@@ -299,9 +304,14 @@ export default function Perfil() {
   if (cargando) {
     return (
       <div className="profile-page-container">
-        <p role="status">
-          Cargando tu perfil...
-        </p>
+        <div className="profile-state-card" role="status">
+          <LoaderCircle
+            className="profile-spinner"
+            size={26}
+            aria-hidden="true"
+          />
+          <p>Cargando tu perfil...</p>
+        </div>
       </div>
     );
   }
@@ -309,13 +319,18 @@ export default function Perfil() {
   if (!perfil) {
     return (
       <div className="profile-page-container">
-        <div className="profile-content-wrapper">
+        <div className="profile-state-card profile-state-card--error">
+          <AlertCircle size={26} aria-hidden="true" />
+
           <p role="alert">
             {error ||
               'No fue posible cargar tu perfil.'}
           </p>
 
-          <Link to="/cuenta/inicio-sesion">
+          <Link
+            to="/cuenta/inicio-sesion"
+            className="profile-state-link"
+          >
             Ir al inicio de sesión
           </Link>
         </div>
@@ -331,6 +346,34 @@ export default function Perfil() {
       perfil.rol === 'Empleado'
       ? '/dashboard'
       : '/inicio';
+
+  // Datos que se muestran en modo lectura (solo presentación)
+  const datosPersonales = [
+    { Icono: User, etiqueta: 'Nombre completo', valor: nombreCompleto },
+    { Icono: Mail, etiqueta: 'Correo electrónico', valor: perfil.correo },
+    { Icono: Phone, etiqueta: 'Teléfono', valor: perfil.telefono || '—' },
+    { Icono: UserCheck, etiqueta: 'Género', valor: perfil.genero || '—' },
+    { Icono: MapPin, etiqueta: 'Dirección', valor: perfil.direccion || '—', completo: true },
+  ];
+
+  const datosCuenta = [
+    { Icono: ShieldCheck, etiqueta: 'Rol', valor: perfil.rol },
+    { Icono: Info, etiqueta: 'Estado de la cuenta', valor: perfil.estado },
+  ];
+
+  const errorCampo = (campo) =>
+    mostrarError(campo) ? (
+      <small
+        id={`perfil-${campo}-error`}
+        className="profile-field-error"
+      >
+        <AlertCircle size={13} aria-hidden="true" />
+        <span>{mostrarError(campo)}</span>
+      </small>
+    ) : null;
+
+  const describir = (campo) =>
+    mostrarError(campo) ? `perfil-${campo}-error` : undefined;
 
   return (
     <div className="profile-page-container">
@@ -359,371 +402,368 @@ export default function Perfil() {
           to={volverA}
           className="profile-back-link"
         >
-          <ArrowLeft size={14} />
+          <ArrowLeft size={15} aria-hidden="true" />
 
-          {volverA === '/dashboard'
-            ? 'Volver al Dashboard'
-            : 'Volver al inicio'}
+          <span>
+            {volverA === '/dashboard'
+              ? 'Volver al Dashboard'
+              : 'Volver al inicio'}
+          </span>
         </Link>
 
-        <div className="profile-header-titles">
-          <div className="profile-subtitle-tag">
-            PERFIL
-          </div>
-
-          <h1 className="profile-title">
-            Mi Cuenta
-          </h1>
-
-          <p className="profile-desc">
-            Información de tu cuenta de usuario
-          </p>
-        </div>
-
-        <div className="profile-user-card">
-          <div className="profile-avatar-circle">
-            {obtenerIniciales(nombreCompleto) || 'U'}
-          </div>
-
-          <div className="profile-user-info-main">
-            <span className="profile-user-name">
-              {nombreCompleto}
-            </span>
-
-            <span className="profile-user-email">
-              {perfil.correo}
-            </span>
-
-            <div className="profile-badge-active">
-              <span className="profile-badge-dot" />
-              Cuenta {perfil.estado?.toLowerCase()}
-            </div>
-          </div>
-        </div>
-
-        <div className="profile-details-card">
-          <div className="profile-details-header">
-            <div className="profile-details-title">
-              Información personal
-            </div>
-
-            {!editando && (
-              <button
-                type="button"
-                className="profile-edit-btn"
-                onClick={comenzarEdicion}
-              >
-                <Edit size={15} />
-                Editar
-              </button>
-            )}
-          </div>
-
-          {editando ? (
-            <form
-              className="profile-edit-form"
-              onSubmit={guardarCambios}
-              onBlurCapture={(event) => {
-                const campo = event.target.name;
-
-                if (campo) {
-                  setTocados((actual) => ({
-                    ...actual,
-                    [campo]: true,
-                  }));
-                }
-              }}
-              noValidate
+        {/* Encabezado: identidad de la cuenta y cierre de sesión */}
+        <header className="profile-hero">
+          <div className="profile-hero__identity">
+            <div
+              className="profile-avatar-circle"
+              aria-hidden="true"
             >
-              <div className="profile-edit-field">
-                <label htmlFor="perfil-nombres">
-                  Nombres *
-                </label>
+              {obtenerIniciales(nombreCompleto) || 'U'}
+            </div>
 
-                <input
-                  id="perfil-nombres"
-                  name="nombres"
-                  value={formulario.nombres}
-                  onChange={cambiarCampo}
-                  maxLength={80}
-                  aria-invalid={Boolean(
-                    mostrarError('nombres')
-                  )}
-                  required
-                />
+            <div className="profile-user-info-main">
+              <span className="profile-subtitle-tag">
+                Mi cuenta
+              </span>
 
-                {mostrarError('nombres') && (
-                  <small className="profile-field-error">
-                    {mostrarError('nombres')}
-                  </small>
-                )}
-              </div>
+              <h1 className="profile-user-name">
+                {nombreCompleto}
+              </h1>
 
-              <div className="profile-edit-field">
-                <label htmlFor="perfil-apellidos">
-                  Apellidos *
-                </label>
+              <span className="profile-user-email">
+                {perfil.correo}
+              </span>
 
-                <input
-                  id="perfil-apellidos"
-                  name="apellidos"
-                  value={formulario.apellidos}
-                  onChange={cambiarCampo}
-                  maxLength={80}
-                  aria-invalid={Boolean(
-                    mostrarError('apellidos')
-                  )}
-                  required
-                />
+              <div className="profile-badges">
+                <span className="profile-badge-active">
+                  <span className="profile-badge-dot" aria-hidden="true" />
+                  Cuenta {perfil.estado?.toLowerCase()}
+                </span>
 
-                {mostrarError('apellidos') && (
-                  <small className="profile-field-error">
-                    {mostrarError('apellidos')}
-                  </small>
-                )}
-              </div>
-
-              <div className="profile-edit-field">
-                <label htmlFor="perfil-telefono">
-                  Teléfono *
-                </label>
-
-                <input
-                  id="perfil-telefono"
-                  name="telefono"
-                  type="tel"
-                  value={formulario.telefono}
-                  onChange={cambiarCampo}
-                  maxLength={20}
-                  aria-invalid={Boolean(
-                    mostrarError('telefono')
-                  )}
-                  required
-                />
-
-                {mostrarError('telefono') && (
-                  <small className="profile-field-error">
-                    {mostrarError('telefono')}
-                  </small>
-                )}
-              </div>
-
-              <div className="profile-edit-field">
-                <label htmlFor="perfil-direccion">
-                  Dirección *
-                </label>
-
-                <input
-                  id="perfil-direccion"
-                  name="direccion"
-                  value={formulario.direccion}
-                  onChange={cambiarCampo}
-                  maxLength={200}
-                  aria-invalid={Boolean(
-                    mostrarError('direccion')
-                  )}
-                  required
-                />
-
-                {mostrarError('direccion') && (
-                  <small className="profile-field-error">
-                    {mostrarError('direccion')}
-                  </small>
-                )}
-              </div>
-
-              <div className="profile-edit-field">
-                <label htmlFor="perfil-genero">
-                  Género *
-                </label>
-
-                <select
-                  id="perfil-genero"
-                  name="genero"
-                  value={formulario.genero}
-                  onChange={cambiarCampo}
-                  aria-invalid={Boolean(
-                    mostrarError('genero')
-                  )}
-                  required
-                >
-                  <option value="">
-                    Seleccionar
-                  </option>
-
-                  <option value="Masculino">
-                    Masculino
-                  </option>
-
-                  <option value="Femenino">
-                    Femenino
-                  </option>
-
-                  <option value="Otro">
-                    Otro
-                  </option>
-                </select>
-
-                {mostrarError('genero') && (
-                  <small className="profile-field-error">
-                    {mostrarError('genero')}
-                  </small>
-                )}
-              </div>
-
-              <div className="profile-edit-actions">
-                <button
-                  type="button"
-                  className="profile-cancel-btn"
-                  onClick={cancelarEdicion}
-                  disabled={guardando}
-                >
-                  <X size={15} />
-                  Cancelar
-                </button>
-
-                <button
-                  type="submit"
-                  className="profile-save-btn"
-                  disabled={guardando}
-                >
-                  {guardando
-                    ? 'Guardando...'
-                    : 'Guardar cambios'}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <div className="profile-info-list">
-              <div className="profile-info-item">
-                <div className="profile-info-icon-box">
-                  <User size={16} />
-                </div>
-
-                <div className="profile-info-text">
-                  <span className="profile-info-label">
-                    NOMBRE COMPLETO
-                  </span>
-
-                  <span className="profile-info-value">
-                    {nombreCompleto}
-                  </span>
-                </div>
-              </div>
-
-              <div className="profile-info-item">
-                <div className="profile-info-icon-box">
-                  <Mail size={16} />
-                </div>
-
-                <div className="profile-info-text">
-                  <span className="profile-info-label">
-                    CORREO ELECTRÓNICO
-                  </span>
-
-                  <span className="profile-info-value">
-                    {perfil.correo}
-                  </span>
-                </div>
-              </div>
-
-              <div className="profile-info-item">
-                <div className="profile-info-icon-box">
-                  <Phone size={16} />
-                </div>
-
-                <div className="profile-info-text">
-                  <span className="profile-info-label">
-                    TELÉFONO
-                  </span>
-
-                  <span className="profile-info-value">
-                    {perfil.telefono || '—'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="profile-info-item">
-                <div className="profile-info-icon-box">
-                  <MapPin size={16} />
-                </div>
-
-                <div className="profile-info-text">
-                  <span className="profile-info-label">
-                    DIRECCIÓN
-                  </span>
-
-                  <span className="profile-info-value">
-                    {perfil.direccion || '—'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="profile-info-item">
-                <div className="profile-info-icon-box">
-                  <UserCheck size={16} />
-                </div>
-
-                <div className="profile-info-text">
-                  <span className="profile-info-label">
-                    GÉNERO
-                  </span>
-
-                  <span className="profile-info-value">
-                    {perfil.genero || '—'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="profile-info-item">
-                <div className="profile-info-icon-box">
-                  <ShieldCheck size={16} />
-                </div>
-
-                <div className="profile-info-text">
-                  <span className="profile-info-label">
-                    ROL
-                  </span>
-
-                  <span className="profile-info-value">
+                {perfil.rol && (
+                  <span className="profile-badge-role">
+                    <ShieldCheck size={13} aria-hidden="true" />
                     {perfil.rol}
                   </span>
-                </div>
-              </div>
-
-              <div className="profile-info-item">
-                <div className="profile-info-icon-box">
-                  <Info size={16} />
-                </div>
-
-                <div className="profile-info-text">
-                  <span className="profile-info-label">
-                    ESTADO DE LA CUENTA
-                  </span>
-
-                  <span className="profile-info-value">
-                    {perfil.estado}
-                  </span>
-                </div>
+                )}
               </div>
             </div>
-          )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="profile-logout-btn"
+            disabled={cerrando}
+          >
+            {cerrando ? (
+              <LoaderCircle
+                className="profile-spinner"
+                size={16}
+                aria-hidden="true"
+              />
+            ) : (
+              <LogOut size={16} aria-hidden="true" />
+            )}
+
+            {cerrando
+              ? 'Cerrando sesión...'
+              : 'Cerrar sesión'}
+          </button>
+        </header>
+
+        <div className="profile-layout">
+          {/* Información personal: lectura y edición */}
+          <section
+            className="profile-details-card"
+            aria-labelledby="perfil-info-titulo"
+          >
+            <div className="profile-details-header">
+              <div>
+                <h2
+                  id="perfil-info-titulo"
+                  className="profile-details-title"
+                >
+                  Información personal
+                </h2>
+
+                <p className="profile-details-desc">
+                  {editando
+                    ? 'Actualiza tus datos y guarda los cambios.'
+                    : 'Datos asociados a tu cuenta de Raíz Urbana.'}
+                </p>
+              </div>
+
+              {!editando && (
+                <button
+                  type="button"
+                  className="profile-edit-btn"
+                  onClick={comenzarEdicion}
+                >
+                  <Edit size={15} aria-hidden="true" />
+                  Editar
+                </button>
+              )}
+            </div>
+
+            {editando ? (
+              <form
+                className="profile-edit-form"
+                onSubmit={guardarCambios}
+                onBlurCapture={(event) => {
+                  const campo = event.target.name;
+
+                  if (campo) {
+                    setTocados((actual) => ({
+                      ...actual,
+                      [campo]: true,
+                    }));
+                  }
+                }}
+                aria-busy={guardando}
+                noValidate
+              >
+                <div className="profile-edit-field">
+                  <label htmlFor="perfil-nombres">
+                    Nombres *
+                  </label>
+
+                  <input
+                    id="perfil-nombres"
+                    name="nombres"
+                    value={formulario.nombres}
+                    onChange={cambiarCampo}
+                    maxLength={80}
+                    autoComplete="given-name"
+                    aria-invalid={Boolean(
+                      mostrarError('nombres')
+                    )}
+                    aria-describedby={describir('nombres')}
+                    required
+                  />
+
+                  {errorCampo('nombres')}
+                </div>
+
+                <div className="profile-edit-field">
+                  <label htmlFor="perfil-apellidos">
+                    Apellidos *
+                  </label>
+
+                  <input
+                    id="perfil-apellidos"
+                    name="apellidos"
+                    value={formulario.apellidos}
+                    onChange={cambiarCampo}
+                    maxLength={80}
+                    autoComplete="family-name"
+                    aria-invalid={Boolean(
+                      mostrarError('apellidos')
+                    )}
+                    aria-describedby={describir('apellidos')}
+                    required
+                  />
+
+                  {errorCampo('apellidos')}
+                </div>
+
+                <div className="profile-edit-field">
+                  <label htmlFor="perfil-telefono">
+                    Teléfono *
+                  </label>
+
+                  <input
+                    id="perfil-telefono"
+                    name="telefono"
+                    type="tel"
+                    value={formulario.telefono}
+                    onChange={cambiarCampo}
+                    maxLength={20}
+                    autoComplete="tel"
+                    aria-invalid={Boolean(
+                      mostrarError('telefono')
+                    )}
+                    aria-describedby={describir('telefono')}
+                    required
+                  />
+
+                  {errorCampo('telefono')}
+                </div>
+
+                <div className="profile-edit-field">
+                  <label htmlFor="perfil-genero">
+                    Género *
+                  </label>
+
+                  <div className="profile-select-wrap">
+                    <select
+                      id="perfil-genero"
+                      name="genero"
+                      value={formulario.genero}
+                      onChange={cambiarCampo}
+                      aria-invalid={Boolean(
+                        mostrarError('genero')
+                      )}
+                      aria-describedby={describir('genero')}
+                      required
+                    >
+                      <option value="">
+                        Seleccionar
+                      </option>
+
+                      <option value="Masculino">
+                        Masculino
+                      </option>
+
+                      <option value="Femenino">
+                        Femenino
+                      </option>
+
+                      <option value="Otro">
+                        Otro
+                      </option>
+                    </select>
+
+                    <ChevronDown
+                      className="profile-select-chevron"
+                      size={16}
+                      aria-hidden="true"
+                    />
+                  </div>
+
+                  {errorCampo('genero')}
+                </div>
+
+                <div className="profile-edit-field profile-edit-field--full">
+                  <label htmlFor="perfil-direccion">
+                    Dirección *
+                  </label>
+
+                  <input
+                    id="perfil-direccion"
+                    name="direccion"
+                    value={formulario.direccion}
+                    onChange={cambiarCampo}
+                    maxLength={200}
+                    autoComplete="street-address"
+                    aria-invalid={Boolean(
+                      mostrarError('direccion')
+                    )}
+                    aria-describedby={describir('direccion')}
+                    required
+                  />
+
+                  {errorCampo('direccion')}
+                </div>
+
+                <p className="profile-edit-note">
+                  <Lock size={14} aria-hidden="true" />
+                  <span>
+                    El correo, el rol y el estado de la cuenta
+                    no se modifican desde este formulario.
+                  </span>
+                </p>
+
+                <div className="profile-edit-actions">
+                  <button
+                    type="button"
+                    className="profile-cancel-btn"
+                    onClick={cancelarEdicion}
+                    disabled={guardando}
+                  >
+                    <X size={15} aria-hidden="true" />
+                    Cancelar
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="profile-save-btn"
+                    disabled={guardando}
+                  >
+                    {guardando ? (
+                      <LoaderCircle
+                        className="profile-spinner"
+                        size={16}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Check size={16} aria-hidden="true" />
+                    )}
+
+                    {guardando
+                      ? 'Guardando...'
+                      : 'Guardar cambios'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <dl className="profile-info-list">
+                  {datosPersonales.map(
+                    ({ Icono, etiqueta, valor, completo }) => (
+                      <div
+                        key={etiqueta}
+                        className={`profile-info-item${completo ? ' profile-info-item--full' : ''}`}
+                      >
+                        <div
+                          className="profile-info-icon-box"
+                          aria-hidden="true"
+                        >
+                          <Icono size={17} />
+                        </div>
+
+                        <div className="profile-info-text">
+                          <dt className="profile-info-label">
+                            {etiqueta}
+                          </dt>
+
+                          <dd className="profile-info-value">
+                            {valor}
+                          </dd>
+                        </div>
+                      </div>
+                    )
+                  )}
+                </dl>
+
+                <h3 className="profile-subsection-title">
+                  Datos de la cuenta
+                </h3>
+
+                <dl className="profile-info-list">
+                  {datosCuenta.map(({ Icono, etiqueta, valor }) => (
+                    <div
+                      key={etiqueta}
+                      className="profile-info-item"
+                    >
+                      <div
+                        className="profile-info-icon-box"
+                        aria-hidden="true"
+                      >
+                        <Icono size={17} />
+                      </div>
+
+                      <div className="profile-info-text">
+                        <dt className="profile-info-label">
+                          {etiqueta}
+                        </dt>
+
+                        <dd className="profile-info-value">
+                          {valor}
+                        </dd>
+                      </div>
+                    </div>
+                  ))}
+                </dl>
+              </>
+            )}
+          </section>
+
+          {/* Seguridad: componente existente CambiarContrasena */}
+          <aside className="profile-security-column">
+            <CambiarContrasena />
+          </aside>
         </div>
-
-        <CambiarContrasena />
-
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="profile-logout-btn"
-          disabled={cerrando}
-        >
-          <LogOut size={16} />
-
-          {cerrando
-            ? 'Cerrando sesión...'
-            : 'Cerrar sesión'}
-        </button>
       </div>
     </div>
   );

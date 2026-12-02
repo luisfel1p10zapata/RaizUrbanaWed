@@ -1,9 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-/*
- * Estilos limitados al inicio de sesión.
- * No cambian las variables ni las tarjetas de otras pantallas.
- */
+/* =========================================
+   INICIO DE SESIÓN — RAÍZ URBANA
+   ========================================= */
 
 .ru-login,
 .ru-login *,
@@ -13,37 +12,73 @@
 }
 
 .ru-login {
+    /* Modo claro */
     --ru-page: #f4eee9;
-    --ru-surface: #ffffff;
-    --ru-input: #fcfbfa;
+    --ru-surface: rgba(244, 238, 233, 0.96);
+    --ru-input: rgba(252, 251, 250, 0.35);
+    --ru-input-hover: rgba(252, 251, 250, 0.7);
     --ru-ink: #1b1b28;
     --ru-muted: #767381;
-    --ru-border: #e7e2de;
+    --ru-border: #cbbab4;
+    --ru-card-border: rgba(203, 186, 180, 0.75);
     --ru-accent: #1b1b28;
     --ru-button-text: #ffffff;
     --ru-focus: #9a8174;
-    --ru-logo-bg: #ffffff;
+    --ru-focus-ring: rgba(154, 129, 116, 0.2);
+    --ru-detail: #d1b6a8;
+    --ru-shadow: 0 24px 70px rgba(27, 27, 40, 0.18);
+    --ru-hover-bg: rgba(27, 27, 40, 0.06);
 
+    /* Imágenes locales */
+    --ru-foto-claro: url('/images/login-claro.png');
+    --ru-foto-oscuro: url('/images/editorial.jpg');
+
+    /* Transiciones */
+    --ru-ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --ru-t-rapida: 180ms;
+    --ru-t-tema: 350ms;
+
+    position: relative;
+    isolation: isolate;
     width: 100%;
+    min-width: 0;
     min-height: 100vh;
-    min-height: 100svh;
-    padding: clamp(20px, 4vw, 64px);
-
-    display: grid;
-    place-items: center;
-
-    background:
-        radial-gradient(ellipse at 8% 12%,
-            rgba(201, 173, 167, 0.18),
-            transparent 46%),
-        var(--ru-page);
-
+    min-height: 100dvh;
+    overflow: clip;
     color: var(--ru-ink);
+    background: #1b1b28;
     font-family: 'Plus Jakarta Sans', sans-serif;
     font-size: 14px;
     line-height: 1.5;
-    isolation: isolate;
 }
+
+/* =========================================
+   MODO OSCURO
+   ========================================= */
+
+:root[data-theme='dark'] .ru-login {
+    --ru-page: #141620;
+    --ru-surface: rgba(28, 30, 43, 0.95);
+    --ru-input: rgba(35, 37, 53, 0.65);
+    --ru-input-hover: rgba(42, 44, 62, 0.85);
+    --ru-ink: #f2e9e4;
+    --ru-muted: #b4adbb;
+    --ru-border: #575363;
+    --ru-card-border: #575363;
+    --ru-accent: #d1b6a8;
+    --ru-button-text: #1b1b28;
+    --ru-focus: #d1b6a8;
+    --ru-focus-ring: rgba(209, 182, 168, 0.22);
+    --ru-detail: #d1b6a8;
+    --ru-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+    --ru-hover-bg: rgba(242, 233, 228, 0.08);
+
+    color-scheme: dark;
+}
+
+/* =========================================
+   ELEMENTOS GENERALES
+   ========================================= */
 
 .ru-login h1,
 .ru-login h2,
@@ -56,381 +91,527 @@
     font: inherit;
 }
 
-.ru-login button,
-.ru-login a,
-.ru-login input {
-    -webkit-tap-highlight-color: transparent;
-}
-
 .ru-login a {
-    text-underline-offset: 4px;
+    color: inherit;
+    text-decoration: none;
 }
 
-.ru-login__shell {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-
-    width: 100%;
-    max-width: 1080px;
-    min-width: 0;
-
-    border: 1px solid rgba(27, 27, 40, 0.07);
-    border-radius: 24px;
-    overflow: hidden;
-
-    background: var(--ru-surface);
-    box-shadow:
-        0 28px 70px rgba(35, 29, 32, 0.1),
-        0 4px 16px rgba(35, 29, 32, 0.03);
+.ru-login a:focus-visible,
+.ru-login button:focus-visible,
+.ru-login input:focus-visible {
+    outline: 3px solid var(--ru-focus);
+    outline-offset: 3px;
 }
 
-/* PANEL DE MARCA */
+/* =========================================
+   FOTOGRAFÍAS Y FONDO
+   ========================================= */
 
-.ru-login__brand {
-    position: relative;
-    min-width: 0;
-    padding: clamp(30px, 3.4vw, 48px);
-
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 52px;
-
-    overflow: hidden;
-    color: #f8f3ef;
-
-    background:
-        radial-gradient(ellipse at 95% 5%,
-            rgba(201, 173, 167, 0.14),
-            transparent 55%),
-        linear-gradient(145deg, #292938 0%, #1b1b28 58%, #15151f 100%);
-}
-
-.ru-login__brand-top,
-.ru-login__hero,
-.ru-login__brand-footer {
-    position: relative;
-    z-index: 1;
-}
-
-.ru-login__brand-top {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 18px;
-}
-
-.ru-login__brand-logo {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-
-    width: 150px;
-    height: 76px;
-    padding: 10px 16px;
-
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 14px;
-    background: var(--ru-logo-bg);
-}
-
-.ru-login__brand-logo img {
-    display: block;
-    max-width: 100%;
-    width: auto;
-    height: 100%;
-    object-fit: contain;
-}
-
-.ru-login__brand-label {
-    color: #c6bac2;
-    font-size: 9px;
-    font-weight: 600;
-    letter-spacing: 2.1px;
-}
-
-.ru-login__hero {
-    padding-block: 8px;
-}
-
-.ru-login__eyebrow {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-
-    margin-bottom: 22px;
-    color: #d1b8ad;
-
-    font-size: 9px;
-    font-weight: 600;
-    letter-spacing: 1.8px;
-}
-
-.ru-login__eyebrow::before {
-    content: '';
-    flex: 0 0 26px;
-    height: 1px;
-    background: #bda296;
-}
-
-.ru-login .ru-login__hero-title {
-    color: #faf5f0;
-    font-family: 'Playfair Display', Georgia, serif;
-    font-size: clamp(36px, 3.7vw, 52px);
-    font-weight: 400;
-    line-height: 1.14;
-    letter-spacing: -1.2px;
-}
-
-.ru-login__hero-title em {
-    color: #d5b9aa;
-    font-weight: 400;
-}
-
-.ru-login .ru-login__hero-description {
-    max-width: 330px;
-    margin-top: 23px;
-
-    color: #c1bec9;
-    font-size: 13px;
-    line-height: 1.85;
-}
-
-.ru-login__modules {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 28px;
-}
-
-.ru-login__modules span {
-    padding: 7px 12px;
-    border: 1px solid rgba(227, 210, 199, 0.16);
-    border-radius: 999px;
-
-    background: rgba(255, 255, 255, 0.035);
-    color: #e0d5ce;
-    font-size: 10px;
-    font-weight: 500;
-}
-
-.ru-login__brand-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-
-    padding-top: 20px;
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
-
-    color: #b9b3be;
-    font-size: 9px;
-}
-
-.ru-login__brand-footer>span:first-child {
-    color: #e2d5cb;
-    font-weight: 600;
-    letter-spacing: 2px;
-}
-
-/* Curvas decorativas discretas en los colores de la marca. */
-
-.ru-login__decoration {
+.ru-login__background {
     position: absolute;
-    right: -230px;
-    bottom: -300px;
+    z-index: -3;
+    inset: 0;
+    background: #1b1b28;
+}
 
-    width: 650px;
-    height: 650px;
-    border: 1px solid rgba(213, 185, 170, 0.15);
-    border-radius: 50%;
+.ru-login__photo {
+    position: absolute;
+    inset: 0;
+    background-repeat: no-repeat;
+    background-size: cover;
+    transition: opacity 600ms var(--ru-ease);
+}
 
+.ru-login__photo--claro {
+    background-image: var(--ru-foto-claro);
+    background-position: center center;
+    opacity: 1;
+}
+
+.ru-login__photo--oscuro {
+    background-image: var(--ru-foto-oscuro);
+    background-position: 62% 28%;
+    filter: brightness(0.9);
+    opacity: 0;
+}
+
+:root[data-theme='dark'] .ru-login__photo--claro {
+    opacity: 0;
+}
+
+:root[data-theme='dark'] .ru-login__photo--oscuro {
+    opacity: 1;
+}
+
+/* Capa ligera en modo claro: conserva visible la fotografía. */
+.ru-login__background::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg,
+            rgba(244, 238, 233, 0.28) 0%,
+            rgba(244, 238, 233, 0.14) 35%,
+            rgba(244, 238, 233, 0.02) 65%);
+    content: '';
     pointer-events: none;
 }
 
-.ru-login__decoration::before,
-.ru-login__decoration::after {
-    content: '';
+/* Capa oscura para mantener legible la foto nocturna. */
+:root[data-theme='dark'] .ru-login__background::after {
+    background:
+        linear-gradient(0deg,
+            rgba(20, 20, 30, 0.3),
+            transparent 60%),
+        linear-gradient(90deg,
+            rgba(20, 20, 30, 0.22) 0%,
+            rgba(20, 20, 30, 0.08) 48%,
+            rgba(20, 20, 30, 0.24) 100%);
+}
+
+/* =========================================
+   DECORACIÓN DE LAS ESQUINAS
+   ========================================= */
+
+.ru-login__corner {
     position: absolute;
+    z-index: -1;
+    width: clamp(180px, 22vw, 350px);
+    height: clamp(180px, 22vw, 350px);
+    border: 2px solid rgba(209, 182, 168, 0.7);
     border-radius: 50%;
+    pointer-events: none;
 }
 
-.ru-login__decoration::before {
-    inset: 48px;
-    border: 1px solid rgba(213, 185, 170, 0.11);
+.ru-login__corner::after {
+    position: absolute;
+    inset: 22px;
+    border-radius: 50%;
+    background: rgba(209, 182, 168, 0.28);
+    content: '';
 }
 
-.ru-login__decoration::after {
-    inset: 100px;
-    background: rgba(213, 185, 170, 0.035);
+.ru-login__corner--top {
+    top: -260px;
+    right: -115px;
 }
 
-/* PANEL DEL FORMULARIO */
+.ru-login__corner--bottom {
+    bottom: -270px;
+    left: -145px;
+}
+
+/* =========================================
+   DISTRIBUCIÓN PRINCIPAL
+   ========================================= */
+
+.ru-login__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+.ru-login__visual,
+.ru-login__panel {
+    min-width: 0;
+}
+
+.ru-login__visual {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(35px, 4vw, 65px);
+    color: #1b1b28;
+}
+
+:root[data-theme='dark'] .ru-login__visual {
+    color: #ffffff;
+}
+
+/* =========================================
+   MARCA Y CONTROL DE TEMA
+   ========================================= */
+
+.ru-login__topbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.ru-login__brand {
+    display: inline-flex;
+    width: fit-content;
+    flex-direction: column;
+    gap: 12px;
+    border-radius: 4px;
+    color: #1b1b28 !important;
+    font-size: clamp(15px, 1.5vw, 22px);
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-shadow: 0 1px 8px rgba(244, 238, 233, 0.8);
+}
+
+:root[data-theme='dark'] .ru-login__brand {
+    color: #ffffff !important;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.4);
+}
+
+.ru-login__brand-line,
+.ru-login__hero-line {
+    display: block;
+    height: 2px;
+    background: #765e54;
+}
+
+:root[data-theme='dark'] .ru-login__brand-line,
+:root[data-theme='dark'] .ru-login__hero-line {
+    background: #d1b6a8;
+}
+
+.ru-login__brand-line {
+    width: 66px;
+    transition: width 300ms var(--ru-ease);
+}
+
+.ru-login__brand:hover .ru-login__brand-line,
+.ru-login__brand:focus-visible .ru-login__brand-line {
+    width: 96px;
+}
+
+/* Interruptor compartido con la landing */
+
+.ru-login__theme {
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    background: rgba(20, 20, 30, 0.32);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+
+    --nav-ink: #ffffff;
+    --nav-track: rgba(255, 255, 255, 0.3);
+    --nav-knob: #ffffff;
+    --nav-focus: #d1b6a8;
+
+    transition:
+        background-color var(--ru-t-rapida) ease,
+        border-color var(--ru-t-rapida) ease;
+}
+
+:root[data-theme='dark'] .ru-login__theme {
+    --nav-track: #c9ada7;
+    --nav-knob: #1c1e2e;
+}
+
+.ru-login__theme:hover {
+    border-color: rgba(209, 182, 168, 0.7);
+    background: rgba(20, 20, 30, 0.48);
+}
+
+.ru-login__theme .ru-interruptor-tema {
+    padding: 6px 12px;
+}
+
+/* =========================================
+   CONTENIDO SOBRE LA FOTOGRAFÍA
+   ========================================= */
+
+.ru-login__hero {
+    padding-bottom: clamp(36px, 7vh, 95px);
+}
+
+.ru-login .ru-login__hero h1 {
+    color: #1b1b28;
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: clamp(40px, 4.1vw, 68px);
+    font-weight: 500;
+    line-height: 1.12;
+    letter-spacing: -0.035em;
+    text-shadow: 0 1px 12px rgba(244, 238, 233, 0.9);
+}
+
+.ru-login__hero h1 em {
+    color: #594238;
+    font-weight: 500;
+}
+
+:root[data-theme='dark'] .ru-login .ru-login__hero h1 {
+    color: #ffffff;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme='dark'] .ru-login__hero h1 em {
+    color: #d1b6a8;
+}
+
+.ru-login__hero-line {
+    width: 100px;
+    margin-top: 30px;
+}
+
+.ru-login__categories {
+    display: flex;
+    align-items: stretch;
+    margin-top: 35px;
+}
+
+.ru-login__category {
+    display: flex;
+    min-width: 105px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 0 21px;
+    color: #1b1b28;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    text-shadow: 0 1px 8px rgba(244, 238, 233, 0.9);
+}
+
+.ru-login__category:first-child {
+    padding-left: 0;
+}
+
+.ru-login__category+.ru-login__category {
+    border-left: 1px solid rgba(27, 27, 40, 0.4);
+}
+
+.ru-login__category svg {
+    color: #594238;
+}
+
+:root[data-theme='dark'] .ru-login__category {
+    color: #ffffff;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme='dark'] .ru-login__category+.ru-login__category {
+    border-left-color: rgba(231, 226, 222, 0.5);
+}
+
+:root[data-theme='dark'] .ru-login__category svg {
+    color: #d1b6a8;
+}
+
+/* =========================================
+   TARJETA Y LOGO
+   ========================================= */
 
 .ru-login__panel {
     display: flex;
     align-items: center;
     justify-content: center;
-
     min-width: 0;
-    padding: clamp(28px, 3.4vw, 48px);
-    background: var(--ru-surface);
+    padding: clamp(24px, 2.5vw, 40px);
 }
 
-.ru-login__form-container {
-    width: 100%;
-    max-width: 360px;
-    min-width: 0;
-}
-
-.ru-login__form-logo {
+.ru-login__card {
     display: flex;
-    justify-content: center;
+    width: 100%;
+    max-width: 680px;
+    min-height: min(780px, calc(100dvh - 64px));
     align-items: center;
-
-    height: 66px;
-    margin-bottom: 25px;
+    justify-content: center;
+    padding: clamp(30px, 4.5vw, 70px);
+    border: 1px solid var(--ru-card-border);
+    border-radius: 30px;
+    background: var(--ru-surface);
+    box-shadow: var(--ru-shadow);
+    transition:
+        background-color var(--ru-t-tema) ease,
+        border-color var(--ru-t-tema) ease,
+        box-shadow var(--ru-t-tema) ease;
+    animation: ru-login-entrada 450ms var(--ru-ease) both;
 }
 
-.ru-login__form-logo img {
-    display: block;
-    width: auto;
-    max-width: 180px;
-    max-height: 66px;
-    object-fit: contain;
+@keyframes ru-login-entrada {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+
+.ru-login__card-content {
+    width: 100%;
+    max-width: 510px;
+}
+
+.ru-login__logo-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(16px, 2vw, 30px);
+    margin-bottom: 24px;
+}
+
+.ru-login__logo {
+    display: inline-flex;
+    padding: 4px 8px;
+    border-radius: 14px;
+    transition:
+        transform 220ms var(--ru-ease),
+        opacity 220ms ease,
+        background-color 220ms ease;
+}
+
+.ru-login__logo .logo-ru {
+    height: 100px;
+}
+
+.ru-login__logo:hover,
+.ru-login__logo:focus-visible {
+    background: var(--ru-hover-bg);
+    transform: translateY(-2px);
+}
+
+.ru-login__logo:active {
+    opacity: 0.8;
+    transform: translateY(0);
+}
+
+.ru-login__logo-line {
+    flex: 1;
+    max-width: 130px;
+    height: 1px;
+    background: var(--ru-border);
+    transition: background-color var(--ru-t-tema) ease;
 }
 
 .ru-login__heading {
-    margin-bottom: 28px;
+    margin-bottom: 36px;
     text-align: center;
 }
 
-.ru-login__welcome {
-    display: block;
-    margin-bottom: 9px;
-
-    color: var(--ru-muted);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 2px;
-}
-
-.ru-login__heading h2 {
+.ru-login .ru-login__heading h2 {
     color: var(--ru-ink);
     font-family: 'Playfair Display', Georgia, serif;
-    font-size: clamp(28px, 2.6vw, 34px);
-    font-weight: 500;
-    line-height: 1.25;
-    letter-spacing: -0.6px;
+    font-size: clamp(32px, 3.2vw, 50px);
+    font-weight: 700;
+    line-height: 1.14;
+    letter-spacing: -0.035em;
+    transition: color var(--ru-t-tema) ease;
 }
 
 .ru-login__heading p {
-    max-width: 290px;
-    margin: 11px auto 0;
-
-    color: var(--ru-muted);
-    font-size: 12px;
-    line-height: 1.75;
+    margin-top: 10px;
+    color: var(--ru-ink);
+    font-size: clamp(14px, 1.25vw, 19px);
+    font-weight: 400;
+    transition: color var(--ru-t-tema) ease;
 }
 
-/* CAMPOS */
+/* =========================================
+   FORMULARIO
+   ========================================= */
 
 .ru-login__form {
     display: flex;
     flex-direction: column;
-    gap: 19px;
+    gap: 21px;
 }
 
 .ru-login__field {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    min-width: 0;
 }
 
 .ru-login__field label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     color: var(--ru-ink);
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 700;
+    transition: color var(--ru-t-tema) ease;
 }
 
-.ru-login__label-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+.ru-login__field label svg {
+    flex-shrink: 0;
+    transition: color var(--ru-t-rapida) ease;
 }
 
-.ru-login__input-wrap {
-    position: relative;
-    display: flex;
-    align-items: center;
-    min-width: 0;
+.ru-login__field:focus-within label svg {
+    color: var(--ru-focus);
 }
 
-.ru-login__input-icon {
-    position: absolute;
-    left: 15px;
-    z-index: 1;
-    color: var(--ru-muted);
-    pointer-events: none;
-}
-
-.ru-login__input-wrap input {
-    display: block;
+.ru-login__field input {
     width: 100%;
     min-width: 0;
-    height: 48px;
-
-    padding: 0 15px 0 44px;
+    min-height: 55px;
+    padding: 0 17px;
     border: 1px solid var(--ru-border);
-    border-radius: 10px;
-    outline: none;
-
-    background: var(--ru-input);
+    border-radius: 14px;
     color: var(--ru-ink);
-    font-size: 13px;
-
+    background: var(--ru-input);
     transition:
-        border-color 180ms ease,
-        box-shadow 180ms ease;
+        border-color var(--ru-t-rapida) ease,
+        box-shadow var(--ru-t-rapida) ease,
+        background-color var(--ru-t-tema) ease,
+        color var(--ru-t-tema) ease;
 }
 
-.ru-login__input-wrap input::placeholder {
+.ru-login__field input::placeholder {
     color: var(--ru-muted);
-    opacity: 0.85;
+    opacity: 1;
 }
 
-.ru-login__input-wrap input:focus {
+.ru-login__field input:hover {
     border-color: var(--ru-focus);
-    box-shadow: 0 0 0 3px rgba(154, 129, 116, 0.13);
+    background: var(--ru-input-hover);
 }
 
-.ru-login__input-wrap .ru-login__password-input {
-    padding-right: 49px;
+.ru-login__field input:focus {
+    border-color: var(--ru-focus);
+    background: var(--ru-input-hover);
+    box-shadow: 0 0 0 4px var(--ru-focus-ring);
+}
+
+.ru-login__field input:focus-visible {
+    outline: none;
+}
+
+.ru-login__password-wrap {
+    position: relative;
+}
+
+.ru-login__password-wrap input {
+    padding-right: 55px;
 }
 
 .ru-login__toggle {
     position: absolute;
-    right: 5px;
-
+    top: 50%;
+    right: 8px;
     display: grid;
+    width: 42px;
+    height: 42px;
     place-items: center;
-
-    width: 40px;
-    height: 40px;
     padding: 0;
     border: 0;
-    border-radius: 7px;
-
+    border-radius: 10px;
+    color: var(--ru-ink);
     background: transparent;
-    color: var(--ru-muted);
     cursor: pointer;
+    transform: translateY(-50%);
+    transition:
+        background-color var(--ru-t-rapida) ease,
+        color var(--ru-t-rapida) ease;
 }
 
 .ru-login__toggle:hover {
-    color: var(--ru-ink);
-    background: rgba(154, 129, 116, 0.08);
+    background: var(--ru-hover-bg);
+}
+
+.ru-login__toggle:active {
+    background: var(--ru-focus-ring);
+}
+
+.ru-login__toggle:focus-visible {
+    outline-offset: 0;
 }
 
 .ru-login__options {
@@ -439,51 +620,83 @@
     margin-top: -5px;
 }
 
-.ru-login__options a {
-    color: var(--ru-muted);
-    font-size: 11px;
-    font-weight: 500;
-    text-decoration: none;
-}
+/* Enlaces */
 
-.ru-login__options a:hover {
-    color: var(--ru-ink);
+.ru-login__options a,
+.ru-login__register a,
+.ru-login__back span {
     text-decoration: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    transition:
+        text-decoration-color var(--ru-t-rapida) ease,
+        color var(--ru-t-rapida) ease;
 }
 
-/* BOTÓN Y PIE */
+.ru-login__options a,
+.ru-login__register a {
+    border-radius: 4px;
+    color: var(--ru-ink);
+    font-weight: 700;
+}
+
+.ru-login__options a:hover,
+.ru-login__options a:focus-visible,
+.ru-login__register a:hover,
+.ru-login__register a:focus-visible,
+.ru-login__back:hover span,
+.ru-login__back:focus-visible span {
+    text-decoration-color: currentColor;
+}
+
+.ru-login__options a:active,
+.ru-login__register a:active,
+.ru-login__back:active {
+    opacity: 0.7;
+}
+
+/* Botón principal */
 
 .ru-login__submit {
     display: flex;
+    width: 100%;
+    min-height: 56px;
     align-items: center;
     justify-content: center;
     gap: 12px;
-
-    width: 100%;
-    min-height: 48px;
-    padding: 13px 20px;
-    border: 1px solid transparent;
-    border-radius: 10px;
-
-    background: var(--ru-accent);
+    padding: 12px 18px;
+    border: 1px solid var(--ru-accent);
+    border-radius: 14px;
     color: var(--ru-button-text);
-    font-size: 12px;
+    background: var(--ru-accent);
     font-weight: 700;
     cursor: pointer;
-
     transition:
-        transform 180ms ease,
-        box-shadow 180ms ease,
-        opacity 180ms ease;
+        transform var(--ru-t-rapida) var(--ru-ease),
+        box-shadow var(--ru-t-rapida) ease,
+        opacity var(--ru-t-rapida) ease,
+        background-color var(--ru-t-tema) ease,
+        border-color var(--ru-t-tema) ease,
+        color var(--ru-t-tema) ease;
+}
+
+.ru-login__submit svg {
+    transition: transform var(--ru-t-rapida) var(--ru-ease);
 }
 
 .ru-login__submit:hover:not(:disabled) {
+    box-shadow: 0 10px 24px rgba(27, 27, 40, 0.22);
     transform: translateY(-1px);
-    box-shadow: 0 7px 18px rgba(27, 27, 40, 0.16);
+}
+
+.ru-login__submit:hover:not(:disabled) svg {
+    transform: translateX(3px);
 }
 
 .ru-login__submit:active:not(:disabled) {
-    transform: translateY(0);
+    box-shadow: none;
+    transform: translateY(1px);
 }
 
 .ru-login__submit:disabled {
@@ -491,59 +704,58 @@
     cursor: wait;
 }
 
-.ru-login .ru-login__register {
-    margin-top: 24px;
-    text-align: center;
-    color: var(--ru-muted);
-    font-size: 12px;
-    line-height: 1.8;
-}
+/* Pie del formulario */
 
-.ru-login__register a {
+.ru-login__register {
+    margin-top: 32px !important;
     color: var(--ru-ink);
-    font-weight: 700;
-    text-decoration: none;
+    text-align: center;
+    font-size: 14px;
+    transition: color var(--ru-t-tema) ease;
 }
 
-.ru-login__register a:hover {
-    text-decoration: underline;
-}
-
-.ru-login__access-note {
+.ru-login__back {
     display: flex;
+    width: fit-content;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-
-    margin-top: 26px;
-    padding-top: 18px;
-    border-top: 1px solid var(--ru-border);
-
-    color: var(--ru-muted);
-    font-size: 10px;
+    gap: 8px;
+    margin: 24px auto 0;
+    border-radius: 4px;
+    color: var(--ru-muted) !important;
+    font-size: 13px;
+    font-weight: 600;
+    transition: color var(--ru-t-rapida) ease;
 }
 
-.ru-login__access-note svg {
-    flex-shrink: 0;
+.ru-login__back svg {
+    transition: transform var(--ru-t-rapida) var(--ru-ease);
 }
 
-/* ERRORES Y ACCESIBILIDAD */
+.ru-login__back:hover {
+    color: var(--ru-ink) !important;
+}
+
+.ru-login__back:hover svg {
+    transform: translateX(-3px);
+}
+
+/* =========================================
+   MENSAJES Y CARGA
+   ========================================= */
 
 .ru-login__error {
     display: flex;
     align-items: flex-start;
-    gap: 9px;
-
-    margin-bottom: 20px;
-    padding: 12px 14px;
-    border: 1px solid #efc9c5;
+    gap: 10px;
+    margin-bottom: 18px;
+    padding: 11px 14px;
+    border: 1px solid #eab9b4;
     border-radius: 10px;
-
-    background: #fff2f0;
-    color: #9d352b;
-    font-size: 12px;
-    line-height: 1.6;
-    overflow-wrap: anywhere;
+    color: #9b3028;
+    background: #fff1ef;
+    font-size: 13px;
+    animation: ru-login-aviso 220ms var(--ru-ease) both;
 }
 
 .ru-login__error svg {
@@ -551,14 +763,21 @@
     margin-top: 1px;
 }
 
-.ru-login a:focus-visible,
-.ru-login button:focus-visible {
-    outline: 2px solid var(--ru-focus);
-    outline-offset: 4px;
+:root[data-theme='dark'] .ru-login__error {
+    border-color: #70403c;
+    color: #ffc2b8;
+    background: #362324;
+}
+
+@keyframes ru-login-aviso {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
 }
 
 .ru-login__spinner {
-    animation: ru-login-spin 900ms linear infinite;
+    animation: ru-login-spin 0.8s linear infinite;
 }
 
 @keyframes ru-login-spin {
@@ -567,233 +786,337 @@
     }
 }
 
-/* MODO OSCURO: utiliza el mismo tema del hook. */
+/* =========================================
+   PORTÁTILES Y PANTALLAS DE MENOR ALTURA
+   ========================================= */
 
-.ru-login[data-theme='dark'] {
-    --ru-page: #12131c;
-    --ru-surface: #1c1e2b;
-    --ru-input: #232535;
-    --ru-ink: #f2e9e4;
-    --ru-muted: #b4adbb;
-    --ru-border: #393b4d;
-    --ru-accent: #d1b6a8;
-    --ru-button-text: #1b1b28;
-    --ru-focus: #d1b6a8;
-    --ru-logo-bg: #1c1e2b;
-
-    color-scheme: dark;
-}
-
-.ru-login[data-theme='dark'] .ru-login__shell {
-    border-color: rgba(255, 255, 255, 0.07);
-    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.28);
-}
-
-.ru-login[data-theme='dark'] .ru-login__error {
-    background: #362324;
-    border-color: #70403c;
-    color: #ffc2b8;
-}
-
-/* PORTÁTILES CON MENOR ALTURA */
-
-@media (min-width: 761px) and (max-height: 760px) {
-    .ru-login {
-        padding-block: 20px;
+@media (min-width: 861px) and (max-height: 860px) {
+    .ru-login__visual {
+        padding: 28px clamp(32px, 3.5vw, 50px);
     }
 
-    .ru-login__brand,
     .ru-login__panel {
-        padding-block: 28px;
+        padding: 20px 26px;
     }
 
-    .ru-login__brand {
-        gap: 30px;
+    .ru-login__card {
+        min-height: min(650px, calc(100dvh - 40px));
+        padding: 22px clamp(28px, 3.5vw, 50px);
     }
 
-    .ru-login__form-logo {
-        height: 52px;
+    .ru-login__logo-row {
+        margin-bottom: 10px;
+    }
+
+    .ru-login__logo .logo-ru {
+        height: 65px;
+    }
+
+    .ru-login__heading {
         margin-bottom: 18px;
     }
 
-    .ru-login__form-logo img {
-        max-height: 52px;
+    .ru-login .ru-login__heading h2 {
+        font-size: clamp(30px, 3vw, 42px);
     }
 
-    .ru-login__heading {
-        margin-bottom: 22px;
+    .ru-login__heading p {
+        margin-top: 5px;
     }
 
     .ru-login__form {
-        gap: 16px;
+        gap: 13px;
+    }
+
+    .ru-login__field {
+        gap: 5px;
+    }
+
+    .ru-login__field input,
+    .ru-login__submit {
+        min-height: 47px;
     }
 
     .ru-login__register {
-        margin-top: 20px;
+        margin-top: 18px !important;
     }
 
-    .ru-login__access-note {
-        margin-top: 20px;
-        padding-top: 14px;
-    }
-}
-
-/* TABLETAS Y CELULARES */
-
-@media (max-width: 760px) {
-    .ru-login {
-        padding: 24px 16px;
-    }
-
-    .ru-login__shell {
-        grid-template-columns: minmax(0, 1fr);
-        max-width: 520px;
-        border-radius: 20px;
-    }
-
-    .ru-login__brand {
-        padding: 26px 28px;
-        gap: 24px;
-    }
-
-    .ru-login__brand-top {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-    }
-
-    .ru-login__brand-logo {
-        flex-shrink: 0;
-        width: 116px;
-        height: 58px;
-        padding: 8px 12px;
-    }
-
-    .ru-login__brand-label {
-        max-width: 125px;
-        font-size: 8px;
-        line-height: 1.8;
-        text-align: right;
-        letter-spacing: 1.4px;
+    .ru-login__back {
+        margin-top: 13px;
     }
 
     .ru-login__hero {
-        padding: 0;
+        padding-bottom: 25px;
     }
 
-    .ru-login__eyebrow {
+    .ru-login__error {
         margin-bottom: 12px;
-        font-size: 8px;
+        padding: 9px 12px;
+    }
+}
+
+/* =========================================
+   TABLETAS Y CELULARES
+   ========================================= */
+
+@media (max-width: 860px) {
+    .ru-login__layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
     }
 
-    .ru-login .ru-login__hero-title {
-        font-size: 34px;
+    .ru-login__photo--claro {
+        background-position: 30% center;
     }
 
-    .ru-login .ru-login__hero-description {
-        max-width: 360px;
+    .ru-login__photo--oscuro {
+        background-position: 50% 30%;
+    }
+
+    .ru-login__visual {
+        min-height: 220px;
+        padding: 24px;
+    }
+
+    .ru-login__brand {
+        gap: 7px;
+        font-size: 14px;
+    }
+
+    .ru-login__theme .ru-interruptor-tema {
+        min-height: 36px;
+        padding: 4px 10px;
+    }
+
+    .ru-login__hero {
+        padding: 28px 0 0;
+    }
+
+    .ru-login .ru-login__hero h1 {
+        font-size: clamp(31px, 7vw, 46px);
+    }
+
+    .ru-login__hero-line {
+        width: 75px;
         margin-top: 14px;
-        font-size: 12px;
     }
 
-    .ru-login__modules {
-        margin-top: 18px;
+    .ru-login__categories {
+        margin-top: 15px;
     }
 
-    .ru-login__brand-footer {
-        display: none;
+    .ru-login__category {
+        min-width: 90px;
+        gap: 5px;
+        padding: 0 15px;
+        font-size: 11px;
+    }
+
+    .ru-login__category svg {
+        width: 24px;
+        height: 24px;
     }
 
     .ru-login__panel {
-        padding: 30px 28px;
+        align-items: center;
+        padding: 12px 16px 20px;
     }
 
-    .ru-login__form-logo {
-        display: none;
+    .ru-login__card {
+        max-width: 600px;
+        min-height: 0;
+        padding: 24px 26px;
+        border-radius: 22px;
+    }
+
+    .ru-login__logo-row {
+        margin-bottom: 12px;
+    }
+
+    .ru-login__logo .logo-ru {
+        height: 60px;
     }
 
     .ru-login__heading {
-        margin-bottom: 25px;
+        margin-bottom: 18px;
     }
 
-    /* Evita el zoom automático de los campos en iOS. */
-    .ru-login__input-wrap input {
+    .ru-login .ru-login__heading h2 {
+        font-size: clamp(28px, 6vw, 38px);
+    }
+
+    .ru-login__heading p {
+        margin-top: 5px;
+        font-size: 13px;
+    }
+
+    .ru-login__form {
+        gap: 13px;
+    }
+
+    .ru-login__field {
+        gap: 5px;
+    }
+
+    .ru-login__field input {
+        min-height: 46px;
         font-size: 16px;
+    }
+
+    .ru-login__submit {
+        min-height: 46px;
+    }
+
+    .ru-login__register {
+        margin-top: 17px !important;
+    }
+
+    .ru-login__back {
+        margin-top: 12px;
+    }
+
+    .ru-login__error {
+        margin-bottom: 10px;
+        padding: 9px 12px;
     }
 }
 
-@media (max-width: 380px) {
-    .ru-login {
-        padding: 12px;
+@media (max-width: 420px) {
+    .ru-login__visual {
+        min-height: 190px;
+        padding: 20px 16px;
     }
 
-    .ru-login__brand,
-    .ru-login__panel {
-        padding-inline: 22px;
+    .ru-login__hero {
+        padding-top: 18px;
     }
 
-    .ru-login .ru-login__hero-title {
+    .ru-login .ru-login__hero h1 {
         font-size: 30px;
     }
 
-    .ru-login__brand-label {
-        letter-spacing: 0.8px;
+    .ru-login__category {
+        min-width: 0;
+        padding: 0 14px;
+        font-size: 10px;
     }
 
-    .ru-login__modules span {
-        padding-inline: 10px;
+    .ru-login__card {
+        padding: 20px 16px;
+    }
+
+    .ru-login__logo .logo-ru {
+        height: 52px;
     }
 }
+
+/* Si la pantalla es muy baja, el contenido puede crecer
+   para que no se oculten los campos ni los botones. */
+
+@media (max-width: 860px) and (max-height: 700px) {
+    .ru-login__visual {
+        min-height: 160px;
+        padding: 16px 20px;
+    }
+
+    .ru-login__hero {
+        padding-top: 12px;
+    }
+
+    .ru-login .ru-login__hero h1 {
+        font-size: 27px;
+    }
+
+    .ru-login__hero-line {
+        margin-top: 8px;
+    }
+
+    .ru-login__categories {
+        margin-top: 9px;
+    }
+
+    .ru-login__card {
+        padding: 16px 20px;
+    }
+
+    .ru-login__logo .logo-ru {
+        height: 42px;
+    }
+
+    .ru-login__heading {
+        margin-bottom: 12px;
+    }
+
+    .ru-login__form {
+        gap: 10px;
+    }
+}
+
+/* =========================================
+   ACCESIBILIDAD: MOVIMIENTO REDUCIDO
+   ========================================= */
 
 @media (prefers-reduced-motion: reduce) {
 
     .ru-login *,
     .ru-login *::before,
     .ru-login *::after {
-        transition: none !important;
-        animation: none !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+
+    .ru-login__logo:hover,
+    .ru-login__logo:focus-visible,
+    .ru-login__submit:hover:not(:disabled),
+    .ru-login__submit:hover:not(:disabled) svg,
+    .ru-login__back:hover svg {
+        transform: none;
     }
 }
 
-.ru-login {
+/* Mejor contraste del mensaje en modo claro */
+
+:root:not([data-theme='dark']) .ru-login__hero {
     position: relative;
-    padding-top: 72px;
+    isolation: isolate;
 }
 
-.ru-login__back {
+:root:not([data-theme='dark']) .ru-login__hero::before {
     position: absolute;
-    top: 24px;
-    left: clamp(20px, 4vw, 64px);
+    z-index: -1;
+    top: -22px;
+    right: -30px;
+    bottom: 0;
+    left: -24px;
+    border-radius: 22px;
 
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
+    background: linear-gradient(90deg,
+            rgba(244, 238, 233, 0.9) 0%,
+            rgba(244, 238, 233, 0.78) 52%,
+            rgba(244, 238, 233, 0.25) 85%,
+            transparent 100%);
 
-    color: var(--ru-ink);
-    font-size: 12px;
-    font-weight: 600;
-    text-decoration: none;
-
-    transition: opacity 180ms ease;
+    content: '';
+    pointer-events: none;
 }
 
-.ru-login__back span {
-    font-size: 20px;
-    line-height: 1;
+:root:not([data-theme='dark']) .ru-login .ru-login__hero h1,
+:root:not([data-theme='dark']) .ru-login__category {
+    color: #1b1b28;
+    text-shadow: none;
 }
 
-.ru-login__back:hover {
-    opacity: 0.7;
+:root:not([data-theme='dark']) .ru-login__hero h1 em,
+:root:not([data-theme='dark']) .ru-login__category svg {
+    color: #594238;
 }
 
-@media (max-width: 760px) {
-    .ru-login {
-        padding-top: 64px;
-    }
-
-    .ru-login__back {
-        top: 20px;
-        left: 20px;
+@media (max-width: 860px) {
+    :root:not([data-theme='dark']) .ru-login__hero::before {
+        top: 8px;
+        right: -12px;
+        bottom: -10px;
+        left: -12px;
     }
 }
