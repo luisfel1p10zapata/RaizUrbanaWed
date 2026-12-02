@@ -10,7 +10,8 @@ import {
   eliminarDevolucion,
   crearMotivo,
 } from '../../../services/devolucionesService';
-import { formatearFecha, ESTADOS_DEVOLUCION } from '../constants/devolucionesConstants';
+import { formatearFecha, ESTADOS_DEVOLUCION, ESTADO_BADGE_CONFIG } from '../constants/devolucionesConstants';
+import { coincideBusqueda } from '../../../utils/busquedaTabla';
 
 export default function useDevoluciones() {
   const [devoluciones, setDevoluciones] = useState([]);
@@ -133,30 +134,30 @@ export default function useDevoluciones() {
 
   // Filtros
   const filteredDevoluciones = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return normalizedDevoluciones.filter((d) => {
       const fechaFormateada = formatearFecha(d.fecha_devolucion);
-      const texto = [
+      const cantidad = d.cantidad_devuelta || d.cantidad || 1;
+      const estadoVisible = ESTADO_BADGE_CONFIG[d.estado]?.label || d.estado;
+
+      // Columnas visibles tal como se muestran (código, cliente, fecha, producto con
+      // cantidad/variante/motivo y estado) + resolución y observaciones (no son columna)
+      const matchesSearch = coincideBusqueda(search, [
         d.codigo_venta,
         d.codigo_devolucion,
         d.id,
         d.id_venta,
         d.cliente,
+        fechaFormateada,
+        d.fecha_devolucion,
         d.producto,
+        `${cantidad} un.`,
         d.color,
         d.talla,
         d.motivo,
+        estadoVisible,
         d.tipo_resolucion,
-        d.estado,
-        d.fecha_devolucion,
-        fechaFormateada,
         d.observaciones,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-
-      const matchesSearch = !q || texto.includes(q);
+      ]);
 
       const matchesStatus =
         statusFilter === 'Todos los estados' ||

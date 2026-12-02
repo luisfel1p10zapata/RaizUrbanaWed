@@ -1,0 +1,1330 @@
+/* =========================================================
+   LO MÁS VENDIDO (texto + carrusel + vista rápida)
+   Fondo liso igual al de "Quiénes somos" (--ru-fondo) y degradados
+   arriba/abajo hacia las secciones con ondas (--ru-ondas-fondo).
+   Todo con prefijo .mv-.
+========================================================= */
+
+.mv {
+    /* Margen lateral: igual al de las secciones con ondas */
+    --mv-margen: clamp(20px, 5.5vw, 210px);
+    --mv-fundido: clamp(110px, 10vw, 190px);
+
+    /* Acciones y badges sobre la foto (modo claro) */
+    --mv-glass: color-mix(in srgb, white 84%, transparent);
+    --mv-glass-borde: color-mix(in srgb, white 70%, transparent);
+    --mv-glass-tinta: var(--ru-noche);
+    --mv-flecha-borde: color-mix(in srgb, var(--ru-noche) 22%, transparent);
+    --mv-destello: var(--ru-malva);
+    --mv-modal-fondo: var(--ru-fondo);
+    --mv-modal-velo: color-mix(in srgb, var(--ru-noche) 50%, transparent);
+    --mv-chip-borde: color-mix(in srgb, var(--ru-noche) 18%, transparent);
+
+    position: relative;
+
+    /* El contenido izquierdo se alinea con las demás secciones; el carrusel
+       llega hasta el borde derecho de la pantalla */
+    padding:
+        calc(var(--mv-fundido) + clamp(8px, 2vw, 32px))
+        0
+        calc(var(--mv-fundido) + clamp(8px, 2vw, 32px))
+        max(var(--mv-margen), calc((100% - 1560px) / 2));
+
+    overflow: hidden;
+
+    background-color: var(--ru-fondo);
+
+    transition: background-color 0.4s ease;
+}
+
+:root[data-theme="dark"] .mv {
+    --mv-glass: color-mix(in srgb, var(--ru-noche) 72%, transparent);
+    --mv-glass-borde: color-mix(in srgb, var(--ru-malva-claro) 24%, transparent);
+    --mv-glass-tinta: var(--ru-titulo);
+    --mv-flecha-borde: color-mix(in srgb, var(--ru-malva-claro) 30%, transparent);
+    --mv-destello: var(--ru-etiqueta);
+    --mv-modal-fondo: color-mix(in srgb, var(--ru-noche) 60%, var(--ru-fondo));
+    --mv-modal-velo: color-mix(in srgb, black 62%, transparent);
+    --mv-chip-borde: color-mix(in srgb, var(--ru-malva-claro) 26%, transparent);
+}
+
+/* Degradados de transición con las secciones vecinas (con ondas) */
+.mv::before,
+.mv::after {
+    content: '';
+
+    position: absolute;
+    left: 0;
+    right: 0;
+
+    height: var(--mv-fundido);
+
+    pointer-events: none;
+}
+
+.mv::before {
+    top: 0;
+
+    background: linear-gradient(to bottom, var(--ru-ondas-fondo), transparent);
+}
+
+.mv::after {
+    bottom: 0;
+
+    background: linear-gradient(to top, var(--ru-ondas-fondo), transparent);
+}
+
+/* Destellos decorativos en las esquinas */
+.mv-destellos {
+    position: absolute;
+    z-index: 1;
+
+    width: clamp(56px, 5.5vw, 104px);
+
+    pointer-events: none;
+}
+
+.mv-destellos--sup {
+    top: calc(var(--mv-fundido) * 0.7);
+    right: clamp(20px, 5vw, 96px);
+}
+
+.mv-destellos--inf {
+    bottom: calc(var(--mv-fundido) * 0.6);
+    left: clamp(12px, 2vw, 48px);
+
+    transform: rotate(180deg);
+}
+
+.mv-destello {
+    fill: var(--mv-destello);
+}
+
+/* =========================================================
+   DISTRIBUCIÓN
+========================================================= */
+
+.mv-contenido {
+    position: relative;
+    z-index: 2;
+
+    display: grid;
+    /* Texto y producto con el mismo peso: el producto es el protagonista */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    /* Las filas vacías arriba y abajo centran verticalmente el bloque de texto */
+    grid-template-rows: 1fr auto auto 1fr;
+    grid-template-areas:
+        ". carrusel"
+        "texto carrusel"
+        "controles carrusel"
+        ". carrusel";
+    column-gap: clamp(32px, 4vw, 88px);
+
+    /* Ancho cómodo de lectura del bloque de texto */
+    --mv-texto-ancho: min(100%, 580px);
+}
+
+/* Bloque centrado en su columna; las líneas siguen alineadas a la izquierda */
+.mv-texto {
+    grid-area: texto;
+    justify-self: center;
+
+    width: var(--mv-texto-ancho);
+
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+/* Controles debajo del párrafo, alineados con el borde izquierdo del texto */
+.mv-controles {
+    grid-area: controles;
+    align-self: start;
+    justify-self: center;
+
+    width: var(--mv-texto-ancho);
+
+    margin-top: clamp(32px, calc(10px + 2.3vw), 56px);
+}
+
+.mv-carrusel {
+    grid-area: carrusel;
+
+    min-width: 0;
+}
+
+/* Entrada escalonada (useRevelarAlScroll) */
+.mv-revelar--1 { --retraso-revelar: 0s; }
+.mv-revelar--2 { --retraso-revelar: 0.1s; }
+.mv-revelar--3 { --retraso-revelar: 0.2s; }
+.mv-revelar--4 { --retraso-revelar: 0.28s; }
+.mv-revelar--5 { --retraso-revelar: 0.38s; }
+
+/* El producto activo entra después del texto y los controles */
+.mv-carrusel[data-revelar] { --retraso-revelar: 0.5s; }
+
+/* =========================================================
+   TEXTO
+========================================================= */
+
+.mv .inicio-etiqueta {
+    gap: clamp(14px, 1.1vw, 20px);
+
+    /* ~14px en 1920 · ~12px en 1366 */
+    font-size: clamp(12px, calc(7px + 0.36vw), 14px);
+}
+
+.mv .inicio-etiqueta::before {
+    width: clamp(36px, calc(2px + 3.25vw), 64px);
+}
+
+.mv-titulo {
+    margin: clamp(16px, calc(4px + 1.1vw), 26px) 0 0;
+
+    color: var(--ru-titulo);
+
+    font-family: var(--inicio-font-title);
+    /* ~80px en 1920 · ~60px en 1366 */
+    font-size: clamp(3.6rem, calc(0.67rem + 3.61vw), 5.25rem);
+    font-weight: 500;
+    line-height: 1.06;
+    letter-spacing: -0.01em;
+
+    /* "Favoritos de" en una línea y "nuestra comunidad" en la siguiente */
+    white-space: nowrap;
+}
+
+/* "nuestra comunidad" en cursiva malva (mismo patrón que "Quiénes somos") */
+.mv-titulo em {
+    display: block;
+
+    background: var(--ru-titulo-cursiva);
+    -webkit-background-clip: text;
+    background-clip: text;
+
+    color: transparent;
+
+    font-style: italic;
+}
+
+.mv-divisor {
+    display: block;
+
+    width: clamp(60px, calc(21px + 4.33vw), 104px);
+    height: 3px;
+
+    margin: clamp(24px, calc(6px + 1.7vw), 40px) 0;
+
+    border-radius: 3px;
+
+    background: var(--ru-malva);
+
+    transform-origin: left center;
+}
+
+.mv .mv-parrafo {
+    margin: 0;
+
+    color: var(--ru-texto-suave);
+
+    /* ~20px en 1920 · ~17px en 1366 */
+    font-size: clamp(16px, calc(9.6px + 0.54vw), 20px);
+    line-height: 1.6;
+}
+
+/* =========================================================
+   CONTROLES (flechas, indicadores con progreso y pausa)
+========================================================= */
+
+.mv-controles {
+    /* Tamaño base de los controles: ~56px en 1920 · ~50px en 1366 */
+    --mv-control: clamp(48px, calc(35px + 1.08vw), 56px);
+
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: clamp(8px, 1vw, 18px);
+}
+
+.mv-flecha,
+.mv-pausa {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    border: 1px solid var(--mv-flecha-borde);
+    border-radius: 50%;
+
+    background: transparent;
+
+    color: var(--ru-titulo);
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease,
+        transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.mv-flecha {
+    width: var(--mv-control);
+    height: var(--mv-control);
+}
+
+.mv-flecha svg {
+    width: calc(var(--mv-control) * 0.38);
+    height: calc(var(--mv-control) * 0.38);
+}
+
+/* Botón pequeño, con área táctil de 44 px */
+.mv-pausa {
+    width: max(44px, calc(var(--mv-control) * 0.82));
+    height: max(44px, calc(var(--mv-control) * 0.82));
+}
+
+.mv-pausa svg {
+    width: calc(var(--mv-control) * 0.3);
+    height: calc(var(--mv-control) * 0.3);
+}
+
+.mv-flecha:hover,
+.mv-pausa:hover {
+    border-color: var(--ru-titulo);
+
+    background: var(--ru-titulo);
+
+    color: var(--ru-fondo);
+}
+
+.mv-flecha:active,
+.mv-pausa:active {
+    transform: scale(0.94);
+}
+
+.mv-indicadores {
+    display: flex;
+    align-items: center;
+}
+
+/* Cada indicador: área táctil de 44 × 44 px con una barra dentro */
+.mv-punto {
+    width: max(44px, calc(var(--mv-control) * 0.82));
+    height: max(44px, calc(var(--mv-control) * 0.82));
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+
+    border: 0;
+    background: none;
+
+    cursor: pointer;
+}
+
+.mv-punto-pista {
+    position: relative;
+
+    width: calc(var(--mv-control) * 0.64);
+    height: max(4px, calc(var(--mv-control) * 0.08));
+
+    overflow: hidden;
+
+    border-radius: 4px;
+
+    background: color-mix(in srgb, var(--ru-titulo) 18%, transparent);
+
+    transition: background-color 0.3s ease;
+}
+
+.mv-punto:hover .mv-punto-pista {
+    background: color-mix(in srgb, var(--ru-titulo) 40%, transparent);
+}
+
+.mv-punto.is-activo .mv-punto-pista {
+    background: color-mix(in srgb, var(--ru-titulo) 22%, transparent);
+}
+
+/* Progreso de 4.5 s: al terminar (animationend) avanza al siguiente producto */
+.mv-punto-progreso {
+    position: absolute;
+    inset: 0;
+
+    background: var(--ru-titulo);
+
+    transform: scaleX(0);
+    transform-origin: left center;
+
+    animation: mv-progreso 4.5s linear forwards;
+}
+
+/* Cualquier motivo de pausa congela la barra y, con ella, el avance */
+.mv.is-pausado .mv-punto-progreso {
+    animation-play-state: paused;
+}
+
+@keyframes mv-progreso {
+    to {
+        transform: scaleX(1);
+    }
+}
+
+.mv-punto:focus-visible,
+.mv-pausa:focus-visible,
+.mv-flecha:focus-visible,
+.mv-accion:focus-visible,
+.mv-nombre-boton:focus-visible {
+    outline: 2px solid var(--ru-malva);
+    outline-offset: 3px;
+}
+
+/* =========================================================
+   CARRUSEL: un producto a la vez, en bucle
+========================================================= */
+
+/* El producto va centrado en su columna (ya no sangra hacia la derecha) */
+.mv {
+    padding-right: max(var(--mv-margen), calc((100% - 1560px) / 2));
+}
+
+.mv-escenario {
+    /* Desplazamiento de entrada y salida según la dirección */
+    --mv-entra: 10%;
+    --mv-sale: -10%;
+
+    position: relative;
+
+    display: grid;
+    justify-items: center;
+    align-items: start;
+
+    /* El swipe horizontal es del carrusel; el vertical sigue desplazando la página */
+    touch-action: pan-y;
+
+    user-select: none;
+}
+
+.mv-escenario--anterior {
+    --mv-entra: -10%;
+    --mv-sale: 10%;
+}
+
+.mv-escenario:focus-visible {
+    outline: 2px solid var(--ru-malva);
+    outline-offset: 8px;
+
+    border-radius: 24px;
+}
+
+/* Todas las diapositivas ocupan la misma celda; solo una está activa */
+.mv-slide {
+    grid-area: 1 / 1;
+
+    width: 100%;
+
+    display: flex;
+    justify-content: center;
+
+    opacity: 0;
+    transform: translateX(var(--mv-entra)) scale(0.96);
+
+    pointer-events: none;
+
+    transition:
+        opacity 0.6s ease,
+        transform 0.6s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.mv-slide.is-activa {
+    z-index: 2;
+
+    opacity: 1;
+    transform: none;
+
+    pointer-events: auto;
+}
+
+.mv-slide.is-saliendo {
+    z-index: 1;
+
+    opacity: 0;
+    transform: translateX(var(--mv-sale)) scale(0.96);
+}
+
+/* El siguiente producto asoma detrás, más pequeño (pila de cartas) */
+.mv-slide.is-siguiente {
+    z-index: 0;
+
+    opacity: 0.28;
+    transform: translateX(13%) scale(0.9);
+}
+
+/* De la carta de atrás solo se asoma la foto (sin texto ni botones) */
+.mv-slide .mv-info {
+    transition: opacity 0.4s ease;
+}
+
+.mv-slide:not(.is-activa) .mv-info {
+    opacity: 0;
+}
+
+/* =========================================================
+   TARJETA (una sola, grande)
+========================================================= */
+
+.mv-tarjeta {
+    /* Que la tarjeta completa no pase de ~85 % del alto de la pantalla */
+    width: min(100%, 540px, calc((85svh - 210px) * 0.8));
+}
+
+.mv-media {
+    position: relative;
+
+    aspect-ratio: 4 / 5;
+
+    overflow: hidden;
+
+    border-radius: clamp(18px, 1.4vw, 26px);
+
+    background: var(--ru-placeholder);
+
+    box-shadow: var(--ru-glass-sombra);
+}
+
+.mv-media-boton {
+    position: absolute;
+    inset: 0;
+
+    display: block;
+
+    padding: 0;
+
+    border: 0;
+    background: none;
+
+    cursor: pointer;
+}
+
+.mv-imagen {
+    width: 100%;
+    height: 100%;
+
+    display: block;
+
+    object-fit: cover;
+
+    transition:
+        transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
+        opacity 0.4s ease;
+}
+
+.mv-tarjeta.is-agotado .mv-imagen {
+    opacity: 0.55;
+}
+
+/* Zoom suave de la imagen con el mouse encima */
+@media (hover: hover) {
+    .mv-tarjeta:hover .mv-imagen {
+        transform: scale(1.05);
+    }
+}
+
+.mv-badge {
+    position: absolute;
+    top: clamp(12px, 1vw, 18px);
+    left: clamp(12px, 1vw, 18px);
+
+    padding: 6px 12px;
+
+    border: 1px solid var(--mv-glass-borde);
+    border-radius: 999px;
+
+    background: var(--mv-glass);
+
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+
+    color: var(--mv-glass-tinta);
+
+    font-size: clamp(10px, 0.66vw, 12.5px);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+
+    pointer-events: none;
+}
+
+.mv-badge--agotado {
+    left: auto;
+    right: clamp(12px, 1vw, 18px);
+
+    border-color: transparent;
+    background: var(--ru-noche);
+
+    color: var(--ru-crema);
+}
+
+:root[data-theme="dark"] .mv-badge--agotado {
+    background: var(--ru-crema);
+
+    color: var(--ru-noche);
+}
+
+/* Información y acciones (siempre visibles) */
+.mv-info {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(14px, 1.2vw, 18px);
+
+    padding: clamp(14px, 1.2vw, 20px) 2px 0;
+}
+
+.mv-subcategoria {
+    display: block;
+
+    color: var(--ru-etiqueta);
+
+    font-size: clamp(10.5px, 0.7vw, 12.5px);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+}
+
+.mv .mv-nombre {
+    margin: 6px 0 4px;
+}
+
+/* Más específico que ".inicio-page button { font-family: inherit }" */
+.mv .mv-nombre-boton {
+    padding: 0;
+
+    border: 0;
+    background: none;
+
+    color: var(--ru-titulo);
+
+    font-family: var(--inicio-font-title);
+    font-size: clamp(1.35rem, 1.7vw, 2rem);
+    font-weight: 500;
+    line-height: 1.15;
+    text-align: left;
+
+    cursor: pointer;
+}
+
+.mv .mv-precio {
+    margin: 0;
+
+    color: var(--ru-texto);
+
+    font-size: clamp(15px, 1.05vw, 18px);
+    font-weight: 700;
+}
+
+.mv-acciones {
+    display: flex;
+    gap: 10px;
+}
+
+.mv-accion {
+    min-height: 48px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    padding: 0 clamp(16px, 1.4vw, 22px);
+
+    border: 1px solid var(--mv-flecha-borde);
+    border-radius: 999px;
+
+    background: transparent;
+
+    color: var(--ru-titulo);
+
+    font-family: inherit;
+    font-size: clamp(13px, 0.85vw, 15px);
+    font-weight: 700;
+    white-space: nowrap;
+
+    cursor: pointer;
+
+    transition:
+        transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+        opacity 0.3s ease,
+        background-color 0.3s ease;
+}
+
+.mv-accion--agregar {
+    flex: 1 1 auto;
+
+    border-color: transparent;
+    background: var(--ru-noche);
+
+    color: var(--ru-crema);
+}
+
+:root[data-theme="dark"] .mv-accion--agregar {
+    background: var(--ru-crema);
+
+    color: var(--ru-noche);
+}
+
+.mv-accion:not(:disabled):hover {
+    transform: translateY(-2px);
+}
+
+.mv-accion:disabled {
+    opacity: 0.55;
+
+    cursor: not-allowed;
+}
+
+/* Ícono girando mientras se agrega */
+.mv-girar {
+    animation: mv-girar 0.9s linear infinite;
+}
+
+@keyframes mv-girar {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Estados de carga y error */
+.mv-esqueleto-imagen,
+.mv-esqueleto-linea {
+    display: block;
+
+    background: var(--ru-placeholder);
+
+    animation: mv-pulso 1.4s ease-in-out infinite;
+}
+
+.mv-esqueleto-imagen {
+    aspect-ratio: 4 / 5;
+
+    border-radius: clamp(18px, 1.4vw, 26px);
+}
+
+.mv-esqueleto-linea {
+    height: 16px;
+
+    margin-top: 12px;
+
+    border-radius: 8px;
+}
+
+.mv-esqueleto-linea--corta {
+    width: 40%;
+
+    margin-top: 18px;
+}
+
+.mv-esqueleto-linea--precio {
+    width: 30%;
+}
+
+@keyframes mv-pulso {
+    50% {
+        opacity: 0.45;
+    }
+}
+
+.mv-error {
+    max-width: 520px;
+
+    padding: clamp(24px, 3vw, 40px);
+
+    border: 1px dashed var(--ru-linea);
+    border-radius: 22px;
+}
+
+.mv .mv-error p {
+    margin: 0 0 20px;
+
+    color: var(--ru-texto);
+
+    font-size: 16px;
+    line-height: 1.6;
+}
+
+/* =========================================================
+   VISTA RÁPIDA (modal; hoja inferior en móvil)
+   Se monta con un portal dentro de .inicio-page, por eso se
+   declaran aquí sus propias variables.
+========================================================= */
+
+.mv-modal-capa {
+    --mv-modal-fondo: var(--ru-fondo);
+    --mv-modal-velo: color-mix(in srgb, var(--ru-noche) 50%, transparent);
+    --mv-chip-borde: color-mix(in srgb, var(--ru-noche) 18%, transparent);
+
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+
+    display: grid;
+    place-items: center;
+
+    padding: clamp(16px, 3vw, 40px);
+
+    background: var(--mv-modal-velo);
+
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+
+    animation: mv-aparecer 0.22s ease both;
+}
+
+:root[data-theme="dark"] .mv-modal-capa {
+    --mv-modal-fondo: color-mix(in srgb, var(--ru-noche) 60%, var(--ru-fondo));
+    --mv-modal-velo: color-mix(in srgb, black 62%, transparent);
+    --mv-chip-borde: color-mix(in srgb, var(--ru-malva-claro) 26%, transparent);
+}
+
+.mv-modal-capa.is-saliendo {
+    animation: mv-desaparecer 0.22s ease both;
+}
+
+.mv-modal {
+    position: relative;
+
+    width: min(1040px, 100%);
+    max-height: min(90vh, 780px);
+
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+
+    overflow: auto;
+    overscroll-behavior: contain;
+
+    border: 1px solid var(--ru-borde);
+    border-radius: 28px;
+
+    background: var(--mv-modal-fondo);
+
+    color: var(--ru-texto);
+
+    box-shadow: 0 40px 90px -40px color-mix(in srgb, black 60%, transparent);
+
+    animation: mv-entrar 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.mv-modal-capa.is-saliendo .mv-modal {
+    animation: mv-salir 0.22s ease both;
+}
+
+@keyframes mv-aparecer {
+    from { opacity: 0; }
+}
+
+@keyframes mv-desaparecer {
+    to { opacity: 0; }
+}
+
+@keyframes mv-entrar {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+}
+
+@keyframes mv-salir {
+    to {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+}
+
+.mv-modal-cerrar {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 2;
+
+    width: 44px;
+    height: 44px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 1px solid var(--ru-glass-borde);
+    border-radius: 50%;
+
+    background: var(--ru-glass-seccion);
+
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+
+    color: var(--ru-titulo);
+
+    cursor: pointer;
+
+    transition: transform 0.3s ease;
+}
+
+.mv-modal-cerrar:hover {
+    transform: rotate(90deg);
+}
+
+.mv-modal-media {
+    position: relative;
+
+    min-height: 460px;
+
+    background: var(--ru-placeholder);
+}
+
+/* En escritorio la foto no define la altura: la marca el contenido */
+.mv-modal-imagen {
+    position: absolute;
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    display: block;
+
+    object-fit: cover;
+
+    animation: mv-aparecer 0.35s ease both;
+}
+
+.mv-modal-imagen.is-agotado {
+    opacity: 0.6;
+}
+
+.mv-modal-miniaturas {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+
+    display: flex;
+    gap: 8px;
+}
+
+.mv-modal-miniatura {
+    width: 56px;
+    height: 56px;
+
+    padding: 0;
+
+    overflow: hidden;
+
+    border: 2px solid transparent;
+    border-radius: 12px;
+
+    background: none;
+
+    cursor: pointer;
+}
+
+.mv-modal-miniatura.is-activa {
+    border-color: var(--ru-crema);
+}
+
+.mv-modal-miniatura img {
+    width: 100%;
+    height: 100%;
+
+    object-fit: cover;
+}
+
+.mv-modal-cuerpo {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+
+    padding: clamp(28px, 3.2vw, 48px) clamp(22px, 3vw, 44px);
+}
+
+.mv-modal-badge {
+    padding: 6px 12px;
+
+    border: 1px solid var(--ru-borde);
+    border-radius: 999px;
+
+    background: var(--ru-glass-seccion);
+
+    color: var(--ru-titulo);
+
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.mv-modal-subcategoria {
+    color: var(--ru-etiqueta);
+
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+}
+
+.mv-modal-nombre {
+    margin: 0;
+
+    color: var(--ru-titulo);
+
+    font-family: var(--inicio-font-title);
+    font-size: clamp(1.8rem, 2.6vw, 2.6rem);
+    font-weight: 500;
+    line-height: 1.1;
+}
+
+.mv-modal-precio {
+    margin: 0;
+
+    color: var(--ru-titulo);
+
+    font-size: clamp(1.2rem, 1.5vw, 1.45rem);
+    font-weight: 700;
+}
+
+.mv-modal-descripcion {
+    margin: 0;
+
+    color: var(--ru-texto-suave);
+
+    font-size: 15px;
+    line-height: 1.65;
+}
+
+.mv-modal-grupo {
+    width: 100%;
+
+    margin: 4px 0 0;
+    padding: 0;
+
+    border: 0;
+}
+
+.mv-modal-grupo legend,
+.mv-modal-etiqueta {
+    display: block;
+
+    margin-bottom: 10px;
+    padding: 0;
+
+    color: var(--ru-texto-suave);
+
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.mv-modal-opciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.mv-chip {
+    min-width: 44px;
+    min-height: 44px;
+
+    padding: 0 16px;
+
+    border: 1px solid var(--mv-chip-borde);
+    border-radius: 999px;
+
+    background: transparent;
+
+    color: var(--ru-titulo);
+
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+}
+
+.mv-chip:not(:disabled):hover {
+    border-color: var(--ru-titulo);
+}
+
+.mv-chip.is-activo {
+    border-color: var(--ru-titulo);
+    background: var(--ru-titulo);
+
+    color: var(--mv-modal-fondo);
+}
+
+.mv-chip:disabled {
+    opacity: 0.4;
+
+    text-decoration: line-through;
+
+    cursor: not-allowed;
+}
+
+.mv-modal-cantidad-fila {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.mv-cantidad {
+    display: inline-flex;
+    align-items: center;
+
+    border: 1px solid var(--mv-chip-borde);
+    border-radius: 999px;
+}
+
+.mv-cantidad button {
+    width: 44px;
+    height: 44px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 0;
+    border-radius: 50%;
+
+    background: transparent;
+
+    color: var(--ru-titulo);
+
+    cursor: pointer;
+}
+
+.mv-cantidad button:disabled {
+    opacity: 0.35;
+
+    cursor: not-allowed;
+}
+
+.mv-cantidad output {
+    min-width: 32px;
+
+    color: var(--ru-titulo);
+
+    font-weight: 700;
+    text-align: center;
+}
+
+.mv-modal-stock {
+    color: var(--ru-texto-suave);
+
+    font-size: 13px;
+}
+
+.mv-modal-agregar {
+    width: 100%;
+
+    margin-top: auto;
+}
+
+.mv-modal-agregar:disabled {
+    opacity: 0.55;
+
+    cursor: not-allowed;
+
+    transform: none;
+}
+
+.mv-modal-cerrar:focus-visible,
+.mv-chip:focus-visible,
+.mv-cantidad button:focus-visible,
+.mv-modal-miniatura:focus-visible,
+.mv-modal-agregar:focus-visible {
+    outline: 2px solid var(--ru-malva);
+    outline-offset: 3px;
+}
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+/* Laptop: título intermedio (~50–56px) */
+@media (max-width: 1279px) {
+    .mv-titulo {
+        font-size: clamp(3.125rem, 4.6vw, 3.5rem);
+    }
+}
+
+/* Tablet y móvil: texto arriba, producto debajo y controles debajo del producto */
+@media (max-width: 1199px) {
+    .mv {
+        padding-left: var(--mv-margen);
+        padding-right: var(--mv-margen);
+    }
+
+    .mv-contenido {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+        grid-template-areas:
+            "texto"
+            "carrusel"
+            "controles";
+        row-gap: clamp(24px, 4vw, 40px);
+    }
+
+    /* Bloque de texto centrado en la pantalla, con ancho máximo de lectura */
+    .mv-contenido {
+        --mv-texto-ancho: min(100%, 600px);
+    }
+
+    .mv-texto {
+        align-self: start;
+    }
+
+    /* Controles centrados (debajo del producto) */
+    .mv-controles {
+        justify-content: center;
+
+        width: auto;
+
+        margin-top: 0;
+    }
+
+    .mv-tarjeta {
+        width: min(100%, 560px, calc((85svh - 210px) * 0.8));
+    }
+}
+
+/* Tablet: título ~46–52px */
+@media (max-width: 1023px) {
+    .mv-titulo {
+        font-size: clamp(2.875rem, 5.5vw, 3.25rem);
+    }
+}
+
+@media (max-width: 767px) {
+    /* Texto a todo el ancho (con los márgenes de la sección) */
+    .mv-contenido {
+        --mv-texto-ancho: 100%;
+    }
+
+    /* Título ~36–40px y párrafo ~16px */
+    .mv-titulo {
+        font-size: clamp(2.25rem, 10vw, 2.5rem);
+    }
+
+    .mv .mv-parrafo {
+        font-size: 16px;
+    }
+
+    .mv-destellos--inf {
+        display: none;
+    }
+
+    /* En pantallas angostas la carta de atrás no se asoma */
+    .mv-slide.is-siguiente {
+        opacity: 0;
+    }
+
+    .mv-tarjeta {
+        width: 100%;
+    }
+
+    .mv-accion {
+        flex: 1 1 0;
+    }
+
+    /* Vista rápida como hoja inferior casi a pantalla completa */
+    .mv-modal-capa {
+        place-items: end stretch;
+
+        padding: 0;
+    }
+
+    .mv-modal {
+        width: 100%;
+        max-height: 94vh;
+
+        grid-template-columns: minmax(0, 1fr);
+
+        border-radius: 24px 24px 0 0;
+
+        animation-name: mv-subir;
+    }
+
+    .mv-modal-capa.is-saliendo .mv-modal {
+        animation-name: mv-bajar;
+    }
+
+    .mv-modal-media {
+        min-height: 0;
+    }
+
+    .mv-modal-imagen {
+        position: static;
+
+        height: auto;
+
+        aspect-ratio: 4 / 3;
+    }
+
+    /* El botón de agregar queda siempre visible al final de la hoja */
+    .mv-modal-agregar {
+        position: sticky;
+        bottom: 14px;
+
+        box-shadow: 0 14px 30px -12px color-mix(in srgb, black 55%, transparent);
+    }
+
+    @keyframes mv-subir {
+        from {
+            transform: translateY(100%);
+        }
+    }
+
+    @keyframes mv-bajar {
+        to {
+            transform: translateY(100%);
+        }
+    }
+}
+
+/* Movimiento reducido: sin autoplay (la barra no se anima), sin desplazamientos ni zoom */
+@media (prefers-reduced-motion: reduce) {
+    .mv-slide,
+    .mv-slide.is-saliendo,
+    .mv-slide.is-siguiente {
+        transform: none;
+    }
+
+    .mv-slide.is-siguiente {
+        opacity: 0;
+    }
+
+    .mv-slide {
+        transition: opacity 0.2s ease;
+    }
+
+    .mv-imagen,
+    .mv-accion,
+    .mv-flecha,
+    .mv-pausa {
+        transition: none;
+    }
+
+    .mv-tarjeta:hover .mv-imagen {
+        transform: none;
+    }
+
+    .mv-modal-capa,
+    .mv-modal,
+    .mv-modal-imagen,
+    .mv-esqueleto-imagen,
+    .mv-esqueleto-linea,
+    .mv-girar,
+    .mv-punto-progreso {
+        animation: none;
+    }
+}

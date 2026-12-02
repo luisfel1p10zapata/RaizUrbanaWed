@@ -426,6 +426,140 @@
 }
 
 /* ==================================================================
+   5.1 BÚSQUEDA + FILTROS + BOTÓN EN UNA SOLA LÍNEA
+   Solo cambia el ancho y la distribución (los inputs, selects y el botón
+   conservan sus estilos): búsqueda a la izquierda, filtros en el medio y
+   "Registrar producción" a la derecha. Las etiquetas pasan encima de su campo.
+   ================================================================== */
+
+.ru-produccion-root .ru-filters-card.ru-filters-toolbar {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.ru-produccion-root .ru-toolbar-row--con-filtros {
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: 12px;
+}
+
+/* Barra de búsqueda más angosta */
+.ru-produccion-root .ru-toolbar-row--con-filtros .ru-toolbar-search {
+  flex: 1 1 180px;
+  min-width: 170px;
+  max-width: 300px;
+}
+
+.ru-produccion-root .ru-toolbar-filters {
+  position: relative;
+
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+/* Etiqueta encima de su campo */
+.ru-produccion-root .ru-toolbar-filters .produccion-filter-group {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+/* Rango de fechas: "desde" y "hasta" lado a lado, cada uno con su etiqueta encima */
+.ru-produccion-root .ru-toolbar-filters .produccion-filter-dates {
+  display: grid;
+  grid-template-rows: auto auto;
+  grid-auto-flow: column;
+  column-gap: 8px;
+  row-gap: 3px;
+}
+
+/* El empleado más largo no ensancha la fila */
+.ru-produccion-root .ru-toolbar-filters #filtro-empleado {
+  max-width: 170px;
+}
+
+.ru-produccion-root .ru-toolbar-filters .produccion-clear-filters {
+  align-self: flex-end;
+
+  height: 32px;
+}
+
+/* El aviso de fechas queda debajo de los filtros, sin mover la fila */
+.ru-produccion-root .ru-toolbar-filters .produccion-filter-error {
+  position: absolute;
+  top: 100%;
+  left: 0;
+
+  width: auto;
+  margin-top: 4px;
+
+  white-space: nowrap;
+}
+
+.ru-produccion-root .ru-toolbar-row--con-filtros .ru-toolbar-action {
+  margin-left: auto;
+}
+
+/* Pantallas donde no cabe en una línea: la búsqueda arriba a ancho completo;
+   filtros y botón debajo */
+@media (max-width: 1365px) {
+  .ru-produccion-root .ru-toolbar-row--con-filtros {
+    row-gap: 12px;
+  }
+
+  .ru-produccion-root .ru-toolbar-row--con-filtros .ru-toolbar-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .ru-produccion-root .ru-toolbar-filters {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+  }
+}
+
+/* Móvil: cada filtro a ancho completo y el botón al final */
+@media (max-width: 768px) {
+  .ru-produccion-root .ru-toolbar-row--con-filtros,
+  .ru-produccion-root .ru-toolbar-filters {
+    align-items: stretch;
+  }
+
+  .ru-produccion-root .ru-toolbar-row--con-filtros .ru-toolbar-search {
+    width: 100%;
+    max-width: none;
+  }
+
+  .ru-produccion-root .ru-toolbar-filters,
+  .ru-produccion-root .ru-toolbar-filters .produccion-filter-group,
+  .ru-produccion-root .ru-toolbar-row--con-filtros .ru-toolbar-action {
+    flex: 1 1 100%;
+  }
+
+  .ru-produccion-root .ru-toolbar-filters .produccion-filter-dates {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ru-produccion-root .ru-toolbar-filters #filtro-empleado {
+    max-width: none;
+  }
+
+  /* Con la etiqueta encima, el campo ocupa el ancho (no el alto) disponible */
+  .ru-produccion-root .ru-toolbar-filters .produccion-filter-select,
+  .ru-produccion-root .ru-toolbar-filters .produccion-filter-date {
+    flex: none;
+    width: 100%;
+  }
+
+  .ru-produccion-root .ru-toolbar-filters .produccion-filter-error {
+    position: static;
+    white-space: normal;
+  }
+}
+
+/* ==================================================================
    6. TABLA ADAPTATIVA (TableGlobal estilizada y sin hueco inferior)
    ================================================================== */
 .ru-v-table-slot {

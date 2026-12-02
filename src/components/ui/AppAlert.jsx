@@ -15,6 +15,7 @@ import '../../styles/AppAlert.css';
  * @param {string} message - Descripción o detalle de la alerta
  * @param {function} onClose - Función al cerrar o expirar la alerta
  * @param {number} duration - Duración en milisegundos (por defecto 3800ms)
+ * @param {{label: string, onClick: function}} [action] - Acción opcional (p. ej. "Ver carrito")
  */
 export default function AppAlert({
   type = 'success',
@@ -22,6 +23,7 @@ export default function AppAlert({
   message,
   onClose,
   duration = 3800,
+  action = null,
 }) {
   // Normalización del tipo
   const normType = (() => {
@@ -72,6 +74,17 @@ export default function AppAlert({
       <div className="app-alert-body">
         {finalTitle && <strong className="app-alert-title">{finalTitle}</strong>}
         {message && <span className="app-alert-text">{message}</span>}
+
+        {/* Acción opcional (no cambia las alertas que no la usan) */}
+        {action?.label && (
+          <button
+            type="button"
+            className="app-alert-action"
+            onClick={action.onClick}
+          >
+            {action.label}
+          </button>
+        )}
       </div>
 
       {onClose && (

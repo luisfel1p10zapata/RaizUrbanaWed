@@ -1,26 +1,13 @@
-import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
-  BadgeCheck,
-  CreditCard,
   Gem,
   Heart,
-  HeartHandshake,
-  Info,
-  PackageCheck,
-  PenTool,
-  Scissors,
-  Search,
-  ShieldCheck,
   Shirt,
-  ShoppingCart,
 } from 'lucide-react';
 
 import useIdioma from '../../../../hooks/useIdioma';
 import Destellos from './Destellos';
-
-const ICONOS_PASOS = [Search, ShoppingCart, CreditCard, PackageCheck];
-const ICONOS_POR_QUE = [BadgeCheck, PenTool, HeartHandshake, ShieldCheck];
+import HighlightCard from './HighlightCard';
+import OndasFondo from './OndasFondo';
 
 /* ---------------------------------------------------------
    1. Quiénes somos
@@ -168,136 +155,50 @@ export const QuienesSomos = () => {
 export const LineasProducto = () => {
   const { t } = useIdioma();
 
+  // Mismo filtro por URL que "Nuestras categorías" (/catalogo?categoria=<clave>)
   const lineas = [
-    { clave: 'seleccionada', Icono: Shirt },
-    { clave: 'hechoAMano', Icono: Scissors },
+    { clave: 'seleccionada', Icono: Shirt, categoria: 'ropa' },
+    { clave: 'hechoAMano', Icono: Gem, categoria: 'accesorios' },
   ];
 
   return (
-    <section className="inicio-seccion inicio-lineas" aria-labelledby="inicio-lineas-titulo">
-      <div className="inicio-seccion-encabezado" data-revelar>
-        <span className="inicio-etiqueta">{t('lineas.etiqueta')}</span>
-        <h2 id="inicio-lineas-titulo" className="inicio-seccion-titulo">
-          {t('lineas.titulo')}
-        </h2>
+    <section
+      className="inicio-seccion inicio-seccion--ondas inicio-lineas"
+      aria-labelledby="inicio-lineas-titulo"
+    >
+      <OndasFondo />
+
+      <div className="inicio-ondas-contenido">
+        <div className="inicio-seccion-encabezado" data-revelar>
+          <span className="inicio-etiqueta">{t('lineas.etiqueta')}</span>
+          <h2 id="inicio-lineas-titulo" className="inicio-seccion-titulo">
+            {t('lineas.titulo')}
+          </h2>
+        </div>
+
+        <ul className="inicio-lineas-grid">
+          {lineas.map(({ clave, Icono, categoria }, indice) => {
+            const titulo = t(`lineas.${clave}.titulo`);
+
+            return (
+              <li
+                key={clave}
+                className={`inicio-lineas-item inicio-lineas-item--${indice + 1}`}
+                data-revelar
+              >
+                <HighlightCard
+                  to={`/catalogo?categoria=${categoria}`}
+                  ariaLabel={`${t('categorias.verColeccion')}: ${titulo}`}
+                  Icono={Icono}
+                  titulo={titulo}
+                  texto={t(`lineas.${clave}.texto`)}
+                  accion={t('categorias.verColeccion')}
+                />
+              </li>
+            );
+          })}
+        </ul>
       </div>
-
-      <div className="inicio-lineas-grid">
-        {lineas.map(({ clave, Icono }, indice) => (
-          <article
-            key={clave}
-            className={`inicio-glass inicio-linea inicio-linea--${clave}`}
-            data-revelar
-            style={{ '--retraso-revelar': `${indice * 0.12}s` }}
-          >
-            <span className="inicio-icono-circulo" aria-hidden="true">
-              <Icono size={26} strokeWidth={1.5} />
-            </span>
-
-            <h3>{t(`lineas.${clave}.titulo`)}</h3>
-            <p>{t(`lineas.${clave}.texto`)}</p>
-
-            <ul className="inicio-chips">
-              {t(`lineas.${clave}.etiquetas`).map((etiqueta) => (
-                <li key={etiqueta}>{etiqueta}</li>
-              ))}
-            </ul>
-
-            <Link to="/catalogo" className="inicio-enlace-flecha">
-              {t('lineas.explorar')}
-              <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-};
-
-/* ---------------------------------------------------------
-   3. Cómo comprar
---------------------------------------------------------- */
-export const ComoComprar = () => {
-  const { t } = useIdioma();
-  const pasos = t('comoComprar.pasos');
-
-  return (
-    <section className="inicio-seccion inicio-pasos-seccion" aria-labelledby="inicio-pasos-titulo">
-      <div className="inicio-seccion-encabezado" data-revelar>
-        <span className="inicio-etiqueta">{t('comoComprar.etiqueta')}</span>
-        <h2 id="inicio-pasos-titulo" className="inicio-seccion-titulo">
-          {t('comoComprar.titulo')}
-        </h2>
-      </div>
-
-      <ol className="inicio-pasos">
-        {pasos.map((paso, indice) => {
-          const Icono = ICONOS_PASOS[indice];
-
-          return (
-            <li
-              key={paso.titulo}
-              className="inicio-paso"
-              data-revelar
-              style={{ '--retraso-revelar': `${indice * 0.1}s` }}
-            >
-              <span className="inicio-paso-numero">
-                {t('comoComprar.paso')} {indice + 1}
-              </span>
-              <span className="inicio-icono-circulo" aria-hidden="true">
-                <Icono size={24} strokeWidth={1.6} />
-              </span>
-              <h3>{paso.titulo}</h3>
-              <p>{paso.texto}</p>
-            </li>
-          );
-        })}
-      </ol>
-
-      <p className="inicio-pasos-nota" data-revelar>
-        <Info size={16} aria-hidden="true" />
-        {t('comoComprar.nota')}
-      </p>
-    </section>
-  );
-};
-
-/* ---------------------------------------------------------
-   5. Por qué elegirnos
---------------------------------------------------------- */
-export const PorQueElegirnos = () => {
-  const { t } = useIdioma();
-  const items = t('porQue.items');
-
-  return (
-    <section className="inicio-seccion inicio-porque" aria-labelledby="inicio-porque-titulo">
-      <div className="inicio-seccion-encabezado" data-revelar>
-        <span className="inicio-etiqueta">{t('porQue.etiqueta')}</span>
-        <h2 id="inicio-porque-titulo" className="inicio-seccion-titulo">
-          {t('porQue.titulo')}
-        </h2>
-      </div>
-
-      <ul className="inicio-porque-grid">
-        {items.map((item, indice) => {
-          const Icono = ICONOS_POR_QUE[indice];
-
-          return (
-            <li
-              key={item.titulo}
-              className="inicio-glass inicio-porque-item"
-              data-revelar
-              style={{ '--retraso-revelar': `${indice * 0.08}s` }}
-            >
-              <span className="inicio-icono-circulo" aria-hidden="true">
-                <Icono size={24} strokeWidth={1.6} />
-              </span>
-              <h3>{item.titulo}</h3>
-              <p>{item.texto}</p>
-            </li>
-          );
-        })}
-      </ul>
     </section>
   );
 };

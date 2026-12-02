@@ -438,11 +438,49 @@
 /* ==================================================================
    7. CELDAS Y PROPORCIONES DE COLUMNAS (ROLES)
    ================================================================== */
-.ru-roles-root .ru-r-col-id        { width: 75px; }
-.ru-roles-root .ru-r-col-nombre    { width: 180px; }
+.ru-roles-root .ru-r-col-id        { width: 70px; }
+.ru-roles-root .ru-r-col-nombre    { width: 24%; }
 .ru-roles-root .ru-r-col-desc      { width: auto; }
-.ru-roles-root .ru-r-col-estado    { width: 120px; }
+.ru-roles-root .ru-r-col-estado    { width: 140px; }
 .ru-roles-root .ru-r-col-acciones  { width: 130px; }
+
+/* Sin textos cortados con "...":
+   - Encabezados completos (pueden partirse en 2 líneas si hiciera falta).
+   - Nombre y descripción: hasta 2 líneas con salto normal (el title tiene el texto completo).
+   - Estado: el badge siempre completo en una sola línea. */
+.ru-roles-root .produccion-table-card .produccion-table thead th {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.25;
+}
+
+.ru-roles-root .produccion-table-card .produccion-table tbody td.ru-r-col-nombre,
+.ru-roles-root .produccion-table-card .produccion-table tbody td.ru-r-col-desc {
+  white-space: normal;
+  text-overflow: clip;
+}
+
+.ru-roles-root td.ru-r-col-nombre .roles-name-title,
+.ru-roles-root td.ru-r-col-desc .roles-name-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
+.ru-roles-root .produccion-table-card .produccion-table tbody td.ru-r-col-estado {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.ru-roles-root td.ru-r-col-estado .badge,
+.ru-roles-root td.ru-r-col-estado .ru-badge {
+  white-space: nowrap;
+}
 
 /* Chip de ID unificado con Ventas */
 .ru-v-code-pill {

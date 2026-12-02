@@ -205,7 +205,7 @@ export default function Roles() {
         header: 'ID',
         accessor: 'id',
         className: 'ru-r-col-id',
-        width: '75px',
+        width: '70px',
         render: (row) => (
           <span className="ru-v-code-pill" title={`ID: ${row.id}`}>
             #{row.id}
@@ -216,7 +216,7 @@ export default function Roles() {
         header: 'Nombre',
         accessor: 'nombre',
         className: 'ru-r-col-nombre',
-        width: '180px',
+        width: '24%',
         render: (row) => (
           <div className="ru-r-name-cell">
             <strong className="roles-name-title" title={row.nombre}>
@@ -241,7 +241,8 @@ export default function Roles() {
         header: 'Estado',
         accessor: 'estado',
         className: 'ru-r-col-estado',
-        width: '120px',
+        // Ancho suficiente para "● Inactivo" completo en una línea
+        width: '140px',
         render: (row) => {
           const esAdmin = row.id === 1 || (row.nombre || '').toLowerCase() === 'administrador';
           const badge = (
@@ -343,7 +344,7 @@ export default function Roles() {
 
         {/* Barra unificada: Buscador + Botón Registrar Rol */}
         <FiltrarBuscarGlobal
-          searchPlaceholder="Buscar por nombre, descripción, estado o ID..."
+          searchPlaceholder="Ingrese un término de búsqueda"
           searchValue={search}
           onSearchChange={setSearch}
           action={

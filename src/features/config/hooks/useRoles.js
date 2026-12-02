@@ -8,6 +8,7 @@ import {
   cambiarEstadoRol,
   eliminarRol,
 } from '../services/rolesService';
+import { coincideBusqueda, normalizarBusqueda } from '../../../utils/busquedaTabla';
 
 export default function useRoles(initialPageSize = 6) {
   const [roles, setRoles] = useState([]);
@@ -137,43 +138,24 @@ export default function useRoles(initialPageSize = 6) {
 
   // Filtro por búsqueda y por estado
   const filteredRoles = useMemo(() => {
-    const rawQ = search.trim();
-    // Normalizar texto quitando acentos y a minúsculas
-    const normalizeText = (txt) =>
-      String(txt || '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase();
-
-    const q = normalizeText(rawQ);
+    const q = normalizarBusqueda(search);
 
     return normalizedRoles.filter((r) => {
       let matchesSearch = true;
 
       if (q) {
-        const nombreNorm = normalizeText(r.nombre);
-        const descNorm = normalizeText(r.descripcion);
-        const idStr = String(r.id);
+        // Columnas visibles tal como se muestran: "#ID", nombre y descripción
+        const coincideColumnas = coincideBusqueda(q, [`#${r.id}`, r.nombre, r.descripcion]);
 
-        // Comprobación de estado por texto exacto o parcial
-        // Si el término es exactamente "activo" -> solo r.estado === true
-        // Si el término empieza por "inac" o contiene "inactiv" -> solo r.estado === false
-        let matchesEstado = false;
-        if (q === 'activo') {
-          matchesEstado = r.estado === true;
-        } else if (
-          q === 'inactivo' ||
-          q.startsWith('inac') ||
-          'inactivo'.startsWith(q)
-        ) {
-          matchesEstado = r.estado === false;
-        }
+        // Estado con su texto visible ("Activo" / "Inactivo"). Como "activo" está
+        // contenido en "inactivo", el término exacto "activo(s)" solo trae los activos.
+        const textoEstado = r.estado ? 'Activo' : 'Inactivo';
+        const coincideEstado =
+          q === 'activo' || q === 'activos'
+            ? r.estado === true
+            : coincideBusqueda(q, [textoEstado]);
 
-        matchesSearch =
-          matchesEstado ||
-          nombreNorm.includes(q) ||
-          descNorm.includes(q) ||
-          idStr.includes(q);
+        matchesSearch = coincideColumnas || coincideEstado;
       }
 
       const matchesStatus =

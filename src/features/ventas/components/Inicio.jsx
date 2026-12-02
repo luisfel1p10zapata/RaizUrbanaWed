@@ -5,18 +5,16 @@ import './Inicio.css';
 import useRevelarAlScroll from '../../../hooks/useRevelarAlScroll';
 import HeroInicio from './inicio/HeroInicio';
 import CategoriasInicio from './inicio/CategoriasInicio';
-import {
-  ComoComprar,
-  LineasProducto,
-  PorQueElegirnos,
-  QuienesSomos,
-} from './inicio/SeccionesInicio';
+import ComoComprar from './inicio/ComoComprar';
+import MasVendidos from './inicio/MasVendidos';
+import PorQueElegirnos from './inicio/PorQueElegirnos';
+import { LineasProducto, QuienesSomos } from './inicio/SeccionesInicio';
 import FooterInicio from './inicio/FooterInicio';
 
 /**
  * Landing pública de Raíz Urbana (/inicio).
  * Hero → Nuestras categorías → Quiénes somos → Líneas de producto →
- * Cómo comprar → Por qué elegirnos → Footer.
+ * Lo más vendido → Cómo comprar → Por qué elegirnos → Footer.
  */
 const Inicio = () => {
   const refPagina = useRef(null);
@@ -30,14 +28,19 @@ const Inicio = () => {
 
       <CategoriasInicio />
 
-      {/* Va a todo el ancho, por eso queda fuera de .inicio-contenido */}
       <QuienesSomos />
 
-      <div className="inicio-contenido">
-        <LineasProducto />
-        <ComoComprar />
-        <PorQueElegirnos />
-      </div>
+      {/* Todo el ancho: lleva las mismas ondas de fondo que "Nuestras categorías" */}
+      <LineasProducto />
+
+      {/* Carrusel de productos con vista rápida y agregar al carrito */}
+      <MasVendidos />
+
+      {/* Todo el ancho, con las mismas ondas: acordeón de pasos + panel visual */}
+      <ComoComprar />
+
+      {/* Última sección: fondo de "Quiénes somos", modelo y 4 tarjetas */}
+      <PorQueElegirnos />
 
       <FooterInicio />
     </main>
