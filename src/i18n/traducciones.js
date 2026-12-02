@@ -110,6 +110,52 @@ export const traducciones = {
       },
     },
 
+    masVendidos: {
+      etiqueta: 'LO MÁS VENDIDO',
+      tituloLinea1: 'Favoritos de',
+      tituloDestacado: 'nuestra comunidad',
+      texto:
+        'Las piezas que más eligen nuestros clientes: ropa con carácter y accesorios que completan tu estilo. Míralas de cerca y agrégalas a tu carrito sin salir de aquí.',
+      carrusel: 'Productos más vendidos',
+      anterior: 'Producto anterior',
+      siguiente: 'Producto siguiente',
+      productoDe: 'Producto {actual} de {total}',
+      ver: 'Ver',
+      verDetalle: 'Ver detalle de {nombre}',
+      agregarCarrito: 'Agregar al carrito',
+      agregarAria: 'Agregar {nombre} al carrito',
+      pausar: 'Pausar el avance automático',
+      reproducir: 'Reanudar el avance automático',
+      agregando: 'Agregando…',
+      agregado: 'Agregado',
+      agotado: 'Agotado',
+      error: 'No pudimos cargar los productos más vendidos. Intenta de nuevo en unos minutos.',
+      reintentar: 'Reintentar',
+      publicos: { Hombre: 'Hombre', Mujer: 'Mujer', Niño: 'Niño', Niña: 'Niña', Unisex: 'Unisex' },
+      grupos: { ROPA: 'Ropa', ACCESORIO: 'Accesorio' },
+      modal: {
+        cerrar: 'Cerrar vista rápida',
+        imagen: 'Imagen {numero} de {nombre}',
+        color: 'Color',
+        talla: 'Talla',
+        cantidad: 'Cantidad',
+        menos: 'Disminuir cantidad',
+        mas: 'Aumentar cantidad',
+        disponibles: '{stock} disponibles',
+        agregarCarrito: 'Agregar al carrito',
+        verCatalogo: 'Ver en el catálogo',
+      },
+      aviso: {
+        agregadoTitulo: '¡Añadido al carrito!',
+        agregadoTexto: '{nombre} · {variante} (x{cantidad})',
+        ajustadoTexto: '{nombre} · Se ajustó al stock máximo disponible ({cantidad} und.)',
+        verCarrito: 'Ver carrito',
+        errorTitulo: 'No se pudo agregar',
+        errorTexto: 'Verifica el inventario disponible e inténtalo de nuevo.',
+        agotadoTexto: 'Este producto está agotado por ahora.',
+      },
+    },
+
     comoComprar: {
       etiqueta: 'CÓMO COMPRAR',
       titulo: 'Comprar es así de fácil',
@@ -118,18 +164,22 @@ export const traducciones = {
         {
           titulo: 'Explora el catálogo',
           texto: 'Encuentra la prenda o el accesorio que va con tu estilo.',
+          alt: 'Mujer revisando el catálogo en su celular junto a un perchero con ropa',
         },
         {
           titulo: 'Agrega al carrito',
           texto: 'Elige talla y color, y guarda tus productos en el carrito.',
+          alt: 'Prendas dobladas, gorra y gafas junto a una bolsa de compra',
         },
         {
           titulo: 'Paga de forma segura',
           texto: 'Confirma tu compra con un método de pago seguro.',
+          alt: 'Persona pagando con tarjeta desde el celular frente a un portátil',
         },
         {
           titulo: 'Recibe tu pedido',
           texto: 'Te avisamos cómo va tu pedido hasta que llegue a tus manos.',
+          alt: 'Caja de pedido de Raíz Urbana abierta con un suéter y una tarjeta de agradecimiento',
         },
       ],
       paso: 'Paso',
@@ -152,7 +202,10 @@ export const traducciones = {
 
     porQue: {
       etiqueta: 'POR QUÉ ELEGIRNOS',
-      titulo: 'Lo que nos hace diferentes',
+      tituloLinea1: 'Lo que nos hace',
+      tituloDestacado: 'diferentes',
+      texto: 'En Raíz Urbana combinamos estilo, calidad y compromiso para ofrecerte una experiencia única.',
+      altModelo: 'Modelo sentada con buzo negro y jeans anchos, apoyando el rostro en la mano',
       items: [
         {
           titulo: 'Calidad',
@@ -195,8 +248,6 @@ export const traducciones = {
       catalogo: 'Catálogo',
       carrito: 'Carrito',
       licencias: 'Licencias',
-      terminos: 'Términos',
-      politicas: 'Políticas',
       contacto: 'CONTACTO',
       siguenos: 'SÍGUENOS',
       derechos: '© 2026 Raíz Urbana. Todos los derechos reservados.',
@@ -307,6 +358,52 @@ export const traducciones = {
       },
     },
 
+    masVendidos: {
+      etiqueta: 'BEST SELLERS',
+      tituloLinea1: 'Favorites of',
+      tituloDestacado: 'our community',
+      texto:
+        'The pieces our customers choose the most: clothing with character and accessories that complete your style. Take a closer look and add them to your cart without leaving this page.',
+      carrusel: 'Best-selling products',
+      anterior: 'Previous product',
+      siguiente: 'Next product',
+      productoDe: 'Product {actual} of {total}',
+      ver: 'View',
+      verDetalle: 'View details of {nombre}',
+      agregarCarrito: 'Add to cart',
+      agregarAria: 'Add {nombre} to cart',
+      pausar: 'Pause autoplay',
+      reproducir: 'Resume autoplay',
+      agregando: 'Adding…',
+      agregado: 'Added',
+      agotado: 'Sold out',
+      error: 'We could not load the best-selling products. Please try again in a few minutes.',
+      reintentar: 'Try again',
+      publicos: { Hombre: 'Men', Mujer: 'Women', Niño: 'Boys', Niña: 'Girls', Unisex: 'Unisex' },
+      grupos: { ROPA: 'Clothing', ACCESORIO: 'Accessory' },
+      modal: {
+        cerrar: 'Close quick view',
+        imagen: 'Image {numero} of {nombre}',
+        color: 'Color',
+        talla: 'Size',
+        cantidad: 'Quantity',
+        menos: 'Decrease quantity',
+        mas: 'Increase quantity',
+        disponibles: '{stock} available',
+        agregarCarrito: 'Add to cart',
+        verCatalogo: 'View in catalog',
+      },
+      aviso: {
+        agregadoTitulo: 'Added to cart!',
+        agregadoTexto: '{nombre} · {variante} (x{cantidad})',
+        ajustadoTexto: '{nombre} · Adjusted to the maximum stock available ({cantidad} units)',
+        verCarrito: 'View cart',
+        errorTitulo: 'Could not add it',
+        errorTexto: 'Check the available stock and try again.',
+        agotadoTexto: 'This product is sold out for now.',
+      },
+    },
+
     comoComprar: {
       etiqueta: 'HOW TO BUY',
       titulo: 'Shopping is this easy',
@@ -315,18 +412,22 @@ export const traducciones = {
         {
           titulo: 'Browse the catalog',
           texto: 'Find the piece or accessory that matches your style.',
+          alt: 'Woman browsing the catalog on her phone next to a clothing rack',
         },
         {
           titulo: 'Add to cart',
           texto: 'Choose size and color, and save your products in the cart.',
+          alt: 'Folded clothes, a cap and sunglasses next to a shopping bag',
         },
         {
           titulo: 'Pay securely',
           texto: 'Confirm your purchase with a secure payment method.',
+          alt: 'Person paying with a card on their phone in front of a laptop',
         },
         {
           titulo: 'Get your order',
           texto: 'We keep you posted on your order until it reaches you.',
+          alt: 'Open Raíz Urbana order box with a sweater and a thank-you card',
         },
       ],
       paso: 'Step',
@@ -349,7 +450,10 @@ export const traducciones = {
 
     porQue: {
       etiqueta: 'WHY CHOOSE US',
-      titulo: 'What makes us different',
+      tituloLinea1: 'What makes us',
+      tituloDestacado: 'different',
+      texto: 'At Raíz Urbana we combine style, quality and commitment to offer you a unique experience.',
+      altModelo: 'Seated model in a black hoodie and wide jeans, resting her face on her hand',
       items: [
         {
           titulo: 'Quality',
@@ -392,8 +496,6 @@ export const traducciones = {
       catalogo: 'Catalog',
       carrito: 'Cart',
       licencias: 'Licenses',
-      terminos: 'Terms',
-      politicas: 'Policies',
       contacto: 'CONTACT',
       siguenos: 'FOLLOW US',
       derechos: '© 2026 Raíz Urbana. All rights reserved.',

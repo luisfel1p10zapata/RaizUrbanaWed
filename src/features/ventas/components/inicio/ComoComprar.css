@@ -1,0 +1,485 @@
+/* =========================================================
+   CÓMO COMPRAR (acordeón de pasos + panel visual)
+   Usa las ondas de fondo compartidas (.inicio-seccion--ondas) y los
+   tokens de la landing (Inicio.css). Todo con prefijo .comprar-.
+========================================================= */
+
+.comprar {
+    /* Colores del acordeón (modo claro) */
+    --comprar-texto: var(--ru-noche);
+    --comprar-numero: var(--ru-malva);
+    --comprar-linea: color-mix(in srgb, var(--ru-malva) 30%, transparent);
+    --comprar-signo: var(--ru-noche);
+    --comprar-descripcion: color-mix(in srgb, var(--ru-noche) 76%, transparent);
+    --comprar-foco: var(--ru-malva);
+
+    /* Columna del número y separación: la descripción se alinea con el título */
+    --comprar-numero-ancho: clamp(24px, 2vw, 36px);
+    --comprar-separacion: clamp(16px, 1.6vw, 28px);
+
+    /* Panel visual (modo claro) */
+    --comprar-visual-desde: var(--ru-crema);
+    --comprar-visual-hasta: color-mix(in srgb, var(--ru-malva-claro) 58%, var(--ru-crema));
+    --comprar-visual-borde: color-mix(in srgb, var(--ru-malva) 26%, transparent);
+    /* Velo sobre la foto: malva y azul noche con baja opacidad */
+    --comprar-velo-arriba: color-mix(in srgb, var(--ru-malva) 14%, transparent);
+    --comprar-velo-abajo: color-mix(in srgb, var(--ru-noche) 30%, transparent);
+    --comprar-destello: color-mix(in srgb, white 85%, transparent);
+    --comprar-sombra: 0 30px 60px -32px color-mix(in srgb, var(--ru-noche) 50%, transparent);
+}
+
+:root[data-theme="dark"] .comprar {
+    --comprar-texto: var(--ru-titulo);
+    --comprar-numero: color-mix(in srgb, var(--ru-malva-claro) 75%, transparent);
+    --comprar-linea: color-mix(in srgb, var(--ru-malva-claro) 22%, transparent);
+    --comprar-signo: var(--ru-titulo);
+    --comprar-descripcion: var(--ru-texto-suave);
+    --comprar-foco: var(--ru-malva-claro);
+
+    --comprar-visual-desde: var(--ru-noche);
+    --comprar-visual-hasta: color-mix(in srgb, var(--ru-malva) 42%, var(--ru-noche));
+    --comprar-visual-borde: color-mix(in srgb, var(--ru-malva-claro) 22%, transparent);
+    --comprar-velo-arriba: color-mix(in srgb, var(--ru-malva) 18%, transparent);
+    --comprar-velo-abajo: color-mix(in srgb, var(--ru-noche) 46%, transparent);
+    --comprar-destello: color-mix(in srgb, var(--ru-etiqueta) 90%, transparent);
+    --comprar-sombra: 0 30px 64px -30px color-mix(in srgb, black 75%, transparent);
+}
+
+/* Fundido inferior: las ondas se desvanecen hacia "Por qué elegirnos" (ocupa solo el padding) */
+.comprar::after {
+    content: '';
+
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: -1;
+
+    height: clamp(64px, 7vw, 136px);
+
+    background: linear-gradient(to top, var(--ru-ondas-fondo), transparent);
+
+    pointer-events: none;
+}
+
+/* El título ocupa una sola línea en escritorio, como en "Nuestras categorías" */
+.comprar .inicio-seccion-encabezado {
+    max-width: none;
+}
+
+/* Degradado superior: las ondas empiezan sin corte */
+.comprar::before {
+    content: '';
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: -1;
+
+    height: clamp(60px, 8vw, 140px);
+
+    background: linear-gradient(to bottom, var(--ru-ondas-fondo), transparent);
+
+    pointer-events: none;
+}
+
+/* =========================================================
+   DISTRIBUCIÓN: acordeón (izquierda) + panel visual (derecha)
+========================================================= */
+
+.comprar-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+    gap: clamp(32px, 5vw, 104px);
+}
+
+.comprar-columna {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(28px, 2.6vw, 44px);
+}
+
+/* Entrada escalonada al hacer scroll (useRevelarAlScroll):
+   encabezado → pasos → nota y botón → panel visual */
+.comprar-entrada--1 { --retraso-revelar: 0.1s; }
+.comprar-entrada--2 { --retraso-revelar: 0.18s; }
+.comprar-entrada--3 { --retraso-revelar: 0.26s; }
+.comprar-entrada--4 { --retraso-revelar: 0.34s; }
+
+.comprar-pie {
+    --retraso-revelar: 0.42s;
+}
+
+.comprar-visual-entrada {
+    --retraso-revelar: 0.5s;
+
+    display: flex;
+}
+
+/* =========================================================
+   ACORDEÓN
+========================================================= */
+
+.comprar-acordeon {
+    margin: 0;
+    padding: 0;
+
+    list-style: none;
+
+    border-top: 1px solid var(--comprar-linea);
+
+    transition: border-color 0.4s ease;
+}
+
+.comprar-entrada {
+    border-bottom: 1px solid var(--comprar-linea);
+
+    transition: border-color 0.4s ease;
+}
+
+/* Cerrado: más tenue; un poco más visible en hover; abierto: opacidad completa */
+.comprar-item {
+    opacity: 0.45;
+
+    transition: opacity 0.4s ease;
+}
+
+.comprar-item:hover {
+    opacity: 0.7;
+}
+
+.comprar-item.is-open,
+.comprar-item:focus-within {
+    opacity: 1;
+}
+
+.comprar-item-encabezado {
+    margin: 0;
+}
+
+.comprar-item-boton {
+    width: 100%;
+
+    display: grid;
+    grid-template-columns: var(--comprar-numero-ancho) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--comprar-separacion);
+
+    padding: clamp(18px, 1.7vw, 28px) 0;
+
+    border: none;
+    background: none;
+
+    color: var(--comprar-texto);
+
+    font: inherit;
+    text-align: left;
+
+    cursor: pointer;
+
+    transition: color 0.4s ease;
+}
+
+.comprar-item-boton:focus-visible {
+    outline: 2px solid var(--comprar-foco);
+    outline-offset: 4px;
+
+    border-radius: 6px;
+}
+
+.comprar-item-numero {
+    color: var(--comprar-numero);
+
+    font-size: clamp(12px, 0.8vw, 15px);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+
+    transition: color 0.4s ease;
+}
+
+.comprar-item-titulo {
+    font-family: var(--inicio-font-title);
+    font-size: clamp(1.35rem, 1.9vw, 2.35rem);
+    font-weight: 500;
+    line-height: 1.2;
+}
+
+/* Ícono +/−: dos líneas; la vertical rota 90° y la horizontal 180° */
+.comprar-item-signo {
+    position: relative;
+
+    width: clamp(16px, 1.2vw, 22px);
+    height: clamp(16px, 1.2vw, 22px);
+
+    flex-shrink: 0;
+}
+
+.comprar-item-signo span {
+    position: absolute;
+    top: 50%;
+    left: 0;
+
+    width: 100%;
+    height: 2px;
+
+    margin-top: -1px;
+
+    border-radius: 2px;
+
+    background: var(--comprar-signo);
+
+    transition:
+        transform 0.5s cubic-bezier(0.65, 0, 0.35, 1),
+        background-color 0.4s ease;
+}
+
+.comprar-item-signo span:last-child {
+    transform: rotate(90deg);
+}
+
+.comprar-item.is-open .comprar-item-signo span:first-child {
+    transform: rotate(180deg);
+}
+
+.comprar-item.is-open .comprar-item-signo span:last-child {
+    transform: rotate(180deg);
+}
+
+/* Contenido: grid-template-rows 0fr → 1fr */
+.comprar-item-contenido {
+    display: grid;
+    grid-template-rows: 0fr;
+
+    /* Cerrado queda fuera del árbol de accesibilidad (visibility) */
+    visibility: hidden;
+
+    transition:
+        grid-template-rows 0.5s cubic-bezier(0.65, 0, 0.35, 1),
+        visibility 0s linear 0.5s;
+}
+
+.comprar-item.is-open .comprar-item-contenido {
+    grid-template-rows: 1fr;
+
+    visibility: visible;
+
+    transition:
+        grid-template-rows 0.5s cubic-bezier(0.65, 0, 0.35, 1),
+        visibility 0s;
+}
+
+.comprar-item-interior {
+    min-height: 0;
+
+    overflow: hidden;
+}
+
+/* Más específico que ".inicio-seccion p" */
+.comprar .comprar-item-interior p {
+    max-width: 46ch;
+
+    margin: 0;
+    padding: 0 0 clamp(20px, 1.8vw, 30px)
+        calc(var(--comprar-numero-ancho) + var(--comprar-separacion));
+
+    color: var(--comprar-descripcion);
+
+    font-size: clamp(15px, 1.05vw, 19px);
+    line-height: 1.65;
+
+    transition: color 0.4s ease;
+}
+
+/* Nota y botón */
+.comprar-pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 18px 28px;
+}
+
+.comprar .comprar-nota {
+    flex: 1 1 280px;
+
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+
+    margin: 0;
+
+    color: var(--comprar-descripcion);
+
+    font-size: clamp(13px, 0.85vw, 15px);
+    line-height: 1.6;
+}
+
+.comprar-nota svg {
+    flex-shrink: 0;
+
+    margin-top: 3px;
+
+    color: var(--comprar-numero);
+}
+
+/* Mismo tamaño fluido que el botón de "Nuestras categorías" */
+.comprar .comprar-boton {
+    height: clamp(48px, 2.9vw, 56px);
+
+    padding: 0 clamp(24px, 2.2vw, 44px);
+
+    font-size: clamp(14px, 0.92vw, 18px);
+    letter-spacing: 0.02em;
+}
+
+.inicio-page .comprar .comprar-boton:focus-visible {
+    outline: 3px solid var(--comprar-foco);
+    outline-offset: 3px;
+}
+
+/* =========================================================
+   PANEL VISUAL (cross-fade entre pasos)
+========================================================= */
+
+.comprar-visual {
+    position: relative;
+    isolation: isolate;
+
+    width: 100%;
+    min-height: clamp(380px, 34vw, 640px);
+
+    overflow: hidden;
+
+    border: 1px solid var(--comprar-visual-borde);
+    border-radius: clamp(22px, 1.8vw, 32px);
+
+    background: var(--comprar-visual-desde);
+
+    box-shadow: var(--comprar-sombra);
+}
+
+/* Cada capa: foto + velo + destellos (el degradado de fondo se ve mientras carga la foto).
+   Entra con fade y zoom 1.18 → 1.10 */
+.comprar-capa {
+    position: absolute;
+    inset: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: linear-gradient(150deg, var(--comprar-visual-desde) 0%, var(--comprar-visual-hasta) 100%);
+
+    opacity: 0;
+    transform: scale(1.18);
+    filter: blur(14px);
+
+    transition:
+        opacity 0.7s ease,
+        transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+        filter 0.7s ease;
+}
+
+/* La capa activa se ve nítida (blur 0) */
+.comprar-capa.is-activa {
+    opacity: 1;
+    transform: scale(1.1);
+    filter: blur(0);
+}
+
+/* Foto del paso: cubre todo el panel sin deformarse */
+.comprar-capa-foto {
+    position: absolute;
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    object-fit: cover;
+    object-position: center;
+}
+
+/* Degradado sutil de la paleta encima de la foto (más oscuro en modo oscuro) */
+.comprar-capa-velo {
+    position: absolute;
+    inset: 0;
+
+    background:
+        linear-gradient(
+            to top,
+            var(--comprar-velo-abajo) 0%,
+            transparent 48%
+        ),
+        linear-gradient(
+            160deg,
+            var(--comprar-velo-arriba) 0%,
+            transparent 55%
+        );
+
+    pointer-events: none;
+}
+
+/* Destellos de 4 puntas, discretos sobre la foto */
+.comprar-capa-destellos {
+    position: absolute;
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    opacity: 0.75;
+
+    pointer-events: none;
+}
+
+.comprar-destello {
+    fill: var(--comprar-destello);
+}
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+/* Tablet angosta y móvil: panel visual arriba, acordeón debajo */
+@media (max-width: 900px) {
+    .comprar-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .comprar-visual-entrada {
+        order: -1;
+    }
+
+    .comprar-visual {
+        min-height: 0;
+        aspect-ratio: 16 / 9;
+    }
+}
+
+@media (max-width: 767px) {
+    .comprar-visual {
+        aspect-ratio: 4 / 3;
+        max-height: 45vh;
+    }
+
+    .comprar .comprar-item-interior p {
+        padding-left: 0;
+    }
+}
+
+@media (max-width: 420px) {
+    .comprar .comprar-boton {
+        width: 100%;
+    }
+}
+
+/* Movimiento reducido: casi instantáneo, sin zoom ni blur */
+@media (prefers-reduced-motion: reduce) {
+    .comprar-capa,
+    .comprar-capa.is-activa {
+        transform: none;
+        filter: none;
+    }
+}

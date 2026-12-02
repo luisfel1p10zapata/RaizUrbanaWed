@@ -17,6 +17,7 @@ import {
   formatearFechaVisual,
   validateFechasFiltro,
 } from '../validations/produccionValidations';
+import { coincideBusqueda } from '../../../utils/busquedaTabla';
 
 export const ESTADOS_ORDEN = [
   { id: 1, id_estado_orden: 1, nombre: 'Pendiente' },
@@ -234,29 +235,22 @@ export default function useProduccion(initialPageSize = 6) {
 
   // Filtros y Búsqueda en tiempo real por todas las columnas
   const filteredOrdenes = useMemo(() => {
-    const q = normalizar(search.trim());
-
     return normalizedOrdenes.filter((orden) => {
-      // 1. Buscador en tiempo real por todas las columnas
-      if (q) {
-        const matchCodigo = normalizar(orden.codigo_orden).includes(q);
-        const matchId = String(orden.id).includes(q);
-        const matchProductos = normalizar(orden.productos).includes(q);
-        const matchEmpleado = normalizar(orden.responsable).includes(q);
-        const matchEstado = normalizar(orden.nombre_estado).includes(q);
-        const matchFechaIso = orden.fecha_estimada.includes(q);
-        const matchFechaVisual = orden.fecha_estimada_visual.includes(q);
-        const matchObs = normalizar(orden.observaciones).includes(q);
-
-        const matchesSearch =
-          matchCodigo ||
-          matchId ||
-          matchProductos ||
-          matchEmpleado ||
-          matchEstado ||
-          matchFechaIso ||
-          matchFechaVisual ||
-          matchObs;
+      // 1. Buscador: todas las columnas visibles (tal como se muestran) y las
+      //    observaciones (no son columna, pero si coinciden la orden aparece)
+      if (search.trim()) {
+        const matchesSearch = coincideBusqueda(search, [
+          orden.codigo_orden,
+          orden.id,
+          orden.productos,
+          ...(orden.productosList || []),
+          orden.responsable,
+          orden.fecha_estimada_visual,
+          orden.fecha_estimada,
+          orden.nombre_estado,
+          orden.no_conformes_pendientes > 0 ? `${orden.no_conformes_pendientes} NC` : null,
+          orden.observaciones,
+        ]);
 
         if (!matchesSearch) return false;
       }

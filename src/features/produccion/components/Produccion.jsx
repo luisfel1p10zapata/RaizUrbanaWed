@@ -555,7 +555,7 @@ export default function Produccion() {
 
         {/* Barra unificada: Buscador + Botón Registrar Producción */}
         <FiltrarBuscarGlobal
-          searchPlaceholder="Buscar por código, producto, empleado o estado..."
+          searchPlaceholder="Ingrese un término de búsqueda"
           searchValue={search}
           onSearchChange={setSearch}
           action={
