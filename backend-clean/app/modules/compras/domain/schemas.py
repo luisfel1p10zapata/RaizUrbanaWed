@@ -16,22 +16,37 @@ def fecha_hoy_colombia() -> date:
     return datetime.now(tz_colombia).date()
 
 
+# Estados de una compra: nace Pendiente y luego pasa a Completada o Anulada.
+ESTADO_POR_DEFECTO = "Pendiente"
+
 ESTADOS_COMPRA = {
     "Pendiente",
-    "Procesando",
     "Completada",
     "Anulada",
 }
 
+# Estados finales: la compra ya no se puede editar ni cambiar de estado.
+ESTADOS_FINALES = {"Completada", "Anulada"}
+
 ESTADOS_MAPA_REAL = {
     "pendiente": "Pendiente",
-    "procesando": "Procesando",
     "completada": "Completada",
     "anulada": "Anulada",
-    # Mapeo de sinónimos históricos para compatibilidad
-    "aprobada": "Procesando",
+    # Sinónimo histórico para compatibilidad
     "recibida": "Completada",
 }
+
+MENSAJE_ESTADO_INVALIDO = (
+    "El estado '{valor}' no es válido. Los estados permitidos son Pendiente, Completada y Anulada."
+)
+
+
+def normalizar_estado(valor: str) -> str:
+    """Valida y normaliza el nombre del estado de una compra."""
+    s = str(valor or "").strip().lower()
+    if s not in ESTADOS_MAPA_REAL:
+        raise ValueError(MENSAJE_ESTADO_INVALIDO.format(valor=valor))
+    return ESTADOS_MAPA_REAL[s]
 
 TIPOS_COMPRA = {"Productos", "Insumos"}
 
@@ -64,7 +79,8 @@ class CompraCreate(CamelModel):
     metodo_pago: str = Field(default="Transferencia")
     detalles: list[CompraDetalleCreate] = Field(..., min_length=1)
     observaciones: str | None = Field(default=None, max_length=500)
-    estado: str = Field(default="Pendiente")
+    # Toda compra nueva se registra como Pendiente; el backend lo fuerza.
+    estado: str = Field(default=ESTADO_POR_DEFECTO)
     tipo_compra: str = Field(default="Productos")
     fecha: date | None = Field(default=None)
 
@@ -77,15 +93,12 @@ class CompraCreate(CamelModel):
             raise ValueError("No se permiten fechas futuras para la compra.")
         return valor
 
-    @field_validator("estado")
+    @field_validator("estado", mode="before")
     @classmethod
-    def validar_estado(cls, valor: str) -> str:
-        s = str(valor or "").strip().lower()
-        if s not in ESTADOS_MAPA_REAL:
-            raise ValueError(
-                f"El estado '{valor}' no es válido. Debe ser uno de: Pendiente, Procesando, Completada, Anulada."
-            )
-        return ESTADOS_MAPA_REAL[s]
+    def validar_estado(cls, valor: str | None) -> str:
+        if valor is None or not str(valor).strip():
+            return ESTADO_POR_DEFECTO
+        return normalizar_estado(valor)
 
     @field_validator("tipo_compra")
     @classmethod
@@ -98,9 +111,19 @@ class CompraCreate(CamelModel):
 
 
 class CompraUpdate(CompraCreate):
-    """Datos para reemplazar la información de una compra existente."""
+    """Datos para reemplazar la información de una compra existente.
 
-    pass
+    El estado es opcional: si no se envía, la compra conserva su estado actual.
+    """
+
+    estado: str | None = Field(default=None)
+
+    @field_validator("estado", mode="before")
+    @classmethod
+    def validar_estado(cls, valor: str | None) -> str | None:
+        if valor is None or not str(valor).strip():
+            return None
+        return normalizar_estado(valor)
 
 
 class CompraEstadoUpdate(CamelModel):
@@ -111,12 +134,7 @@ class CompraEstadoUpdate(CamelModel):
     @field_validator("estado")
     @classmethod
     def validar_estado(cls, valor: str) -> str:
-        s = str(valor or "").strip().lower()
-        if s not in ESTADOS_MAPA_REAL:
-            raise ValueError(
-                f"El estado '{valor}' no es válido. Debe ser uno de: Pendiente, Procesando, Completada, Anulada."
-            )
-        return ESTADOS_MAPA_REAL[s]
+        return normalizar_estado(valor)
 
 
 class CompraDetalleResponse(CamelModel):

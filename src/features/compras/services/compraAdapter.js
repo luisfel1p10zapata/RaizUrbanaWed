@@ -143,10 +143,14 @@ export function compraParaBackend(compra) {
     };
   });
 
+  // Al registrar no se envía el estado: el backend guarda toda compra nueva como "Pendiente".
+  // Al editar (la compra ya tiene backendId) sí se envía el estado elegido.
+  const esEdicion = Boolean(compra.backendId);
+
   return {
     proveedorId,
     metodoPago: compra.payment || 'Tarjeta Débito',
-    estado: compra.status || 'Pendiente',
+    ...(esEdicion && compra.status ? { estado: compra.status } : {}),
     tipoCompra,
     fecha: compra.date || undefined,
     observaciones: compra.observations || null,
