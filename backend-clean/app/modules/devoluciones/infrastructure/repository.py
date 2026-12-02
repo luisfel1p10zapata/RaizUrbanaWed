@@ -338,6 +338,45 @@ class DevolucionRepository:
                 return self._obtener_registros(cursor)
 
 
+    def obtener_info_detalle_venta(self, id_det_venta: int):
+        """Consulta un detalle de venta específico con estado de venta y saldo real disponible para devolución."""
+        with get_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT
+                        dv.id_det_venta,
+                        v.id_venta,
+                        v.fecha AS fecha_venta,
+                        ec.nombre AS estado_venta,
+                        dv.cantidad AS cantidad_comprada,
+                        COALESCE((
+                            SELECT SUM(d.cantidad)
+                            FROM tb_devoluciones d
+                            WHERE d.id_det_venta = dv.id_det_venta
+                              AND LOWER(BTRIM(COALESCE(d.estado, ''))) <> 'anulada'
+                              AND UPPER(BTRIM(COALESCE(d.observaciones, ''))) NOT LIKE '[ANULADA]%%'
+                        ), 0)::INTEGER AS cantidad_devuelta,
+                        (dv.cantidad - COALESCE((
+                            SELECT SUM(d.cantidad)
+                            FROM tb_devoluciones d
+                            WHERE d.id_det_venta = dv.id_det_venta
+                              AND LOWER(BTRIM(COALESCE(d.estado, ''))) <> 'anulada'
+                              AND UPPER(BTRIM(COALESCE(d.observaciones, ''))) NOT LIKE '[ANULADA]%%'
+                        ), 0))::INTEGER AS cantidad_disponible
+                    FROM tb_det_ventas dv
+                    INNER JOIN tb_ventas v
+                        ON v.id_venta = dv.id_ventas
+                    INNER JOIN tb_estado_comp ec
+                        ON ec.id_estado_comp = v.id_estado_comp
+                    WHERE dv.id_det_venta = %s
+                    LIMIT 1;
+                    """,
+                    (int(id_det_venta),),
+                )
+                registros = self._obtener_registros(cursor)
+                return registros[0] if registros else None
+
     # --------------------------------------------------
     # LISTAR DETALLES DISPONIBLES PARA DEVOLUCIÓN
     # --------------------------------------------------
@@ -366,13 +405,17 @@ class DevolucionRepository:
                             SELECT SUM(d.cantidad)
                             FROM tb_devoluciones d
                             WHERE d.id_det_venta = dv.id_det_venta
-                              AND d.estado <> 'Anulada'
+                              AND LOWER(BTRIM(COALESCE(d.estado, ''))) <> 'anulada'
+                              AND UPPER(BTRIM(COALESCE(d.observaciones, ''))) NOT LIKE '[ANULADA]%%'
                         ), 0))::INTEGER AS cantidad_disponible
 
                     FROM tb_det_ventas dv
 
                     INNER JOIN tb_ventas v
                         ON v.id_venta = dv.id_ventas
+
+                    INNER JOIN tb_estado_comp ec
+                        ON ec.id_estado_comp = v.id_estado_comp
 
                     INNER JOIN tb_usuario u
                         ON u.id_usuario = v.id_usuario
@@ -389,14 +432,16 @@ class DevolucionRepository:
                     INNER JOIN tb_tallas t
                         ON t.id_talla = pv.id_talla
 
-                    WHERE (%s::INTEGER IS NULL OR v.id_venta = %s)
+                    WHERE LOWER(BTRIM(COALESCE(ec.nombre, ''))) = 'completada'
+                      AND (%s::INTEGER IS NULL OR v.id_venta = %s)
                       AND (
                         %s::INTEGER IS NOT NULL
                         OR (dv.cantidad - COALESCE((
                             SELECT SUM(d.cantidad)
                             FROM tb_devoluciones d
                             WHERE d.id_det_venta = dv.id_det_venta
-                              AND d.estado <> 'Anulada'
+                              AND LOWER(BTRIM(COALESCE(d.estado, ''))) <> 'anulada'
+                              AND UPPER(BTRIM(COALESCE(d.observaciones, ''))) NOT LIKE '[ANULADA]%%'
                         ), 0)) > 0
                       )
 

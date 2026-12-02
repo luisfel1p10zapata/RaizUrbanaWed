@@ -160,6 +160,8 @@ class UsuarioFiltros(CamelModel):
     search: str | None = None                  # nombre, correo o documento
     rol: str | None = None                     # None = "Todos los roles"
     estado: EstadoUsuario | None = None        # None = "Todos los estados"
+    fecha_desde: date | None = None
+    fecha_hasta: date | None = None
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=8, ge=1, le=100)
 
@@ -174,12 +176,13 @@ class UsuarioResponse(CamelModel):
     apellidos: str
     tipo_doc: TipoDocumento
     numero_doc: str
-    correo: EmailStr
+    correo: str
     telefono: str | None = None
     direccion: str | None = None
     genero: Genero
     rol: str
     estado: EstadoUsuario
+    es_cuenta_sistema: bool = False
     fecha_registro: date = Field(default_factory=date.today)
 
 

@@ -27,3 +27,8 @@ class VentaCancelacionNoPermitidaError(VentaConflictoError):
     """La venta no puede cancelarse por reglas de negocio o del procedimiento almacenado."""
     pass
 
+
+class VentaPermisoDenegadoError(VentaError):
+    """El rol o permisos del usuario no permiten ejecutar la operación sobre la venta (HTTP 403)."""
+    pass
+

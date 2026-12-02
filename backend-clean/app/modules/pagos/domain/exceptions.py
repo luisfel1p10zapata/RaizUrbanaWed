@@ -23,3 +23,7 @@ class PagoVentaNoEncontradaError(PagoError):
 
 class PagoPasarelaError(PagoError):
     """Error al comunicarse con la API de Mercado Pago."""
+
+
+class PagoNoAutorizadoError(PagoError):
+    """El usuario autenticado no tiene permiso para iniciar el cobro de esta venta."""

@@ -15,6 +15,11 @@ class CrearPreferenciaMPRequest(CamelModel):
         max_length=255,
         description="URL base del frontend para back_urls (opcional)",
     )
+    return_path: str | None = Field(
+        default=None,
+        max_length=120,
+        description="Ruta interna de retorno en el frontend (/ventas o /carrito)",
+    )
 
 
 class CrearPreferenciaMPResponse(CamelModel):
@@ -40,4 +45,26 @@ class WebhookMPResponse(CamelModel):
     payment_id: str | None = None
     status: str | None = None
     venta_id: int | None = None
+    mensaje: str = "OK"
+
+
+class ConfigMercadoPagoResponse(CamelModel):
+    """Configuración pública del entorno de Mercado Pago (sin exponer secretos)."""
+
+    sandbox: bool = False
+    configurado: bool = False
+
+
+class VerificarPagoMPResponse(CamelModel):
+    """Resultado de consultar/sincronizar el estado del pago de una venta en Mercado Pago."""
+
+    sincronizado: bool = True
+    actualizado: bool = False
+    venta_id: int
+    codigo_venta: str
+    payment_id: str | None = None
+    status: str | None = None
+    estado_venta: str | None = None
+    estado_pago: str | None = None
+    sandbox: bool = False
     mensaje: str = "OK"
