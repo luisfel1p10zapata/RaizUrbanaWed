@@ -21,6 +21,7 @@ export default function TableGlobal({
   title = "Listado",
   totalCount = 0,
   pageInfoTop = "Página 1 de 1",
+  headerActions = null,
   columns = [],
   data = [],
   paginationText = "Mostrando 0-0 de 0 registros",
@@ -49,8 +50,13 @@ export default function TableGlobal({
             <span className="produccion-table-count">{totalCount}</span>
           )}
         </div>
-        <div className="produccion-table-page">
-          {pageInfoTop}
+        <div className="produccion-table-header-right">
+          {headerActions && (
+            <div className="produccion-table-header-actions">{headerActions}</div>
+          )}
+          <div className="produccion-table-page">
+            {pageInfoTop}
+          </div>
         </div>
       </div>
 

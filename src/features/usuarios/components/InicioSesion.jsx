@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import {
   Mail,
@@ -10,10 +10,21 @@ import {
   AlertCircle,
   ShieldCheck,
   LoaderCircle,
+  ShoppingBag,
 } from 'lucide-react';
 
 import useTheme from '../../../components/hooks/useTheme';
 import { iniciarSesion } from '../services/authService';
+import {
+  consumirRetornoAuth,
+  esRutaCheckout,
+  esRutaInternaSegura,
+  guardarRetornoAuth,
+  leerCarritoLocal,
+  limpiarRetornoAuth,
+  obtenerRetornoAuth,
+  sincronizarCarritoLocalConServidor,
+} from '../../ventas/utils/carritoStorage';
 
 import './iniciosesion.css';
 
@@ -25,7 +36,26 @@ export default function InicioSesion() {
   const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
+  const location = useLocation();
   const { theme } = useTheme();
+
+  const destinoDesdeState = esRutaInternaSegura(location.state?.desde)
+    ? location.state.desde
+    : '';
+  const destinoRetorno = destinoDesdeState || obtenerRetornoAuth();
+  const vieneDelCarrito =
+    esRutaCheckout(destinoRetorno) ||
+    Boolean(location.state?.motivoCarrito);
+  const cantidadCarritoLocal = leerCarritoLocal().reduce(
+    (acc, item) => acc + Number(item.cantidad || 0),
+    0
+  );
+
+  useEffect(() => {
+    if (destinoDesdeState) {
+      guardarRetornoAuth(destinoDesdeState);
+    }
+  }, [destinoDesdeState]);
 
   const logoSrc =
     theme === 'dark'
@@ -42,6 +72,30 @@ export default function InicioSesion() {
 
     try {
       const usuario = await iniciarSesion(email, password);
+
+      // Fusionar de inmediato el carrito del visitante con el carrito en BD respetando stock
+      const resultadoSync = await sincronizarCarritoLocalConServidor().catch(
+        () => null
+      );
+
+      const rutaGuardada = consumirRetornoAuth();
+      const rutaDestino = destinoDesdeState || rutaGuardada;
+
+      if (rutaDestino && esRutaInternaSegura(rutaDestino)) {
+        const estadoNavegacion = esRutaCheckout(rutaDestino)
+          ? {
+              abrirCheckout: true,
+              resumenSync: resultadoSync
+                ? {
+                    ajustadosPorStock: resultadoSync.ajustadosPorStock || [],
+                    agotados: resultadoSync.agotados || [],
+                  }
+                : null,
+            }
+          : undefined;
+        navigate(rutaDestino, { replace: true, state: estadoNavegacion });
+        return;
+      }
 
       const esAdministrativo =
         usuario.rol === 'Administrador' ||
@@ -71,7 +125,11 @@ export default function InicioSesion() {
       className="ru-login"
       data-theme={theme === 'dark' ? 'dark' : 'light'}
     >
-      <Link to="/" className="ru-login__back">
+      <Link
+        to="/"
+        className="ru-login__back"
+        onClick={() => limpiarRetornoAuth()}
+      >
         <span aria-hidden="true">←</span>
         Volver al inicio
       </Link>
@@ -142,6 +200,32 @@ export default function InicioSesion() {
                 Ingresa tus datos para acceder a tu cuenta.
               </p>
             </header>
+
+            {vieneDelCarrito && (
+              <div
+                role="status"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: '12px 14px',
+                  marginBottom: '16px',
+                  borderRadius: '10px',
+                  border: '1px solid var(--ru-border)',
+                  background: 'var(--ru-input)',
+                  color: 'var(--ru-ink)',
+                  fontSize: '13px',
+                  lineHeight: 1.45,
+                }}
+              >
+                <ShoppingBag size={18} style={{ flexShrink: 0 }} aria-hidden="true" />
+                <span>
+                  {cantidadCarritoLocal > 0
+                    ? `Inicia sesión o regístrate para finalizar tu compra. Conservaremos ${cantidadCarritoLocal} producto${cantidadCarritoLocal !== 1 ? 's' : ''} de tu carrito.`
+                    : 'Inicia sesión o regístrate para finalizar tu compra. Tus productos del carrito se conservarán.'}
+                </span>
+              </div>
+            )}
 
             {error && (
               <div
@@ -275,7 +359,14 @@ export default function InicioSesion() {
 
             <p className="ru-login__register">
               ¿Aún no tienes una cuenta?{' '}
-              <Link to="/cuenta/registro">
+              <Link
+                to="/cuenta/registro"
+                state={
+                  destinoRetorno
+                    ? { desde: destinoRetorno, motivoCarrito: vieneDelCarrito }
+                    : undefined
+                }
+              >
                 Regístrate
               </Link>
             </p>

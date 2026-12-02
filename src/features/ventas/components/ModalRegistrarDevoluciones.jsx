@@ -3,7 +3,7 @@ import { X, Plus } from 'lucide-react';
 import ConfirmCancelModal from '../../../components/ui/ConfirmCancelModal';
 import Button from '../../../components/ui/Button';
 import useDevolucionesForm from '../hooks/useDevolucionesForm';
-import { getFechaLocalHoy } from '../../../utils/dateUtils';
+import { obtenerHoyBogotaISO } from '../utils/ventasRules';
 import '../styles/devoluciones/ModalRegistrarDevoluciones.css';
 
 export default function ModalRegistrarDevoluciones({
@@ -32,7 +32,7 @@ export default function ModalRegistrarDevoluciones({
   } = useDevolucionesForm({
     id_det_venta: '',
     cantidad: '1',
-    fecha_devolucion: getFechaLocalHoy(),
+    fecha_devolucion: obtenerHoyBogotaISO(),
     id_motivo: '',
     observaciones: '',
   });
@@ -212,7 +212,8 @@ export default function ModalRegistrarDevoluciones({
                       id="fecha_devolucion"
                       name="fecha_devolucion"
                       type="date"
-                      min={getFechaLocalHoy()}
+                      max={obtenerHoyBogotaISO()}
+                      min={detalleSeleccionado?.fecha_venta ? String(detalleSeleccionado.fecha_venta).slice(0, 10) : undefined}
                       className={`ru-form-input ${
                         touched.fecha_devolucion && errors.fecha_devolucion ? 'is-invalid' : ''
                       }`}

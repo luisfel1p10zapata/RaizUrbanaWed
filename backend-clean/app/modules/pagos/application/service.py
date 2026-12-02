@@ -12,14 +12,17 @@ import mercadopago  # type: ignore
 
 from app.core.config import leer_variable_entorno, settings
 from app.modules.pagos.application.schemas import (
+    ConfigMercadoPagoResponse,
     CrearPreferenciaMPRequest,
     CrearPreferenciaMPResponse,
+    VerificarPagoMPResponse,
     WebhookMPResponse,
 )
 from app.modules.pagos.domain.exceptions import (
     PagoConfiguracionError,
     PagoConflictoError,
     PagoInvalidoError,
+    PagoNoAutorizadoError,
     PagoPasarelaError,
     PagoVentaNoEncontradaError,
 )
@@ -53,6 +56,15 @@ class MercadoPagoService:
             return True
         return bool(settings.MP_SANDBOX)
 
+    @classmethod
+    def obtener_config(cls) -> ConfigMercadoPagoResponse:
+        """Devuelve si el entorno actual de Mercado Pago opera en sandbox y si está configurado."""
+        token = (os.getenv("MP_ACCESS_TOKEN") or settings.MP_ACCESS_TOKEN or "").strip()
+        return ConfigMercadoPagoResponse(
+            sandbox=cls._es_modo_sandbox(token),
+            configurado=bool(token),
+        )
+
     @staticmethod
     def _normalizar_frontend_url(frontend_url: str | None) -> str:
         raw = (frontend_url or settings.FRONTEND_URL or "http://localhost:5173").strip().rstrip("/")
@@ -60,8 +72,38 @@ class MercadoPagoService:
             return "http://localhost:5173"
         return raw
 
+    @staticmethod
+    def _normalizar_return_path(return_path: str | None) -> str:
+        ruta = (return_path or "/ventas").strip()
+        if ruta in ("/ventas", "/carrito"):
+            return ruta
+        return "/ventas"
+
+    @staticmethod
+    def _usuario_puede_cobrar_venta(
+        usuario_actual: dict[str, Any] | None,
+        venta: dict[str, Any],
+    ) -> bool:
+        if usuario_actual is None:
+            return True
+        permisos = {
+            str(p or "").strip().lower()
+            for p in (usuario_actual.get("permisos") or [])
+        }
+        if "ventas" in permisos or "acceso total" in permisos:
+            return True
+        cliente_venta = venta.get("cliente") or {}
+        id_dueno = cliente_venta.get("id")
+        id_sesion = usuario_actual.get("id")
+        try:
+            return id_dueno is not None and id_sesion is not None and int(id_dueno) == int(id_sesion)
+        except (TypeError, ValueError):
+            return False
+
     def crear_preferencia(
-        self, datos: CrearPreferenciaMPRequest
+        self,
+        datos: CrearPreferenciaMPRequest,
+        usuario_actual: dict[str, Any] | None = None,
     ) -> CrearPreferenciaMPResponse:
         """Valida la venta real en PostgreSQL y crea una preferencia de cobro en Mercado Pago."""
         access_token = self._obtener_access_token()
@@ -70,6 +112,11 @@ class MercadoPagoService:
         if not venta:
             raise PagoVentaNoEncontradaError(
                 f"No existe la venta con ID {datos.venta_id}."
+            )
+
+        if not self._usuario_puede_cobrar_venta(usuario_actual, venta):
+            raise PagoNoAutorizadoError(
+                "No tienes permiso para iniciar el cobro de esta venta."
             )
 
         estado_venta = normalizar_nombre(venta.get("estado_venta"))
@@ -166,14 +213,15 @@ class MercadoPagoService:
             ]
 
         frontend_base = self._normalizar_frontend_url(datos.frontend_url)
+        ruta_retorno = self._normalizar_return_path(datos.return_path)
         es_frontend_local = (
             "localhost" in frontend_base.lower()
             or "127.0.0.1" in frontend_base.lower()
         )
         back_urls = {
-            "success": f"{frontend_base}/ventas?mp_status=approved&venta_id={datos.venta_id}",
-            "pending": f"{frontend_base}/ventas?mp_status=pending&venta_id={datos.venta_id}",
-            "failure": f"{frontend_base}/ventas?mp_status=failure&venta_id={datos.venta_id}",
+            "success": f"{frontend_base}{ruta_retorno}?mp_status=approved&venta_id={datos.venta_id}",
+            "pending": f"{frontend_base}{ruta_retorno}?mp_status=pending&venta_id={datos.venta_id}",
+            "failure": f"{frontend_base}{ruta_retorno}?mp_status=failure&venta_id={datos.venta_id}",
         }
 
         preference_payload: dict[str, Any] = {
@@ -302,6 +350,21 @@ class MercadoPagoService:
             except Exception as err:
                 logger.warning("No se pudo guardar mp_preference_id en tb_ventas: %s", err)
 
+        if hasattr(self._venta_repo, "registrar_evento_externo"):
+            try:
+                entorno_txt = "Modo prueba (Sandbox)" if es_sandbox else "Producción"
+                self._venta_repo.registrar_evento_externo(
+                    datos.venta_id,
+                    accion="Cobro Mercado Pago iniciado",
+                    detalle=f"Enlace de pago generado (Preferencia {resp_body['id']} · {entorno_txt}).",
+                    estado_anterior=venta.get("estado_venta"),
+                    estado_nuevo=venta.get("estado_venta"),
+                    origen="mercadopago",
+                    usuario_actual=usuario_actual,
+                )
+            except Exception as err:
+                logger.warning("No se pudo registrar auditoría de preferencia MP: %s", err)
+
         return CrearPreferenciaMPResponse(
             preference_id=str(resp_body["id"]),
             init_point=init_point,
@@ -426,6 +489,17 @@ class MercadoPagoService:
                     )
                 except Exception as err:
                     logger.warning("No se pudo registrar estado MP '%s' en tb_ventas: %s", mp_status, err)
+            if venta_id and hasattr(self._venta_repo, "registrar_evento_externo"):
+                try:
+                    self._venta_repo.registrar_evento_externo(
+                        venta_id,
+                        accion="Notificación Mercado Pago",
+                        detalle=f"Pago #{payment_id} reportado en estado '{mp_status}'.",
+                        origen="webhook_mp",
+                        usuario_responsable_override="Webhook Mercado Pago",
+                    )
+                except Exception as err:
+                    logger.warning("No se pudo registrar auditoría de webhook MP: %s", err)
             return WebhookMPResponse(
                 recibido=True,
                 procesado=True,
@@ -488,6 +562,7 @@ class MercadoPagoService:
                     venta_id,
                     "Procesando",
                     origen_operacion="webhook_mp",
+                    usuario_responsable_override="Webhook Mercado Pago",
                 )
             else:
                 self._venta_repo.actualizar(
@@ -526,4 +601,219 @@ class MercadoPagoService:
             status=mp_status,
             venta_id=venta_id,
             mensaje=f"Pago aprobado confirmado y venta #{venta_id} actualizada a Procesando (Pagado).",
+        )
+
+    def verificar_y_sincronizar_pago(
+        self,
+        venta_id: int,
+        usuario_actual: dict[str, Any] | None = None,
+    ) -> VerificarPagoMPResponse:
+        """Consulta el estado real de los pagos en Mercado Pago para una venta y la actualiza si ya fue aprobada."""
+        access_token = self._obtener_access_token()
+        es_sandbox = self._es_modo_sandbox(access_token)
+
+        venta = self._venta_repo.obtener_por_id(venta_id)
+        if not venta:
+            raise PagoVentaNoEncontradaError(f"No existe la venta con ID {venta_id}.")
+
+        if not self._usuario_puede_cobrar_venta(usuario_actual, venta):
+            raise PagoNoAutorizadoError(
+                "No tienes permiso para verificar el estado de pago de esta venta."
+            )
+
+        codigo_venta = str(venta.get("codigo") or f"{venta_id:03d}")
+        estado_actual = normalizar_nombre(venta.get("estado_venta"))
+        estado_pago_actual = venta.get("estado_pago")
+        estado_pago_str = (
+            estado_pago_actual.value
+            if hasattr(estado_pago_actual, "value")
+            else str(estado_pago_actual or "Pendiente")
+        )
+
+        if estado_actual in ("procesando", "completada"):
+            return VerificarPagoMPResponse(
+                sincronizado=True,
+                actualizado=False,
+                venta_id=venta_id,
+                codigo_venta=codigo_venta,
+                payment_id=venta.get("mp_payment_id"),
+                status=venta.get("mp_status") or "approved",
+                estado_venta=venta.get("estado_venta"),
+                estado_pago=estado_pago_str,
+                sandbox=es_sandbox,
+                mensaje=f"La venta #{codigo_venta} ya se encuentra pagada en estado '{venta.get('estado_venta')}'.",
+            )
+
+        if estado_actual == "cancelada":
+            return VerificarPagoMPResponse(
+                sincronizado=True,
+                actualizado=False,
+                venta_id=venta_id,
+                codigo_venta=codigo_venta,
+                payment_id=venta.get("mp_payment_id"),
+                status=venta.get("mp_status"),
+                estado_venta=venta.get("estado_venta"),
+                estado_pago=estado_pago_str,
+                sandbox=es_sandbox,
+                mensaje=f"La venta #{codigo_venta} está cancelada y no puede sincronizarse.",
+            )
+
+        try:
+            sdk = mercadopago.SDK(access_token)
+            pago_elegido: dict[str, Any] | None = None
+
+            # 1. Consultar directamente si ya existe un mp_payment_id registrado
+            payment_id_guardado = str(venta.get("mp_payment_id") or "").strip()
+            if payment_id_guardado.isdigit():
+                res_get = sdk.payment().get(int(payment_id_guardado))
+                if isinstance(res_get, dict) and res_get.get("status") == 200 and isinstance(res_get.get("response"), dict):
+                    pago_elegido = res_get["response"]
+
+            # 2. Si no existe payment_id o aún no está aprobado, buscar todos los pagos por external_reference
+            if not pago_elegido or str(pago_elegido.get("status") or "").strip().lower() != "approved":
+                res_search = sdk.payment().search(
+                    {
+                        "external_reference": str(venta_id),
+                        "sort": "date_created",
+                        "criteria": "desc",
+                        "limit": 10,
+                    }
+                )
+                if isinstance(res_search, dict) and res_search.get("status") == 200:
+                    body = res_search.get("response") or {}
+                    resultados = body.get("results") if isinstance(body, dict) else []
+                    if isinstance(resultados, list) and resultados:
+                        aprobado = next(
+                            (
+                                p for p in resultados
+                                if isinstance(p, dict) and str(p.get("status") or "").strip().lower() == "approved"
+                            ),
+                            None,
+                        )
+                        if aprobado:
+                            pago_elegido = aprobado
+                        elif not pago_elegido and isinstance(resultados[0], dict):
+                            pago_elegido = resultados[0]
+        except Exception as err:
+            logger.exception("Error consultando estado de pago en Mercado Pago para venta %s.", venta_id)
+            raise PagoPasarelaError(
+                "No fue posible consultar el estado del pago en Mercado Pago."
+            ) from err
+
+        if not pago_elegido:
+            return VerificarPagoMPResponse(
+                sincronizado=True,
+                actualizado=False,
+                venta_id=venta_id,
+                codigo_venta=codigo_venta,
+                payment_id=venta.get("mp_payment_id"),
+                status=venta.get("mp_status") or "sin_pagos",
+                estado_venta=venta.get("estado_venta"),
+                estado_pago=estado_pago_str,
+                sandbox=es_sandbox,
+                mensaje=f"Mercado Pago aún no registra pagos para la venta #{codigo_venta}.",
+            )
+
+        payment_id_real = str(pago_elegido.get("id") or "").strip() or None
+        mp_status = str(pago_elegido.get("status") or "").strip().lower() or "pending"
+
+        if mp_status == "approved":
+            try:
+                venta_act = self._venta_repo.cambiar_estado(
+                    venta_id,
+                    "Procesando",
+                    origen_operacion="sync_mp",
+                    usuario_actual=usuario_actual,
+                )
+            except VentaConflictoError as err:
+                return VerificarPagoMPResponse(
+                    sincronizado=True,
+                    actualizado=False,
+                    venta_id=venta_id,
+                    codigo_venta=codigo_venta,
+                    payment_id=payment_id_real,
+                    status=mp_status,
+                    estado_venta=venta.get("estado_venta"),
+                    estado_pago=estado_pago_str,
+                    sandbox=es_sandbox,
+                    mensaje=str(err),
+                )
+
+            if hasattr(self._venta_repo, "registrar_trazabilidad_mp"):
+                try:
+                    self._venta_repo.registrar_trazabilidad_mp(
+                        venta_id,
+                        payment_id=payment_id_real,
+                        mp_status=mp_status,
+                        marcar_fecha_pago=True,
+                    )
+                except Exception as err:
+                    logger.warning("No se pudo guardar trazabilidad MP tras sincronizar venta %s: %s", venta_id, err)
+
+            ep_nuevo = venta_act.get("estado_pago") if venta_act else "Pagado"
+            ep_nuevo_str = ep_nuevo.value if hasattr(ep_nuevo, "value") else str(ep_nuevo or "Pagado")
+            return VerificarPagoMPResponse(
+                sincronizado=True,
+                actualizado=True,
+                venta_id=venta_id,
+                codigo_venta=codigo_venta,
+                payment_id=payment_id_real,
+                status=mp_status,
+                estado_venta=venta_act.get("estado_venta") if venta_act else "Procesando",
+                estado_pago=ep_nuevo_str,
+                sandbox=es_sandbox,
+                mensaje=f"Pago #{payment_id_real} aprobado en Mercado Pago. La venta #{codigo_venta} pasó a Procesando (Pagado).",
+            )
+
+        # Estado distinto de approved (pending, in_process, rejected, cancelled...)
+        cambio_traza = (
+            payment_id_real != (venta.get("mp_payment_id") or None)
+            or mp_status != (venta.get("mp_status") or None)
+        )
+        if cambio_traza and hasattr(self._venta_repo, "registrar_trazabilidad_mp"):
+            try:
+                self._venta_repo.registrar_trazabilidad_mp(
+                    venta_id,
+                    payment_id=payment_id_real,
+                    mp_status=mp_status,
+                    marcar_fecha_pago=False,
+                )
+            except Exception as err:
+                logger.warning("No se pudo actualizar estado MP '%s' en venta %s: %s", mp_status, venta_id, err)
+
+        if cambio_traza and hasattr(self._venta_repo, "registrar_evento_externo"):
+            try:
+                self._venta_repo.registrar_evento_externo(
+                    venta_id,
+                    accion="Sincronización Mercado Pago",
+                    detalle=f"Verificación directa: pago #{payment_id_real or 'N/A'} en estado '{mp_status}'.",
+                    estado_anterior=venta.get("estado_venta"),
+                    estado_nuevo=venta.get("estado_venta"),
+                    origen="sync_mp",
+                    usuario_actual=usuario_actual,
+                )
+            except Exception as err:
+                logger.warning("No se pudo registrar auditoría de sincronización MP: %s", err)
+
+        etiquetas_estado = {
+            "pending": "pendiente de acreditación",
+            "in_process": "en proceso de revisión por Mercado Pago",
+            "authorized": "autorizado pendiente de captura",
+            "rejected": "rechazado por la pasarela",
+            "cancelled": "cancelado en Mercado Pago",
+            "refunded": "reembolsado",
+            "charged_back": "contracargado",
+        }
+        desc_est = etiquetas_estado.get(mp_status, f"en estado '{mp_status}'")
+        return VerificarPagoMPResponse(
+            sincronizado=True,
+            actualizado=False,
+            venta_id=venta_id,
+            codigo_venta=codigo_venta,
+            payment_id=payment_id_real,
+            status=mp_status,
+            estado_venta=venta.get("estado_venta"),
+            estado_pago=estado_pago_str,
+            sandbox=es_sandbox,
+            mensaje=f"El último pago en Mercado Pago (#{payment_id_real or 'N/A'}) está {desc_est}. La venta continúa en {venta.get('estado_venta')}.",
         )

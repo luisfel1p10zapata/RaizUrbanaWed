@@ -355,14 +355,15 @@
   font-size: 13.5px;
 }
 
-/* Proporciones de columnas en escritorio (> 1340px: 7 columnas completas) */
-.ru-ventas-root .ru-v-col-codigo       { width: 100px; }
+/* Proporciones de columnas en escritorio (> 1340px: 8 columnas completas) */
+.ru-ventas-root .ru-v-col-codigo       { width: 84px; }
 .ru-ventas-root .ru-v-col-cliente      { width: auto; }
-.ru-ventas-root .ru-v-col-fecha        { width: 122px; font-variant-numeric: tabular-nums; }
-.ru-ventas-root .ru-v-col-total        { width: 136px; font-variant-numeric: tabular-nums; }
-.ru-ventas-root .ru-v-col-estado-venta { width: 148px; }
-.ru-ventas-root .ru-v-col-estado-pago  { width: 124px; }
-.ru-ventas-root .ru-v-col-acciones     { width: 156px; }
+.ru-ventas-root .ru-v-col-fecha        { width: 108px; font-variant-numeric: tabular-nums; }
+.ru-ventas-root .ru-v-col-metodo       { width: 124px; }
+.ru-ventas-root .ru-v-col-total        { width: 118px; font-variant-numeric: tabular-nums; }
+.ru-ventas-root .ru-v-col-estado-venta { width: 130px; }
+.ru-ventas-root .ru-v-col-estado-pago  { width: 110px; }
+.ru-ventas-root .ru-v-col-acciones     { width: 184px; }
 
 /* ==================================================================
    6. CELDAS Y BOTONES DE ACCIÓN EN LA TABLA
@@ -429,6 +430,30 @@
   color: var(--primary);
 }
 
+.ru-v-method-pill {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--secondary);
+}
+
+[data-theme="dark"] .ru-v-method-pill,
+.dark .ru-v-method-pill,
+.dark-mode .ru-v-method-pill {
+  background-color: #252839;
+  border-color: #3A3D57;
+  color: #F2E9E4;
+}
+
 .ru-v-badge-btn {
   border: none;
   background: transparent;
@@ -451,7 +476,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px !important;
+  gap: 3px !important;
   flex-wrap: nowrap;
 }
 
@@ -462,9 +487,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 5px !important;
-  min-width: 28px;
-  min-height: 28px;
+  padding: 4px !important;
+  min-width: 26px;
+  min-height: 26px;
   border-radius: 7px !important;
   transition: background-color 0.15s ease, opacity 0.15s ease, transform 0.15s ease !important;
 }
@@ -476,21 +501,299 @@
 
 .ru-ventas-root .ru-icon-btn.view { color: var(--info-blue); }
 .ru-ventas-root .ru-icon-btn.edit { color: var(--warn-amber); }
+.ru-ventas-root .ru-icon-btn.advance { color: var(--positive); }
+.ru-ventas-root .ru-icon-btn.mp-pay { color: var(--primary); }
+.ru-ventas-root .ru-icon-btn.mp-sync { color: var(--info-blue); }
 .ru-ventas-root .ru-icon-btn.devolucion,
 .ru-ventas-root .ru-icon-btn.return { color: #8B5CF6; }
 .ru-ventas-root .ru-icon-btn.cancel,
 .ru-ventas-root .ru-icon-btn.delete { color: var(--negative); }
+.ru-ventas-root .ru-icon-btn.cancel.mp-guarded { color: var(--warn-amber); }
+.ru-ventas-root .ru-icon-btn.factura { color: var(--secondary); }
 
 .ru-ventas-root .ru-icon-btn.view:hover:not(:disabled)       { background-color: rgba(74, 118, 168, 0.12) !important; }
 .ru-ventas-root .ru-icon-btn.edit:hover:not(:disabled)       { background-color: rgba(201, 151, 63, 0.14) !important; }
+.ru-ventas-root .ru-icon-btn.advance:hover:not(:disabled)    { background-color: rgba(46, 158, 91, 0.14) !important; }
+.ru-ventas-root .ru-icon-btn.mp-pay:hover:not(:disabled)     { background-color: rgba(74, 78, 105, 0.14) !important; }
+.ru-ventas-root .ru-icon-btn.mp-sync:hover:not(:disabled)    { background-color: rgba(74, 118, 168, 0.14) !important; }
 .ru-ventas-root .ru-icon-btn.devolucion:hover:not(:disabled) { background-color: rgba(139, 92, 246, 0.14) !important; }
 .ru-ventas-root .ru-icon-btn.cancel:hover:not(:disabled)     { background-color: rgba(209, 73, 91, 0.12) !important; }
+.ru-ventas-root .ru-icon-btn.cancel.mp-guarded:hover:not(:disabled) { background-color: rgba(201, 151, 63, 0.14) !important; }
+.ru-ventas-root .ru-icon-btn.factura:hover:not(:disabled)    { background-color: rgba(74, 78, 105, 0.12) !important; }
+
+/* ==================================================================
+   BOTONES DE REPORTE EXCEL / PDF EN CABECERA DE TABLA
+   ================================================================== */
+.ru-v-export-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ru-v-export-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  background-color: var(--card-bg);
+  color: var(--primary);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.ru-v-export-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.ru-v-export-btn--excel .ru-v-export-icon--excel {
+  color: #1F9D55;
+  flex-shrink: 0;
+}
+
+.ru-v-export-btn--excel:hover:not(:disabled) {
+  background-color: #E8F8F0;
+  border-color: #B6E7CA;
+  color: #166534;
+}
+
+.ru-v-export-btn--pdf .ru-v-export-icon--pdf {
+  color: #D1495B;
+  flex-shrink: 0;
+}
+
+.ru-v-export-btn--pdf:hover:not(:disabled) {
+  background-color: #FDE6E3;
+  border-color: #F5B8B1;
+  color: #991B1B;
+}
+
+.ru-v-export-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+[data-theme="dark"] .ru-v-export-btn,
+.dark .ru-v-export-btn,
+.dark-mode .ru-v-export-btn {
+  background-color: #252839;
+  border-color: #3A3D57;
+  color: #F2E9E4;
+}
+
+[data-theme="dark"] .ru-v-export-btn--excel .ru-v-export-icon--excel,
+.dark .ru-v-export-btn--excel .ru-v-export-icon--excel {
+  color: #4ADE80;
+}
+
+[data-theme="dark"] .ru-v-export-btn--excel:hover:not(:disabled),
+.dark .ru-v-export-btn--excel:hover:not(:disabled) {
+  background-color: rgba(34, 197, 94, 0.15);
+  border-color: rgba(34, 197, 94, 0.35);
+  color: #4ADE80;
+}
+
+[data-theme="dark"] .ru-v-export-btn--pdf .ru-v-export-icon--pdf,
+.dark .ru-v-export-btn--pdf .ru-v-export-icon--pdf {
+  color: #F87171;
+}
+
+[data-theme="dark"] .ru-v-export-btn--pdf:hover:not(:disabled),
+.dark .ru-v-export-btn--pdf:hover:not(:disabled) {
+  background-color: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #F87171;
+}
+
+/* ==================================================================
+   MODAL VISTA PREVIA / DESCARGA DE FACTURA PDF
+   ================================================================== */
+.ru-v-factura-backdrop {
+  --fv-bg: #FFFFFF;
+  --fv-soft: #F7F3F1;
+  --fv-border: #EAD9CF;
+  --fv-line: #EFE5DF;
+  --fv-ink: #22223B;
+  --fv-soft-ink: #4A4E69;
+  --fv-muted: #8F8A9B;
+
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  background: rgba(18, 19, 28, 0.45);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+:root[data-theme="dark"] .ru-v-factura-backdrop,
+[data-theme="dark"] .ru-v-factura-backdrop,
+.dark .ru-v-factura-backdrop,
+.dark-mode .ru-v-factura-backdrop {
+  color-scheme: dark;
+  --fv-bg: #1C1E2E;
+  --fv-soft: #252839;
+  --fv-border: #3A3D57;
+  --fv-line: #2A2E42;
+  --fv-ink: #F2E9E4;
+  --fv-soft-ink: #C9ADA7;
+  --fv-muted: #9A8C98;
+  background: rgba(6, 7, 12, 0.65);
+}
+
+.ru-v-factura-modal {
+  width: min(820px, 100%);
+  height: min(88dvh, 760px);
+  background: var(--fv-bg);
+  color: var(--fv-ink);
+  border: 1px solid var(--fv-border);
+  border-radius: 16px;
+  box-shadow: 0 28px 64px rgba(18, 19, 28, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ru-v-factura-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px 12px;
+  border-bottom: 1px solid var(--fv-line);
+  flex-shrink: 0;
+}
+
+.ru-v-factura-eyebrow {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--fv-muted);
+  margin-bottom: 2px;
+}
+
+.ru-v-factura-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--fv-ink);
+}
+
+.ru-v-factura-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--fv-soft-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ru-v-factura-close:hover {
+  background: var(--fv-soft);
+  color: var(--fv-ink);
+}
+
+.ru-v-factura-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 10px 22px;
+  background: var(--fv-soft);
+  border-bottom: 1px solid var(--fv-line);
+  flex-shrink: 0;
+}
+
+.ru-v-factura-meta span {
+  display: block;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fv-muted);
+}
+
+.ru-v-factura-meta strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--fv-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ru-v-factura-preview {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px 22px;
+  background: var(--fv-soft);
+  display: flex;
+}
+
+.ru-v-factura-iframe {
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--fv-border);
+  border-radius: 10px;
+  background: #FFFFFF;
+}
+
+.ru-v-factura-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 22px 14px;
+  border-top: 1px solid var(--fv-line);
+  flex-shrink: 0;
+}
+
+.ru-v-factura-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 700px) {
+  .ru-v-export-btn {
+    height: 28px;
+    padding: 0 9px;
+    font-size: 11.5px;
+  }
+  .ru-v-factura-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ru-v-factura-footer,
+  .ru-v-factura-footer-right,
+  .ru-v-factura-footer .btn {
+    width: 100%;
+  }
+}
 
 .ru-ventas-root .ru-icon-btn:disabled,
 .ru-ventas-root .ru-icon-btn.disabled {
   opacity: 0.3 !important;
   cursor: not-allowed !important;
   transform: none !important;
+  background-color: transparent !important;
   pointer-events: auto;
 }
 
@@ -541,6 +844,7 @@
 
   .ru-ventas-root .produccion-table-card .produccion-table-header { padding: 8px 16px; }
   .ru-ventas-root .produccion-table-card .produccion-table-title { font-size: 13.5px; }
+  .ru-ventas-root .ru-v-export-btn { height: 27px; padding: 0 9px; font-size: 11.5px; }
 
   .ru-ventas-root .produccion-table-card .produccion-table thead th {
     padding: 8px 10px;
@@ -582,39 +886,42 @@
    8. COLUMNAS ADAPTATIVAS POR RESOLUCIÓN HORIZONTAL
    ================================================================== */
 
-/* <= 1340px (portátiles 1366x768, 1280x720): ocultar Fecha (6 columnas) */
+/* <= 1340px (portátiles 1366x768, 1280x720): ocultar Fecha (7 columnas) */
 @media (max-width: 1340px) and (min-width: 769px) {
   .ru-ventas-root .ru-v-col-fecha {
     display: none !important;
   }
-  .ru-ventas-root .ru-v-col-codigo       { width: 96px; }
-  .ru-ventas-root .ru-v-col-total        { width: 130px; }
-  .ru-ventas-root .ru-v-col-estado-venta { width: 140px; }
-  .ru-ventas-root .ru-v-col-estado-pago  { width: 118px; }
-  .ru-ventas-root .ru-v-col-acciones     { width: 148px; }
+  .ru-ventas-root .ru-v-col-codigo       { width: 84px; }
+  .ru-ventas-root .ru-v-col-metodo       { width: 122px; }
+  .ru-ventas-root .ru-v-col-total        { width: 116px; }
+  .ru-ventas-root .ru-v-col-estado-venta { width: 128px; }
+  .ru-ventas-root .ru-v-col-estado-pago  { width: 106px; }
+  .ru-ventas-root .ru-v-col-acciones     { width: 176px; }
 }
 
-/* <= 1180px (pantallas medianas / zoom 150%): ocultar Estado pago (5 columnas clave) */
+/* <= 1180px (pantallas medianas / zoom 150%): ocultar Estado pago (6 columnas clave) */
 @media (max-width: 1180px) and (min-width: 769px) {
   .ru-ventas-root .ru-v-col-estado-pago {
     display: none !important;
   }
-  .ru-ventas-root .ru-v-col-codigo       { width: 92px; }
-  .ru-ventas-root .ru-v-col-total        { width: 126px; }
-  .ru-ventas-root .ru-v-col-estado-venta { width: 136px; }
-  .ru-ventas-root .ru-v-col-acciones     { width: 144px; }
+  .ru-ventas-root .ru-v-col-codigo       { width: 80px; }
+  .ru-ventas-root .ru-v-col-metodo       { width: 114px; }
+  .ru-ventas-root .ru-v-col-total        { width: 110px; }
+  .ru-ventas-root .ru-v-col-estado-venta { width: 124px; }
+  .ru-ventas-root .ru-v-col-acciones     { width: 170px; }
 }
 
-/* <= 1024px (tablet horizontal / ventana dividida): ocultar Código y mostrarlo inline (4 columnas esenciales) */
+/* <= 1024px (tablet horizontal / ventana dividida): ocultar Código y mostrarlo inline (5 columnas esenciales) */
 @media (max-width: 1024px) and (min-width: 769px) {
   .ru-ventas-root .ru-v-col-codigo {
     display: none !important;
   }
   .ru-ventas-root .ru-v-col-cliente      { padding-left: 16px !important; }
   .ru-v-inline-code                      { display: inline; }
-  .ru-ventas-root .ru-v-col-total        { width: 120px; }
-  .ru-ventas-root .ru-v-col-estado-venta { width: 130px; }
-  .ru-ventas-root .ru-v-col-acciones     { width: 140px; }
+  .ru-ventas-root .ru-v-col-metodo       { width: 108px; }
+  .ru-ventas-root .ru-v-col-total        { width: 106px; }
+  .ru-ventas-root .ru-v-col-estado-venta { width: 120px; }
+  .ru-ventas-root .ru-v-col-acciones     { width: 164px; }
 }
 
 /* Tablet y móvil (<= 768px): la tabla pasa a tarjetas con todas las columnas

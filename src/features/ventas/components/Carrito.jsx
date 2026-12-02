@@ -1,1020 +1,1574 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { createPortal } from "react-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  Trash2,
-  Search,
-  User,
-  Package,
-  X,
-  Minus,
-  Plus,
-  CreditCard,
-  CheckCircle2,
+  ArrowLeft,
+  ArrowRight,
+  Banknote,
   Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  IdCard,
+  Lock,
+  Mail,
+  MapPin,
+  Minus,
+  Phone,
+  Plus,
+  Search,
+  ShieldCheck,
   ShoppingBag,
-  ImagePlus,
+  Trash2,
+  User,
+  X,
 } from "lucide-react";
 
 import AppAlert from "../../../components/ui/AppAlert";
-import { subirImagen, CARPETAS_UPLOAD } from "../../../services/uploadService";
+import useCarrito from "../../../hooks/useCarrito";
+import { obtenerToken } from "../../usuarios/services/authService";
+import { confirmarCompraCarrito } from "../services/carritoService";
 import {
-  actualizarItemCarrito,
-  agregarItemCarrito,
-  confirmarCompraCarrito,
-  eliminarItemCarrito,
-  obtenerAuxiliaresCheckout,
-  obtenerCarrito,
-  vaciarCarritoApi,
-} from "../services/carritoService";
+  crearPreferenciaMercadoPago,
+  tieneClavePublicaMP,
+} from "../services/mercadoPagoService";
+import {
+  esUrlImagenValida,
+  guardarCarritoLocal,
+  guardarRetornoAuth,
+  resolverFotoItemCarrito,
+} from "../utils/carritoStorage";
+import {
+  esMetodoEfectivo,
+  esMetodoMercadoPago,
+  normalizarNombre,
+  obtenerEstadoPagoDerivado,
+} from "../utils/ventasRules";
+import ImagenProductoCarrito from "./ImagenProductoCarrito";
 import "./Carrito.css";
 
 const STEPS = [
-  { id: 1, label: "Cliente" },
-  { id: 2, label: "Productos" },
-  { id: 3, label: "Pago" },
-  { id: 4, label: "Confirmar" },
+  { id: 1, label: "Productos" },
+  { id: 2, label: "Envío y pago" },
+  { id: 3, label: "Confirmar" },
 ];
 
 const formatCOP = (n) => `$ ${Math.round(Number(n) || 0).toLocaleString("es-CO")}`;
 const money = (n) => `$${Math.round(Number(n) || 0).toLocaleString("es-CO")}`;
 
-function descripcionMetodoPago(nombre = "") {
-  const n = String(nombre).toLowerCase();
-  if (n.includes("efectivo")) {
-    return {
-      message: "Efectivo no requiere comprobante. Estado de pago:",
-      estado: "a confirmar manualmente",
-      badge: "Pendiente",
-    };
-  }
-  if (n.includes("transfer") || n.includes("nequi") || n.includes("banco")) {
-    return {
-      message: "Verifica el comprobante de transferencia antes de continuar. Estado:",
-      estado: "pendiente de verificación",
-      badge: "Pendiente",
-    };
-  }
-  return {
-    message: `Se registrará el pedido con ${nombre}. Estado de pago:`,
-    estado: "pendiente de confirmación",
-    badge: "Pendiente",
+const calcularItemsPorPaginaCheckout = () => {
+  if (typeof window === "undefined") return 3;
+  const h = window.innerHeight;
+  const w = window.innerWidth;
+  if (w <= 900) return 4;
+  if (h <= 740) return 2;
+  if (h <= 880) return 3;
+  return 4;
+};
+
+const calcularCatalogoPorPagina = () => {
+  if (typeof window === "undefined") return 4;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  if (w <= 640) return 2;
+  if (h <= 720) return 2;
+  return 4;
+};
+
+/**
+ * Tarjeta visual de producto para el modal rápido de catálogo en el Paso 1.
+ */
+function TarjetaCatalogoCheckout({ producto, cantidadPorVariante, onAgregar }) {
+  const primeraDisponible = useMemo(
+    () => producto.variantes.find((v) => Number(v.stock || 0) > 0) || producto.variantes[0] || null,
+    [producto.variantes]
+  );
+
+  const [colorSel, setColorSel] = useState(() => primeraDisponible?.color || "");
+  const [tallaSel, setTallaSel] = useState(() => primeraDisponible?.talla || "");
+  const [recienAgregado, setRecienAgregado] = useState(false);
+
+  const colores = useMemo(
+    () => Array.from(new Set(producto.variantes.map((v) => v.color))),
+    [producto.variantes]
+  );
+
+  const tallasParaColor = useMemo(() => {
+    const filtradas = producto.variantes.filter((v) => !colorSel || v.color === colorSel);
+    return Array.from(new Set(filtradas.map((v) => v.talla)));
+  }, [producto.variantes, colorSel]);
+
+  const varianteSel = useMemo(
+    () =>
+      producto.variantes.find((v) => v.color === colorSel && v.talla === tallaSel) ||
+      producto.variantes.find((v) => v.color === colorSel) ||
+      producto.variantes[0] ||
+      null,
+    [producto.variantes, colorSel, tallaSel]
+  );
+
+  const fotoMostrar = useMemo(() => {
+    if (esUrlImagenValida(varianteSel?.fotoProducto)) return varianteSel.fotoProducto;
+    const otraFoto = producto.variantes.find((v) => esUrlImagenValida(v.fotoProducto))?.fotoProducto;
+    return otraFoto || "";
+  }, [producto.variantes, varianteSel]);
+
+  const yaEnOrdenVariante = varianteSel
+    ? cantidadPorVariante.get(varianteSel.idProductoVari) || 0
+    : 0;
+  const totalEnOrdenProducto = useMemo(
+    () =>
+      producto.variantes.reduce(
+        (acc, v) => acc + (cantidadPorVariante.get(v.idProductoVari) || 0),
+        0
+      ),
+    [producto.variantes, cantidadPorVariante]
+  );
+
+  const stockVariante = Number(varianteSel?.stock || 0);
+  const stockRestante = Math.max(0, stockVariante - yaEnOrdenVariante);
+
+  const cambiarColor = (nuevoColor) => {
+    setColorSel(nuevoColor);
+    const primeraTalla =
+      producto.variantes.find((v) => v.color === nuevoColor && Number(v.stock || 0) > 0)?.talla ||
+      producto.variantes.find((v) => v.color === nuevoColor)?.talla ||
+      "";
+    if (primeraTalla) setTallaSel(primeraTalla);
   };
+
+  const handleAgregar = async () => {
+    if (!varianteSel || stockRestante < 1) return;
+    const ok = await onAgregar(varianteSel, fotoMostrar);
+    if (ok) {
+      setRecienAgregado(true);
+      window.setTimeout(() => setRecienAgregado(false), 900);
+    }
+  };
+
+  return (
+    <article className="catalog-picker-card">
+      <div className="catalog-picker-card__media">
+        <ImagenProductoCarrito
+          key={fotoMostrar || `prod-${producto.id}`}
+          src={fotoMostrar}
+          alt={producto.name}
+          iconSize={24}
+        />
+        {totalEnOrdenProducto > 0 && (
+          <span className="catalog-picker-card__badge">
+            En bolsa: {totalEnOrdenProducto}
+          </span>
+        )}
+      </div>
+
+      <div className="catalog-picker-card__body">
+        <div className="catalog-picker-card__top">
+          <span className="catalog-picker-card__name" title={producto.name}>
+            {producto.name}
+          </span>
+          <span className="catalog-picker-card__price">
+            {money(varianteSel?.precio ?? producto.price)}
+          </span>
+        </div>
+
+        <div className="catalog-picker-card__controls">
+          <label className="catalog-picker-card__select">
+            <span>Color</span>
+            <select
+              value={varianteSel?.color || colorSel}
+              onChange={(e) => cambiarColor(e.target.value)}
+            >
+              {colores.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <label className="catalog-picker-card__select">
+            <span>Talla</span>
+            <select
+              value={varianteSel?.talla || tallaSel}
+              onChange={(e) => setTallaSel(e.target.value)}
+            >
+              {tallasParaColor.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="catalog-picker-card__footer">
+          <span className="catalog-picker-card__stock">
+            {stockVariante <= 0 ? "Agotado" : `Disp.: ${stockRestante} und.`}
+          </span>
+          <button
+            type="button"
+            className="btn btn--primary btn--sm"
+            onClick={handleAgregar}
+            disabled={!varianteSel || stockRestante < 1}
+          >
+            {recienAgregado ? (
+              <>
+                <Check size={13} />
+                Agregado
+              </>
+            ) : stockVariante <= 0 ? (
+              "Agotado"
+            ) : stockRestante < 1 ? (
+              "Máx."
+            ) : (
+              <>
+                <Plus size={13} />
+                Agregar
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </article>
+  );
 }
 
+/**
+ * Vista dedicada de Checkout (/checkout y /carrito).
+ * Contención limpia sin scroll en escritorio, paginación adaptativa y 3 pasos claros:
+ *   1. Resumen y ajuste rápido de productos (+ modal opcional para añadir del catálogo).
+ *   2. Datos del cliente/envío precargados automáticamente + método de pago.
+ *   3. Confirmación final e integración directa con Mercado Pago / Efectivo.
+ */
 export default function Carrito() {
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const [cart, setCart] = useState([]);
-  const [cargando, setCargando] = useState(true);
-  const [procesando, setProcesando] = useState(false);
-  const [alertMessage, setAlertMessage] = useState(null);
+  const {
+    items: cart,
+    cargando,
+    sesionActiva,
+    usuarioActual,
+    catalogByProduct,
+    paymentMethods,
+    totalItems,
+    subtotal,
+    total,
+    recargarCarrito,
+    agregarProducto,
+    actualizarCantidad,
+    cambiarVariante,
+    eliminarItem,
+    abrirDrawer,
+  } = useCarrito();
 
-  // Auxiliares reales desde PostgreSQL (tb_usuario, tb_producto_variante, tb_metodo_pago)
-  const [esPersonalVentas, setEsPersonalVentas] = useState(false);
-  const [usuarioActual, setUsuarioActual] = useState(null);
-  const [clients, setClients] = useState([]);
-  const [variantesCatalogo, setVariantesCatalogo] = useState([]);
-  const [paymentMethods, setPaymentMethods] = useState([]);
-
-  const [showModal, setShowModal] = useState(false);
   const [step, setStep] = useState(1);
-
-  const [clientSearch, setClientSearch] = useState("");
-  const [selectedClient, setSelectedClient] = useState(null);
-
-  const [orderProducts, setOrderProducts] = useState([]);
-  const [newProductId, setNewProductId] = useState("");
-  const [newQty, setNewQty] = useState(1);
-  const [newTalla, setNewTalla] = useState("");
-  const [newColor, setNewColor] = useState("");
-  const [errorWizard, setErrorWizard] = useState("");
-
   const [paymentMethodId, setPaymentMethodId] = useState(null);
-  const [fotoComprobante, setFotoComprobante] = useState("");
-  const [subiendoComprobante, setSubiendoComprobante] = useState(false);
-  const archivoComprobanteRef = useRef(null);
+  const [itemsPage, setItemsPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(calcularItemsPorPaginaCheckout);
+  const [confirmPage, setConfirmPage] = useState(1);
+
+  const [showCatalogModal, setShowCatalogModal] = useState(false);
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [catalogPage, setCatalogPage] = useState(1);
+  const [catalogPerPage, setCatalogPerPage] = useState(calcularCatalogoPorPagina);
+
+  const [procesando, setProcesando] = useState(false);
+  const [procesandoMP, setProcesandoMP] = useState(false);
+  const [errorCheckout, setErrorCheckout] = useState("");
+  const [alertMessage, setAlertMessage] = useState(null);
+  const [ordenPendienteMP, setOrdenPendienteMP] = useState(null);
+  const [ordenConfirmada, setOrdenConfirmada] = useState(null);
+  const [inicializado, setInicializado] = useState(false);
+
+  const resumenSyncPrevioRef = useRef(location.state?.resumenSync || null);
+  const mpRetornoRef = useRef(
+    (() => {
+      const params = new URLSearchParams(location.search);
+      const mpStatus = params.get("mp_status") || params.get("status");
+      if (!mpStatus) return null;
+      return {
+        mpStatus: mpStatus.toLowerCase(),
+        ventaId: params.get("venta_id") || params.get("external_reference") || "",
+      };
+    })()
+  );
 
   const closeAlert = useCallback(() => setAlertMessage(null), []);
 
-  // Sincronizar ítems locales (agregados antes de iniciar sesión) y cargar carrito + auxiliares reales
-  const cargarTodo = useCallback(async ({ silencioso = false } = {}) => {
-    if (!silencioso) setCargando(true);
-    try {
-      // 1. Si el usuario agregó productos antes de loguearse, migrarlos a tb_det_carrito
-      try {
-        const rawLocal = localStorage.getItem("raiz_urbana_carrito");
-        if (rawLocal) {
-          const parsed = JSON.parse(rawLocal);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            for (const itemLocal of parsed) {
-              const idVari = Number(itemLocal.idProductoVari || itemLocal.id_producto_vari || 0);
-              const cant = Number(itemLocal.qty || itemLocal.cantidad || 1);
-              if (idVari > 0 && cant > 0) {
-                try {
-                  await agregarItemCarrito({ idProductoVari: idVari, cantidad: cant });
-                } catch {
-                  // Ignorar si ya superó stock o la variante quedó inactiva
-                }
-              }
-            }
-          }
-          localStorage.removeItem("raiz_urbana_carrito");
-        }
-      } catch {
-        // Ignorar errores de parseo en localStorage
-      }
-
-      // 2. Consultar carrito persistido y auxiliares reales en paralelo
-      const [carritoRes, auxRes] = await Promise.all([
-        obtenerCarrito(),
-        obtenerAuxiliaresCheckout(),
-      ]);
-
-      setCart(Array.isArray(carritoRes?.items) ? carritoRes.items : []);
-
-      if (auxRes) {
-        setEsPersonalVentas(Boolean(auxRes.esPersonalVentas));
-        setUsuarioActual(auxRes.usuarioActual || null);
-        setClients(Array.isArray(auxRes.clientes) ? auxRes.clientes : []);
-        const mps = Array.isArray(auxRes.metodosPago) ? auxRes.metodosPago : [];
-        setPaymentMethods(mps);
-        if (mps.length > 0) {
-          setPaymentMethodId((prev) => prev || mps[0].id);
-        }
-        const prods = Array.isArray(auxRes.productos) ? auxRes.productos : [];
-        setVariantesCatalogo(prods);
-        if (prods.length > 0) {
-          setNewProductId((prev) => prev || String(prods[0].idProducto));
-          setNewTalla((prev) => prev || prods[0].talla);
-          setNewColor((prev) => prev || prods[0].color);
-        }
-      }
-    } catch (error) {
-      setAlertMessage({
-        type: "error",
-        title: "Error de conexión",
-        message: error.message || "No se pudo cargar el carrito desde la base de datos.",
-      });
-    } finally {
-      setCargando(false);
-    }
+  // Ajustar ítems por página según alto de pantalla para mantener vista libre de scroll
+  useEffect(() => {
+    const alRedimensionar = () => {
+      setItemsPerPage(calcularItemsPorPaginaCheckout());
+      setCatalogPerPage(calcularCatalogoPorPagina());
+    };
+    window.addEventListener("resize", alRedimensionar);
+    return () => window.removeEventListener("resize", alRedimensionar);
   }, []);
 
+  // Cerrar modal de catálogo extra con tecla Escape
+  useEffect(() => {
+    if (!showCatalogModal) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setShowCatalogModal(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [showCatalogModal]);
+
+  // Sincronización inicial al entrar al Checkout
   useEffect(() => {
     let activo = true;
-    (async () => {
-      try {
-        const rawLocal = localStorage.getItem("raiz_urbana_carrito");
-        if (rawLocal) {
-          const parsed = JSON.parse(rawLocal);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            for (const itemLocal of parsed) {
-              const idVari = Number(itemLocal.idProductoVari || itemLocal.id_producto_vari || 0);
-              const cant = Number(itemLocal.qty || itemLocal.cantidad || 1);
-              if (idVari > 0 && cant > 0) {
-                try {
-                  await agregarItemCarrito({ idProductoVari: idVari, cantidad: cant });
-                } catch {
-                  // Ignorar si ya superó stock o quedó inactiva
-                }
-              }
-            }
-          }
-          localStorage.removeItem("raiz_urbana_carrito");
-        }
-      } catch {
-        // Ignorar errores de parseo en localStorage
-      }
 
+    const inicializarCheckout = async () => {
       try {
-        const [carritoRes, auxRes] = await Promise.all([
-          obtenerCarrito(),
-          obtenerAuxiliaresCheckout(),
-        ]);
+        const res = await recargarCarrito({ forzarCatalogo: true });
         if (!activo) return;
-        setCart(Array.isArray(carritoRes?.items) ? carritoRes.items : []);
-        if (auxRes) {
-          setEsPersonalVentas(Boolean(auxRes.esPersonalVentas));
-          setUsuarioActual(auxRes.usuarioActual || null);
-          setClients(Array.isArray(auxRes.clientes) ? auxRes.clientes : []);
-          const mps = Array.isArray(auxRes.metodosPago) ? auxRes.metodosPago : [];
-          setPaymentMethods(mps);
-          if (mps.length > 0) {
-            setPaymentMethodId((prev) => prev || mps[0].id);
-          }
-          const prods = Array.isArray(auxRes.productos) ? auxRes.productos : [];
-          setVariantesCatalogo(prods);
-          if (prods.length > 0) {
-            setNewProductId((prev) => prev || String(prods[0].idProducto));
-            setNewTalla((prev) => prev || prods[0].talla);
-            setNewColor((prev) => prev || prods[0].color);
-          }
+
+        const resumenPrevio = resumenSyncPrevioRef.current;
+        resumenSyncPrevioRef.current = null;
+
+        const ajustados = [
+          ...(resumenPrevio?.ajustadosPorStock || []),
+          ...(res?.resultadoSync?.ajustadosPorStock || []),
+        ];
+        const agotados = [
+          ...(resumenPrevio?.agotados || []),
+          ...(res?.resultadoSync?.agotados || []),
+        ];
+
+        const avisosStock = [];
+        if (ajustados.length > 0) {
+          avisosStock.push(
+            `Se ajustó al stock máximo disponible: ${[...new Set(ajustados)].join(", ")}.`
+          );
         }
-      } catch (error) {
-        if (activo) {
+        if (agotados.length > 0) {
+          avisosStock.push(
+            `Sin existencias disponibles al sincronizar: ${[...new Set(agotados)].join(", ")}.`
+          );
+        }
+        if (avisosStock.length > 0) {
           setAlertMessage({
-            type: "error",
-            title: "Error de conexión",
-            message: error.message || "No se pudo cargar el carrito desde la base de datos.",
+            type: "warning",
+            title: "Carrito sincronizado con ajustes de stock",
+            message: avisosStock.join(" "),
           });
         }
-      } finally {
-        if (activo) setCargando(false);
-      }
-    })();
 
+        // Retorno limpio desde Mercado Pago
+        if (mpRetornoRef.current) {
+          const { mpStatus, ventaId } = mpRetornoRef.current;
+          mpRetornoRef.current = null;
+          navigate(location.pathname, { replace: true, state: null });
+
+          const codigoRef = ventaId ? String(ventaId).padStart(3, "0") : "";
+          const refOrden = codigoRef ? ` #${codigoRef}` : "";
+
+          if (mpStatus === "approved") {
+            setOrdenPendienteMP(null);
+            setOrdenConfirmada({
+              codigo: codigoRef || ventaId || "—",
+              metodoPago: "Mercado Pago",
+              aprobadaMP: true,
+              mensaje: `Mercado Pago aprobó tu pago para la orden${refOrden}. El estado de tu pedido se actualiza automáticamente.`,
+            });
+            setAlertMessage({
+              type: "success",
+              title: "Pago aprobado en Mercado Pago",
+              message: `Mercado Pago aprobó tu pago para la orden${refOrden}.`,
+            });
+          } else if (mpStatus === "pending" || mpStatus === "in_process") {
+            if (ventaId) setOrdenPendienteMP({ idVenta: Number(ventaId), codigo: codigoRef });
+            setAlertMessage({
+              type: "info",
+              title: "Pago pendiente en Mercado Pago",
+              message: `Tu pago para la orden${refOrden} quedó pendiente de confirmación en Mercado Pago.`,
+            });
+          } else {
+            if (ventaId) setOrdenPendienteMP({ idVenta: Number(ventaId), codigo: codigoRef });
+            setAlertMessage({
+              type: "warning",
+              title: "Pago no completado",
+              message: `No se completó el pago en Mercado Pago para la orden${refOrden}. Tu pedido quedó guardado como Pendiente y puedes reintentarlo ahora.`,
+            });
+          }
+        } else if (location.search.includes("checkout=1") || location.state?.abrirCheckout) {
+          navigate(location.pathname, { replace: true, state: null });
+        }
+      } catch (error) {
+        if (!activo) return;
+        setAlertMessage({
+          type: "error",
+          title: "Error de conexión",
+          message: error.message || "No se pudo cargar la información del checkout.",
+        });
+      } finally {
+        if (activo) setInicializado(true);
+      }
+    };
+
+    inicializarCheckout();
     return () => {
       activo = false;
     };
-  }, []);
+  }, [recargarCarrito, navigate, location.pathname, location.search, location.state?.abrirCheckout]);
 
-  // Agrupar catálogo real por idProducto con sus variantes reales y stock real
-  const catalogByProduct = useMemo(() => {
-    const mapa = new Map();
-    for (const v of variantesCatalogo) {
-      if (!mapa.has(v.idProducto)) {
-        mapa.set(v.idProducto, {
-          id: v.idProducto,
-          name: v.nombre,
-          price: v.precio,
-          variantes: [],
-        });
-      }
-      mapa.get(v.idProducto).variantes.push(v);
+  const selectedPaymentMethod = useMemo(() => {
+    if (!Array.isArray(paymentMethods) || paymentMethods.length === 0) return null;
+    if (paymentMethodId) {
+      const match = paymentMethods.find((m) => m.id === paymentMethodId);
+      if (match) return match;
     }
-    return Array.from(mapa.values());
-  }, [variantesCatalogo]);
-
-  /* ---------------------------- Carrito ---------------------------- */
-
-  const totalItems = cart.reduce((sum, i) => sum + Number(i.cantidad || 0), 0);
-  const subtotal = cart.reduce((sum, i) => sum + Number(i.cantidad || 0) * Number(i.precio || 0), 0);
-  const total = subtotal;
-
-  const updateQty = async (item, delta) => {
-    const nuevaCantidad = Number(item.cantidad) + delta;
-    if (nuevaCantidad < 1) return;
-    if (nuevaCantidad > Number(item.stock || 0)) {
-      setAlertMessage({
-        type: "warning",
-        title: "Stock máximo alcanzado",
-        message: `Solo hay ${item.stock} unidad(es) disponibles de "${item.nombre}" (${item.color} / ${item.talla}).`,
-      });
-      return;
-    }
-
-    try {
-      const res = await actualizarItemCarrito(item.idDetCarrito, { cantidad: nuevaCantidad });
-      setCart(Array.isArray(res?.items) ? res.items : []);
-    } catch (err) {
-      setAlertMessage({
-        type: "error",
-        title: "No se pudo actualizar",
-        message: err.message || "No se pudo actualizar la cantidad en la base de datos.",
-      });
-    }
-  };
-
-  const updateVariant = async (item, field, value) => {
-    const prod = catalogByProduct.find((p) => p.id === item.idProducto);
-    if (!prod) return;
-
-    const targetColor = field === "color" ? value : item.color;
-    const targetTalla = field === "talla" ? value : item.talla;
-
-    const varianteDestino =
-      prod.variantes.find((v) => v.color === targetColor && v.talla === targetTalla) ||
-      prod.variantes.find((v) => (field === "color" ? v.color === value : v.talla === value));
-
-    if (!varianteDestino || varianteDestino.idProductoVari === item.idProductoVari) return;
-
-    try {
-      const res = await actualizarItemCarrito(item.idDetCarrito, {
-        idProductoVari: varianteDestino.idProductoVari,
-        cantidad: Math.min(Number(item.cantidad), Math.max(1, Number(varianteDestino.stock || 1))),
-      });
-      setCart(Array.isArray(res?.items) ? res.items : []);
-    } catch (err) {
-      setAlertMessage({
-        type: "warning",
-        title: "Variante no disponible",
-        message: err.message || "No se pudo cambiar la variante seleccionada.",
-      });
-    }
-  };
-
-  const removeFromCart = async (item) => {
-    try {
-      const res = await eliminarItemCarrito(item.idDetCarrito);
-      setCart(Array.isArray(res?.items) ? res.items : []);
-    } catch (err) {
-      setAlertMessage({
-        type: "error",
-        title: "Error al eliminar",
-        message: err.message || "No se pudo quitar el producto del carrito.",
-      });
-    }
-  };
-
-  const vaciarCarrito = async () => {
-    try {
-      const res = await vaciarCarritoApi();
-      setCart(Array.isArray(res?.items) ? res.items : []);
-    } catch (err) {
-      setAlertMessage({
-        type: "error",
-        title: "Error al vaciar",
-        message: err.message || "No se pudo vaciar el carrito.",
-      });
-    }
-  };
-
-  const iniciarCheckout = () => {
-    setOrderProducts(
-      cart.map((item) => ({
-        idProductoVari: item.idProductoVari,
-        productId: item.idProducto,
-        name: item.nombre,
-        color: item.color,
-        talla: item.talla,
-        price: Number(item.precio),
-        qty: Number(item.cantidad),
-        stock: Number(item.stock),
-      }))
-    );
-    setSelectedClient(esPersonalVentas ? null : usuarioActual);
-    setClientSearch("");
-    setErrorWizard("");
-    setFotoComprobante("");
-    if (paymentMethods.length > 0 && !paymentMethodId) {
-      setPaymentMethodId(paymentMethods[0].id);
-    }
-    setStep(esPersonalVentas ? 1 : 2);
-    setShowModal(true);
-  };
-
-  /* ---------------------------- Wizard ------------------------------ */
-
-  const filteredClients = useMemo(() => {
-    const q = clientSearch.trim().toLowerCase();
-    if (!q) return clients;
-    return clients.filter(
-      (c) =>
-        String(c.nombre || "").toLowerCase().includes(q) ||
-        String(c.email || "").toLowerCase().includes(q) ||
-        String(c.documento || "").toLowerCase().includes(q)
-    );
-  }, [clientSearch, clients]);
-
-  const selectedCatalogProduct = useMemo(() => {
-    if (catalogByProduct.length === 0) return null;
-    return catalogByProduct.find((p) => String(p.id) === String(newProductId)) || catalogByProduct[0];
-  }, [catalogByProduct, newProductId]);
-
-  const tallasWizard = useMemo(() => {
-    if (!selectedCatalogProduct) return [];
-    return Array.from(new Set(selectedCatalogProduct.variantes.map((v) => v.talla)));
-  }, [selectedCatalogProduct]);
-
-  const coloresWizard = useMemo(() => {
-    if (!selectedCatalogProduct) return [];
-    const filtradas = selectedCatalogProduct.variantes.filter((v) => !newTalla || v.talla === newTalla);
-    return Array.from(new Set(filtradas.map((v) => v.color)));
-  }, [selectedCatalogProduct, newTalla]);
-
-  const varianteWizard = useMemo(() => {
-    if (!selectedCatalogProduct) return null;
     return (
-      selectedCatalogProduct.variantes.find((v) => v.talla === newTalla && v.color === newColor) ||
-      selectedCatalogProduct.variantes.find((v) => v.talla === newTalla) ||
-      selectedCatalogProduct.variantes[0] ||
-      null
+      paymentMethods.find((m) => esMetodoMercadoPago(m.nombre)) ||
+      paymentMethods[0]
     );
-  }, [selectedCatalogProduct, newTalla, newColor]);
+  }, [paymentMethods, paymentMethodId]);
 
-  const cantidadYaEnOrden = useMemo(() => {
-    if (!varianteWizard) return 0;
-    return orderProducts
-      .filter((i) => i.idProductoVari === varianteWizard.idProductoVari)
-      .reduce((acc, i) => acc + Number(i.qty || 0), 0);
-  }, [orderProducts, varianteWizard]);
+  const esMercadoPagoSel = esMetodoMercadoPago(selectedPaymentMethod?.nombre);
+  const estadoPagoDerivado = obtenerEstadoPagoDerivado("Pendiente");
 
-  const stockRestanteWizard = Math.max(0, Number(varianteWizard?.stock || 0) - cantidadYaEnOrden);
-  const orderSubtotal = orderProducts.reduce((sum, i) => sum + Number(i.qty) * Number(i.price), 0);
+  // Paginación sin scroll para Paso 1 (productos)
+  const totalItemsPages = Math.max(1, Math.ceil(cart.length / itemsPerPage));
+  const safeItemsPage = Math.min(itemsPage, totalItemsPages);
+  const cartVisible = useMemo(() => {
+    const start = (safeItemsPage - 1) * itemsPerPage;
+    return cart.slice(start, start + itemsPerPage);
+  }, [cart, safeItemsPage, itemsPerPage]);
 
-  const handleProductChange = (idStr) => {
-    setNewProductId(idStr);
-    setErrorWizard("");
-    const prod = catalogByProduct.find((p) => String(p.id) === String(idStr));
-    if (prod && prod.variantes.length > 0) {
-      const primeraTalla = prod.variantes[0].talla;
-      setNewTalla(primeraTalla);
-      const primerColor = prod.variantes.find((v) => v.talla === primeraTalla)?.color || prod.variantes[0].color;
-      setNewColor(primerColor);
+  // Paginación sin scroll para Paso 3 (confirmación)
+  const confirmPerPage = Math.max(3, itemsPerPage);
+  const totalConfirmPages = Math.max(1, Math.ceil(cart.length / confirmPerPage));
+  const safeConfirmPage = Math.min(confirmPage, totalConfirmPages);
+  const confirmVisible = useMemo(() => {
+    const start = (safeConfirmPage - 1) * confirmPerPage;
+    return cart.slice(start, start + confirmPerPage);
+  }, [cart, safeConfirmPage, confirmPerPage]);
+
+  // Paginación sin scroll para el modal de catálogo extra
+  const cantidadEnCarritoPorVariante = useMemo(() => {
+    const mapa = new Map();
+    for (const it of cart) {
+      const prev = mapa.get(it.idProductoVari) || 0;
+      mapa.set(it.idProductoVari, prev + Number(it.cantidad || 0));
     }
-  };
+    return mapa;
+  }, [cart]);
 
-  const handleTallaChange = (tallaVal) => {
-    setNewTalla(tallaVal);
-    setErrorWizard("");
-    const match = selectedCatalogProduct?.variantes.find((v) => v.talla === tallaVal);
-    if (match) setNewColor(match.color);
-  };
-
-  const agregarProducto = () => {
-    if (!varianteWizard || Number(newQty) < 1) return;
-    const cantSolicitada = Number(newQty);
-    if (cantSolicitada > stockRestanteWizard) {
-      setErrorWizard(
-        stockRestanteWizard <= 0
-          ? "Ya alcanzaste el stock máximo disponible para esta variante."
-          : `Stock insuficiente. Solo quedan ${stockRestanteWizard} unidad(es) disponibles.`
-      );
-      return;
-    }
-
-    setErrorWizard("");
-    setOrderProducts((prev) => {
-      const idx = prev.findIndex((i) => i.idProductoVari === varianteWizard.idProductoVari);
-      if (idx >= 0) {
-        return prev.map((item, i) =>
-          i === idx ? { ...item, qty: item.qty + cantSolicitada } : item
-        );
-      }
-      return [
-        ...prev,
-        {
-          idProductoVari: varianteWizard.idProductoVari,
-          productId: varianteWizard.idProducto,
-          name: varianteWizard.nombre,
-          color: varianteWizard.color,
-          talla: varianteWizard.talla,
-          price: Number(varianteWizard.precio),
-          qty: cantSolicitada,
-          stock: Number(varianteWizard.stock),
-        },
-      ];
+  const productosCatalogoFiltrados = useMemo(() => {
+    const q = normalizarNombre(catalogSearch);
+    if (!q) return catalogByProduct;
+    return catalogByProduct.filter((prod) => {
+      const colores = prod.variantes.map((v) => v.color).join(" ");
+      const tallas = prod.variantes.map((v) => v.talla).join(" ");
+      return normalizarNombre(`${prod.name} ${colores} ${tallas}`).includes(q);
     });
-    setNewQty(1);
-  };
+  }, [catalogByProduct, catalogSearch]);
 
-  const removeOrderProduct = (index) => setOrderProducts((prev) => prev.filter((_, i) => i !== index));
-
-  const closeModal = () => {
-    if (!procesando) setShowModal(false);
-  };
-  const goNext = () => setStep((s) => Math.min(4, s + 1));
-  const goBack = () => setStep((s) => Math.max(esPersonalVentas ? 1 : 2, s - 1));
-
-  const selectedPaymentMethod = paymentMethods.find((m) => m.id === paymentMethodId) || paymentMethods[0] || null;
-  const paymentInfo = selectedPaymentMethod ? descripcionMetodoPago(selectedPaymentMethod.nombre) : null;
-  const esMetodoDigital = Boolean(
-    selectedPaymentMethod?.nombre &&
-      !String(selectedPaymentMethod.nombre).toLowerCase().includes("efectivo")
+  const totalCatalogPages = Math.max(
+    1,
+    Math.ceil(productosCatalogoFiltrados.length / catalogPerPage)
   );
+  const safeCatalogPage = Math.min(catalogPage, totalCatalogPages);
+  const catalogoVisible = useMemo(() => {
+    const start = (safeCatalogPage - 1) * catalogPerPage;
+    return productosCatalogoFiltrados.slice(start, start + catalogPerPage);
+  }, [productosCatalogoFiltrados, safeCatalogPage, catalogPerPage]);
 
-  const manejarSubidaComprobante = async (event) => {
-    const archivo = event.target.files?.[0];
-    event.target.value = "";
-    if (!archivo) return;
-
-    try {
-      setSubiendoComprobante(true);
-      setErrorWizard("");
-      const res = await subirImagen(archivo, CARPETAS_UPLOAD.COMPROBANTES);
-      setFotoComprobante(res.url);
-    } catch (err) {
-      setErrorWizard(err.message || "No se pudo subir el comprobante de pago.");
-    } finally {
-      setSubiendoComprobante(false);
+  /* ---------------------------- Acciones ---------------------------- */
+  const handleQty = async (item, delta) => {
+    setErrorCheckout("");
+    const res = await actualizarCantidad(item, delta);
+    if (res && !res.ok && res.message) {
+      setAlertMessage({
+        type: res.type || "warning",
+        title: res.title || "Stock máximo alcanzado",
+        message: res.message,
+      });
     }
+  };
+
+  const handleVariant = async (item, field, value) => {
+    setErrorCheckout("");
+    const res = await cambiarVariante(item, field, value);
+    if (res && !res.ok && res.message) {
+      setAlertMessage({
+        type: res.type || "warning",
+        title: res.title || "Variante no disponible",
+        message: res.message,
+      });
+    } else if (res?.warning) {
+      setAlertMessage(res.warning);
+    }
+  };
+
+  const handleRemove = async (item) => {
+    setErrorCheckout("");
+    const res = await eliminarItem(item);
+    if (res && !res.ok && res.message) {
+      setAlertMessage({
+        type: "error",
+        title: res.title || "Error al eliminar",
+        message: res.message,
+      });
+    }
+  };
+
+  const handleAgregarDesdeCatalogo = async (variante, fotoResuelta) => {
+    if (!variante) return false;
+    setErrorCheckout("");
+    const res = await agregarProducto({
+      idProductoVari: variante.idProductoVari,
+      idProducto: variante.idProducto,
+      nombre: variante.nombre,
+      color: variante.color,
+      talla: variante.talla,
+      precio: Number(variante.precio || 0),
+      cantidad: 1,
+      stock: Number(variante.stock || 0),
+      fotoProducto: esUrlImagenValida(fotoResuelta)
+        ? fotoResuelta
+        : (esUrlImagenValida(variante.fotoProducto) ? variante.fotoProducto : ""),
+    });
+    if (!res?.ok) {
+      setAlertMessage({
+        type: "warning",
+        title: res?.titulo || "No se pudo agregar",
+        message: res?.detalle || "Verifica el stock disponible.",
+      });
+      return false;
+    }
+    return true;
+  };
+
+  const irAAutenticacion = (rutaAuth) => {
+    if (cart.length > 0) {
+      guardarCarritoLocal(cart);
+    }
+    guardarRetornoAuth("/checkout");
+    navigate(rutaAuth, {
+      state: { desde: "/checkout", motivoCarrito: true },
+    });
+  };
+
+  const abrirCheckoutMercadoPago = async (ventaId, codigoVenta = "") => {
+    if (!tieneClavePublicaMP()) {
+      console.info(
+        "Aviso: VITE_MP_PUBLIC_KEY no está definida en el .env raíz del frontend; continuando con Checkout Pro vía backend."
+      );
+    }
+
+    const preferencia = await crearPreferenciaMercadoPago({
+      ventaId,
+      returnPath: "/carrito",
+    });
+    const urlDestino = preferencia.checkoutUrl;
+
+    const nuevaVentana = window.open(urlDestino, "_blank", "noopener,noreferrer");
+    if (!nuevaVentana) {
+      window.location.assign(urlDestino);
+    }
+
+    setAlertMessage({
+      type: "info",
+      title: preferencia.sandbox
+        ? "Mercado Pago (Modo Prueba)"
+        : "Checkout de Mercado Pago",
+      message: `Se generó el enlace de pago para tu orden #${preferencia.codigoVenta || codigoVenta || ventaId}. Completa el pago en la ventana de Mercado Pago.`,
+    });
+
+    return preferencia;
   };
 
   const confirmarVenta = async () => {
-    if (procesando || subiendoComprobante || !selectedPaymentMethod || orderProducts.length === 0) return;
+    if (procesando || procesandoMP || !selectedPaymentMethod || cart.length === 0) return;
     setProcesando(true);
-    setErrorWizard("");
+    setErrorCheckout("");
 
     try {
       const resp = await confirmarCompraCarrito({
         idMetodoPago: selectedPaymentMethod.id,
-        clienteId: esPersonalVentas ? selectedClient?.id : usuarioActual?.id,
-        fotoComprobante: esMetodoDigital && fotoComprobante ? fotoComprobante : undefined,
-        items: orderProducts.map((it) => ({
+        clienteId: usuarioActual?.id,
+        items: cart.map((it) => ({
           idProductoVari: it.idProductoVari,
-          cantidad: it.qty,
+          cantidad: Number(it.cantidad || 1),
         })),
       });
 
-      setShowModal(false);
+      const ventaId = resp?.idVenta ?? resp?.id_venta;
+      const codigoVenta = resp?.codigo || String(ventaId || "");
+
       setStep(1);
-      setFotoComprobante("");
-      await cargarTodo();
+      if (esMercadoPagoSel && ventaId) {
+        setOrdenPendienteMP({ idVenta: Number(ventaId), codigo: codigoVenta });
+        setOrdenConfirmada(null);
+      } else {
+        setOrdenPendienteMP(null);
+        setOrdenConfirmada({
+          codigo: codigoVenta,
+          metodoPago: selectedPaymentMethod.nombre,
+          aprobadaMP: false,
+          mensaje:
+            resp?.mensaje ||
+            `Tu pedido #${codigoVenta} fue registrado en estado Pendiente. Coordinaremos el pago y la entrega contigo.`,
+        });
+      }
+
+      await recargarCarrito({ silencioso: true, forzarCatalogo: true });
       setAlertMessage({
         type: "success",
         title: "¡Compra confirmada!",
-        message:
-          resp?.mensaje ||
-          `Venta #${resp?.codigo || ""} registrada correctamente en PostgreSQL.`,
+        message: resp?.mensaje || `Orden #${codigoVenta} registrada correctamente.`,
       });
     } catch (err) {
-      setErrorWizard(err.message || "No se pudo confirmar la venta en la base de datos.");
+      setErrorCheckout(err.message || "No se pudo confirmar la compra en la base de datos.");
     } finally {
       setProcesando(false);
     }
   };
 
-  const nextDisabled =
-    (step === 1 && !selectedClient) ||
-    (step === 2 && orderProducts.length === 0) ||
-    (step === 3 && !selectedPaymentMethod);
+  const confirmarYPagarMP = async () => {
+    if (procesando || procesandoMP || !selectedPaymentMethod || cart.length === 0) return;
+    setProcesandoMP(true);
+    setErrorCheckout("");
 
-  const ProductRow = ({ item, onRemove }) => (
-    <div className="added-product-row">
-      <span className="avatar"><Package size={16} strokeWidth={1.75} /></span>
-      <span className="added-product-row__info">
-        <span className="added-product-row__name">{item.name}</span>
-        <span className="added-product-row__meta">Talla {item.talla} · {item.color} · x{item.qty}</span>
-      </span>
-      <span className="added-product-row__price">{money(item.price * item.qty)}</span>
-      {onRemove && (
-        <button type="button" className="icon-btn icon-btn--danger" onClick={onRemove} aria-label={`Quitar ${item.name}`}>
-          <X size={14} />
-        </button>
-      )}
+    try {
+      const resp = await confirmarCompraCarrito({
+        idMetodoPago: selectedPaymentMethod.id,
+        clienteId: usuarioActual?.id,
+        items: cart.map((it) => ({
+          idProductoVari: it.idProductoVari,
+          cantidad: Number(it.cantidad || 1),
+        })),
+      });
+
+      const ventaId = resp?.idVenta ?? resp?.id_venta;
+      const codigoVenta = resp?.codigo || String(ventaId || "");
+
+      setStep(1);
+      setOrdenConfirmada(null);
+      if (ventaId) {
+        setOrdenPendienteMP({ idVenta: Number(ventaId), codigo: codigoVenta });
+      }
+      await recargarCarrito({ silencioso: true, forzarCatalogo: true });
+
+      try {
+        await abrirCheckoutMercadoPago(ventaId, codigoVenta);
+      } catch (mpError) {
+        setAlertMessage({
+          type: "warning",
+          title: "Orden registrada, pero falló Mercado Pago",
+          message: `Tu orden #${codigoVenta} se guardó como Pendiente. Error de Mercado Pago: ${mpError.message}`,
+        });
+      }
+    } catch (err) {
+      setErrorCheckout(err.message || "No se pudo registrar la compra para pagar con Mercado Pago.");
+    } finally {
+      setProcesandoMP(false);
+    }
+  };
+
+  const reintentarPagoMP = async () => {
+    if (!ordenPendienteMP?.idVenta || procesandoMP) return;
+    setProcesandoMP(true);
+    try {
+      await abrirCheckoutMercadoPago(ordenPendienteMP.idVenta, ordenPendienteMP.codigo);
+    } catch (err) {
+      setAlertMessage({
+        type: "error",
+        title: "No se pudo abrir Mercado Pago",
+        message: err.message || "No fue posible generar el enlace de pago.",
+      });
+    } finally {
+      setProcesandoMP(false);
+    }
+  };
+
+  const autenticado = sesionActiva && Boolean(obtenerToken());
+  const cargandoInicial = !inicializado && cargando;
+
+  const catalogModalMarkup = showCatalogModal ? (
+    <div
+      className="checkout-catalog-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Agregar productos del catálogo"
+      onClick={() => setShowCatalogModal(false)}
+    >
+      <div className="checkout-catalog-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="checkout-catalog-modal__header">
+          <div>
+            <span className="checkout-catalog-modal__eyebrow">Catálogo en vivo</span>
+            <h3>Agregar más productos</h3>
+          </div>
+          <button
+            type="button"
+            className="checkout-catalog-modal__close"
+            onClick={() => setShowCatalogModal(false)}
+            aria-label="Cerrar catálogo"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="checkout-catalog-modal__search">
+          <Search size={15} />
+          <input
+            type="text"
+            placeholder="Buscar producto por nombre, color o talla..."
+            value={catalogSearch}
+            onChange={(e) => {
+              setCatalogSearch(e.target.value);
+              setCatalogPage(1);
+            }}
+          />
+          {catalogSearch && (
+            <button
+              type="button"
+              className="checkout-catalog-modal__clear"
+              onClick={() => {
+                setCatalogSearch("");
+                setCatalogPage(1);
+              }}
+              aria-label="Limpiar búsqueda"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+
+        <div className="checkout-catalog-modal__body">
+          {catalogoVisible.length === 0 ? (
+            <p className="checkout-catalog-modal__empty">
+              No se encontraron productos con ese criterio.
+            </p>
+          ) : (
+            <div className="catalog-picker-grid">
+              {catalogoVisible.map((prod) => (
+                <TarjetaCatalogoCheckout
+                  key={prod.id}
+                  producto={prod}
+                  cantidadPorVariante={cantidadEnCarritoPorVariante}
+                  onAgregar={handleAgregarDesdeCatalogo}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="checkout-catalog-modal__footer">
+          {totalCatalogPages > 1 ? (
+            <div className="checkout-pager">
+              <button
+                type="button"
+                className="checkout-pager__btn"
+                disabled={safeCatalogPage <= 1}
+                onClick={() => setCatalogPage((p) => Math.max(1, p - 1))}
+                aria-label="Página anterior del catálogo"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <span className="checkout-pager__info">
+                Página {safeCatalogPage} de {totalCatalogPages}
+              </span>
+              <button
+                type="button"
+                className="checkout-pager__btn"
+                disabled={safeCatalogPage >= totalCatalogPages}
+                onClick={() => setCatalogPage((p) => Math.min(totalCatalogPages, p + 1))}
+                aria-label="Página siguiente del catálogo"
+              >
+                <ChevronRight size={15} />
+              </button>
+            </div>
+          ) : (
+            <span className="checkout-pager__info">
+              {productosCatalogoFiltrados.length} productos disponibles
+            </span>
+          )}
+
+          <button
+            type="button"
+            className="btn btn--primary btn--sm"
+            onClick={() => setShowCatalogModal(false)}
+          >
+            Listo ({totalItems} en bolsa)
+          </button>
+        </div>
+      </div>
     </div>
-  );
-
-  /* ------------------------------------------------------------------ */
-  /* Render (conserva 100% la estructura y estilos de Carrito.css)       */
-  /* ------------------------------------------------------------------ */
+  ) : null;
 
   return (
     <div className="carrito-module">
-      <div className="cart-page">
-        <span className="eyebrow">Módulo</span>
-        <h1 className="page-title">Carrito de Compras</h1>
-        <p className="cart-count">
-          {cargando
-            ? "Cargando carrito desde la base de datos..."
-            : `${cart.length} producto${cart.length !== 1 ? "s" : ""} en tu carrito`}
-        </p>
-
-        <div className="cart-layout">
-          <div className="cart-items">
-            {!cargando && cart.length === 0 && (
-              <div className="empty-cart">
-                Tu carrito está vacío. Explora el catálogo para agregar productos reales del inventario.
-              </div>
-            )}
-
-            {cart.map((item) => {
-              const prod = catalogByProduct.find((p) => p.id === item.idProducto);
-              const coloresProd = prod
-                ? Array.from(new Set(prod.variantes.map((v) => v.color)))
-                : [item.color];
-              const tallasProd = prod
-                ? Array.from(new Set(prod.variantes.filter((v) => v.color === item.color).map((v) => v.talla)))
-                : [item.talla];
-
-              return (
-                <div className="cart-card" key={item.idDetCarrito}>
-                  <div className="cart-card__icon">
-                    {item.fotoProducto ? (
-                      <img
-                        src={item.fotoProducto}
-                        alt={item.nombre}
-                        style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "inherit" }}
-                      />
-                    ) : (
-                      <Package size={26} strokeWidth={1.6} />
-                    )}
-                  </div>
-
-                  <div className="cart-card__body">
-                    <span className="cart-card__name">{item.nombre}</span>
-
-                    <div className="cart-card__options">
-                      <label className="select-field">
-                        Color:
-                        <select
-                          value={item.color}
-                          onChange={(e) => updateVariant(item, "color", e.target.value)}
-                        >
-                          {coloresProd.map((c) => <option key={c} value={c}>{c}</option>)}
-                        </select>
-                      </label>
-                      <label className="select-field">
-                        Talla:
-                        <select
-                          value={item.talla}
-                          onChange={(e) => updateVariant(item, "talla", e.target.value)}
-                        >
-                          {tallasProd.map((t) => <option key={t} value={t}>{t}</option>)}
-                        </select>
-                      </label>
-                    </div>
-
-                    <div className="qty-stepper">
-                      <button
-                        type="button"
-                        onClick={() => updateQty(item, -1)}
-                        disabled={item.cantidad <= 1}
-                        aria-label="Disminuir cantidad"
-                      >
-                        <Minus size={14} />
-                      </button>
-                      <span>{item.cantidad}</span>
-                      <button
-                        type="button"
-                        onClick={() => updateQty(item, 1)}
-                        disabled={item.cantidad >= item.stock}
-                        aria-label="Aumentar cantidad"
-                        title={item.cantidad >= item.stock ? `Stock máximo: ${item.stock}` : "Aumentar cantidad"}
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </div>
-                    <small style={{ fontSize: "11px", opacity: 0.72, marginTop: 4, display: "block" }}>
-                      Stock disponible: {item.stock} und.
-                    </small>
-                  </div>
-
-                  <div className="cart-card__pricing">
-                    <span className="unit-price">{formatCOP(item.precio)} c/u</span>
-                    <span className="line-total">{formatCOP(item.precio * item.cantidad)}</span>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="icon-btn icon-btn--danger cart-card__trash"
-                    onClick={() => removeFromCart(item)}
-                    aria-label={`Eliminar ${item.nombre}`}
-                  >
-                    <Trash2 size={17} />
-                  </button>
-                </div>
-              );
-            })}
+      <div className="cart-page checkout-page">
+        {/* Encabezado compacto */}
+        <header className="checkout-header">
+          <div>
+            <span className="eyebrow">Checkout · Cierre de compra</span>
+            <div className="checkout-header__title-row">
+              <h1 className="page-title">Finalizar Compra</h1>
+              {autenticado && cart.length > 0 && (
+                <span className="checkout-header__pill">
+                  {totalItems} {totalItems === 1 ? "artículo" : "artículos"}
+                </span>
+              )}
+            </div>
+            <p className="cart-count">
+              {cargandoInicial
+                ? "Preparando tu pedido..."
+                : autenticado
+                  ? `Hola, ${usuarioActual?.nombre || "cliente"} · Completa tu compra en 3 pasos sencillos.`
+                  : "Inicia sesión o regístrate para confirmar tu pedido con total seguridad."}
+            </p>
           </div>
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm checkout-back-btn"
+            onClick={() => navigate("/catalogo")}
+          >
+            <ArrowLeft size={15} />
+            Volver al catálogo
+          </button>
+        </header>
 
-          <aside className="summary-card">
-            <h2 className="summary-title">Resumen de compra</h2>
-
-            <div className="summary-row">
-              <span>Subtotal ({totalItems} artículos)</span>
-              <span>{formatCOP(subtotal)}</span>
+        {/* Banner de orden pendiente con Mercado Pago */}
+        {autenticado && ordenPendienteMP && (
+          <div className="mp-pending-banner">
+            <div className="mp-pending-banner__text">
+              <strong>Orden #{ordenPendienteMP.codigo} pendiente de pago con Mercado Pago</strong>
+              <span>Si cerraste la ventana o el pago no finalizó, puedes retomarlo ahora mismo.</span>
             </div>
-            <div className="summary-row summary-row--total">
-              <span>Total</span>
-              <span className="summary-total-value">{formatCOP(total)}</span>
-            </div>
-
-            <button
-              type="button"
-              className="btn btn--primary btn--block"
-              disabled={cargando || (cart.length === 0 && !esPersonalVentas)}
-              onClick={iniciarCheckout}
-            >
-              <CheckCircle2 size={17} />
-              Finalizar compra
-            </button>
-
-            <button
-              type="button"
-              className="btn btn--text btn--block"
-              onClick={() => navigate("/inicio")}
-            >
-              <ShoppingBag size={16} />
-              Continuar comprando
-            </button>
-
-            <button
-              type="button"
-              className="link-danger"
-              onClick={vaciarCarrito}
-              disabled={cart.length === 0}
-            >
-              Vaciar carrito
-            </button>
-          </aside>
-        </div>
-      </div>
-
-      {/* --------------------- MODAL FINALIZAR COMPRA / REGISTRAR VENTA --------------------- */}
-      {showModal && (
-        <div className="modal-overlay" role="dialog" aria-modal="true">
-          <div className="modal-card">
-            <div className="modal-header">
-              <div>
-                <span className="modal-eyebrow">Nueva orden</span>
-                <h2 className="modal-title">Confirmar Compra</h2>
-              </div>
-              <button type="button" className="icon-btn" onClick={closeModal} aria-label="Cerrar">
-                <X size={19} />
+            <div className="mp-pending-banner__actions">
+              <button
+                type="button"
+                className="btn btn--primary btn--sm"
+                disabled={procesandoMP}
+                onClick={reintentarPagoMP}
+              >
+                <CreditCard size={14} />
+                {procesandoMP ? "Abriendo..." : "Pagar con Mercado Pago"}
+              </button>
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                onClick={() => setOrdenPendienteMP(null)}
+              >
+                Ocultar
               </button>
             </div>
+          </div>
+        )}
 
-            <div className="stepper">
-              {STEPS.map((s, idx) => (
-                <React.Fragment key={s.id}>
-                  <div className={"step " + (s.id < step ? "step--done" : s.id === step ? "step--active" : "")}>
-                    <span className="step__circle">{s.id < step ? <Check size={13} strokeWidth={3} /> : s.id}</span>
-                    <span className="step__label">{s.label}</span>
-                  </div>
-                  {idx < STEPS.length - 1 && <div className={"step-connector " + (s.id < step ? "step-connector--done" : "")} />}
-                </React.Fragment>
-              ))}
+        {/* Confirmación exitosa */}
+        {ordenConfirmada && (
+          <section className="checkout-success-card" aria-live="polite">
+            <div className="checkout-success-card__icon">
+              <CheckCircle2 size={28} />
             </div>
+            <div className="checkout-success-card__content">
+              <span className="eyebrow">
+                {ordenConfirmada.aprobadaMP ? "Pago confirmado" : "Pedido registrado"}
+              </span>
+              <h2>Orden #{ordenConfirmada.codigo} confirmada</h2>
+              <p>{ordenConfirmada.mensaje}</p>
+              <div className="checkout-success-card__actions">
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  onClick={() => navigate("/catalogo")}
+                >
+                  <ShoppingBag size={14} />
+                  Seguir comprando
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => navigate("/inicio")}
+                >
+                  Volver al inicio
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
 
-            <div className="modal-body">
-              {errorWizard && (
-                <p style={{ color: "#d8483a", fontSize: 13, marginBottom: 12 }}>
-                  {errorWizard}
-                </p>
-              )}
-
-              {/* Paso 1: Cliente (real desde tb_usuario) */}
-              {step === 1 && (
-                <>
-                  <p className="step-instruction">Selecciona el cliente para esta venta.</p>
-                  <div className="search-field">
-                    <Search size={16} />
-                    <input
-                      type="text"
-                      placeholder="Buscar cliente por nombre, email o documento..."
-                      value={clientSearch}
-                      onChange={(e) => setClientSearch(e.target.value)}
-                    />
-                  </div>
-                  <div className="client-list">
-                    {filteredClients.map((c) => (
+        {/* Cuerpo principal */}
+        {cargandoInicial ? (
+          <div className="empty-cart">Cargando resumen de tu pedido...</div>
+        ) : !autenticado ? (
+          <section className="checkout-auth-gate">
+            <div className="checkout-auth-gate__icon">
+              <Lock size={26} />
+            </div>
+            <h2>Inicia sesión para finalizar tu compra</h2>
+            <p>
+              {cart.length > 0
+                ? `Tienes ${totalItems} ${totalItems === 1 ? "producto" : "productos"} (${formatCOP(total)}) guardados en tu bolsa. Al ingresar o registrarte los fusionaremos automáticamente.`
+                : "Inicia sesión o crea tu cuenta para gestionar tus pedidos y pagar con Mercado Pago o Efectivo."}
+            </p>
+            <div className="checkout-auth-gate__actions">
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => irAAutenticacion("/cuenta/inicio-sesion")}
+              >
+                Iniciar sesión y pagar
+                <ArrowRight size={16} />
+              </button>
+              <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={() => irAAutenticacion("/cuenta/registro")}
+              >
+                Crear cuenta nueva
+              </button>
+            </div>
+            {cart.length > 0 && (
+              <button
+                type="button"
+                className="btn btn--text"
+                onClick={abrirDrawer}
+              >
+                Revisar o editar mi bolsa ({totalItems})
+              </button>
+            )}
+          </section>
+        ) : cart.length === 0 ? (
+          !ordenConfirmada && (
+            <div className="empty-cart checkout-empty">
+              <div className="checkout-auth-gate__icon">
+                <ShoppingBag size={26} strokeWidth={1.6} />
+              </div>
+              <h2>Tu carrito está vacío</h2>
+              <p>Agrega prendas o accesorios desde el catálogo para iniciar tu checkout.</p>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => navigate("/catalogo")}
+              >
+                <ShoppingBag size={16} />
+                Explorar catálogo
+              </button>
+            </div>
+          )
+        ) : (
+          <div className="cart-layout checkout-layout">
+            <section className="checkout-main-card">
+              {/* Stepper superior */}
+              <nav className="stepper checkout-stepper" aria-label="Pasos del checkout">
+                {STEPS.map((s, idx) => {
+                  const completado = s.id < step;
+                  const activo = s.id === step;
+                  return (
+                    <React.Fragment key={s.id}>
                       <button
                         type="button"
-                        key={c.id}
-                        className={"client-row " + (selectedClient?.id === c.id ? "client-row--selected" : "")}
-                        onClick={() => setSelectedClient(c)}
+                        className={
+                          "step checkout-step-btn " +
+                          (completado ? "step--done" : activo ? "step--active" : "")
+                        }
+                        onClick={() => {
+                          if (completado && !procesando && !procesandoMP) {
+                            setErrorCheckout("");
+                            setStep(s.id);
+                          }
+                        }}
+                        disabled={!completado}
                       >
-                        <span className="avatar"><User size={16} /></span>
-                        <span className="client-row__info">
-                          <span className="client-row__name">{c.nombre}</span>
-                          <span className="client-row__email">
-                            {c.email}{c.documento ? ` · CC: ${c.documento}` : ""}
-                          </span>
+                        <span className="step__circle">
+                          {completado ? <Check size={13} strokeWidth={3} /> : s.id}
                         </span>
+                        <span className="step__label">{s.label}</span>
                       </button>
-                    ))}
-                    {filteredClients.length === 0 && (
-                      <p className="step-instruction">No se encontraron clientes activos.</p>
-                    )}
+                      {idx < STEPS.length - 1 && (
+                        <div
+                          className={
+                            "step-connector " + (completado ? "step-connector--done" : "")
+                          }
+                        />
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </nav>
+
+              <div className="checkout-step-body">
+                {errorCheckout && (
+                  <div className="checkout-error-banner" role="alert">
+                    {errorCheckout}
                   </div>
-                </>
-              )}
+                )}
 
-              {/* Paso 2: Productos (variantes reales con stock real) */}
-              {step === 2 && (
-                <>
-                  <p className="step-instruction">Revisa o agrega productos del inventario real.</p>
-
-                  {catalogByProduct.length > 0 && (
-                    <div className="add-product-box">
-                      <span className="add-product-box__title">Agregar producto</span>
-                      <div className="form-grid">
-                        <label className="field">
-                          <span>Producto <i>*</i></span>
-                          <select
-                            value={selectedCatalogProduct?.id || ""}
-                            onChange={(e) => handleProductChange(e.target.value)}
-                          >
-                            {catalogByProduct.map((p) => (
-                              <option key={p.id} value={p.id}>
-                                {p.name} — {money(p.price)}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="field">
-                          <span>Cantidad <i>*</i></span>
-                          <input
-                            type="number"
-                            min={1}
-                            max={Math.max(1, stockRestanteWizard)}
-                            value={newQty}
-                            onChange={(e) => {
-                              setErrorWizard("");
-                              setNewQty(Math.max(1, Number(e.target.value)));
-                            }}
-                          />
-                        </label>
-                        <label className="field">
-                          <span>Talla <i>*</i></span>
-                          <select value={newTalla} onChange={(e) => handleTallaChange(e.target.value)}>
-                            {tallasWizard.map((t) => <option key={t} value={t}>{t}</option>)}
-                          </select>
-                        </label>
-                        <label className="field">
-                          <span>Color <i>*</i></span>
-                          <select
-                            value={newColor}
-                            onChange={(e) => {
-                              setErrorWizard("");
-                              setNewColor(e.target.value);
-                            }}
-                          >
-                            {coloresWizard.map((c) => <option key={c} value={c}>{c}</option>)}
-                          </select>
-                        </label>
+                {/* ============ PASO 1: PRODUCTOS ============ */}
+                {step === 1 && (
+                  <div className="checkout-step-panel">
+                    <div className="checkout-step-head checkout-step-head--row">
+                      <div>
+                        <h2>1. Resumen de tus productos</h2>
+                        <p>Verifica tallas, colores y cantidades antes de pasar a envío y pago.</p>
                       </div>
-                      <small style={{ display: "block", marginBottom: 8, fontSize: 12, opacity: 0.78 }}>
-                        Stock disponible: <strong>{stockRestanteWizard} und.</strong> · Precio:{" "}
-                        <strong>{money(varianteWizard?.precio || 0)}</strong>
-                      </small>
-                      <button
-                        type="button"
-                        className="btn btn--primary btn--full"
-                        onClick={agregarProducto}
-                        disabled={!varianteWizard || stockRestanteWizard < 1}
-                      >
-                        <Plus size={16} />
-                        {stockRestanteWizard < 1 ? "Sin stock disponible" : "Agregar producto"}
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="section-label">Productos agregados<div className="section-line" /></div>
-                  <div className="added-products">
-                    {orderProducts.map((item, index) => (
-                      <ProductRow
-                        key={`${item.idProductoVari}-${index}`}
-                        item={item}
-                        onRemove={() => removeOrderProduct(index)}
-                      />
-                    ))}
-                    <div className="total-box">
-                      <span>Subtotal</span>
-                      <span>{money(orderSubtotal)}</span>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {/* Paso 3: Pago (métodos de pago activos reales desde tb_metodo_pago) */}
-              {step === 3 && (
-                <>
-                  <p className="step-instruction">Selecciona un método de pago activo de la tienda.</p>
-                  <span className="field-label">Método de pago *</span>
-                  <div className="payment-methods">
-                    {paymentMethods.map((m) => (
-                      <button
-                        type="button"
-                        key={m.id}
-                        className={"payment-method " + (selectedPaymentMethod?.id === m.id ? "payment-method--active" : "")}
-                        onClick={() => setPaymentMethodId(m.id)}
-                      >
-                        <CreditCard size={17} strokeWidth={1.75} />
-                        <span>{m.nombre}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {paymentInfo && (
-                    <div className="payment-info-box">
-                      <CheckCircle2 size={17} className="payment-info-icon" />
-                      <span className="payment-info-message">{paymentInfo.message}</span>
-                      <strong className="payment-info-estado">{paymentInfo.estado}</strong>
-                    </div>
-                  )}
-
-                  {esMetodoDigital && (
-                    <div style={{ marginTop: 14 }}>
-                      <span className="field-label">Comprobante de pago (JPG, PNG o WEBP)</span>
-                      <input
-                        ref={archivoComprobanteRef}
-                        type="file"
-                        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                        onChange={manejarSubidaComprobante}
-                        style={{ display: "none" }}
-                      />
-                      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8, flexWrap: "wrap" }}>
+                      {catalogByProduct.length > 0 && (
                         <button
                           type="button"
-                          className="btn btn--secondary"
-                          disabled={subiendoComprobante || procesando}
-                          onClick={() => archivoComprobanteRef.current?.click()}
+                          className="btn btn--secondary btn--sm checkout-add-more-btn"
+                          onClick={() => {
+                            setCatalogSearch("");
+                            setCatalogPage(1);
+                            setShowCatalogModal(true);
+                          }}
                         >
-                          <ImagePlus size={16} />
-                          {subiendoComprobante
-                            ? "Subiendo comprobante..."
-                            : fotoComprobante
-                              ? "Cambiar comprobante"
-                              : "Subir comprobante"}
+                          <Plus size={14} />
+                          Agregar del catálogo
                         </button>
-                        {fotoComprobante && (
-                          <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-                            <a href={fotoComprobante} target="_blank" rel="noreferrer">
-                              <img
-                                src={fotoComprobante}
-                                alt="Vista previa comprobante"
-                                style={{ width: 52, height: 52, objectFit: "cover", borderRadius: 8, display: "block" }}
+                      )}
+                    </div>
+
+                    <div className="checkout-items-list">
+                      {cartVisible.map((item) => {
+                        const prod = catalogByProduct.find((p) => p.id === item.idProducto);
+                        const coloresProd = prod
+                          ? Array.from(new Set(prod.variantes.map((v) => v.color)))
+                          : [item.color];
+                        const tallasProd = prod
+                          ? Array.from(
+                              new Set(
+                                prod.variantes
+                                  .filter((v) => v.color === item.color)
+                                  .map((v) => v.talla)
+                              )
+                            )
+                          : [item.talla];
+                        const fotoMostrar = resolverFotoItemCarrito(item, catalogByProduct);
+                        const stockBajo = Number(item.stock || 0) <= 3;
+
+                        return (
+                          <div className="cart-card checkout-item-card" key={item.idDetCarrito}>
+                            <div className="cart-card__icon" style={{ overflow: "hidden" }}>
+                              <ImagenProductoCarrito
+                                key={fotoMostrar || `co-${item.idProductoVari}`}
+                                src={fotoMostrar}
+                                alt={item.nombre}
+                                iconSize={20}
                               />
-                            </a>
+                            </div>
+
+                            <div className="cart-card__body">
+                              <div className="checkout-item-card__head">
+                                <span className="cart-card__name">{item.nombre}</span>
+                                <span
+                                  className={`checkout-stock-pill${stockBajo ? " is-low" : ""}`}
+                                >
+                                  Disp. {item.stock} und.
+                                </span>
+                              </div>
+
+                              <div className="checkout-item-card__controls">
+                                <div className="cart-card__options">
+                                  <label className="select-field">
+                                    Color:
+                                    <select
+                                      value={item.color}
+                                      onChange={(e) => handleVariant(item, "color", e.target.value)}
+                                    >
+                                      {coloresProd.map((c) => (
+                                        <option key={c} value={c}>{c}</option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                  <label className="select-field">
+                                    Talla:
+                                    <select
+                                      value={item.talla}
+                                      onChange={(e) => handleVariant(item, "talla", e.target.value)}
+                                    >
+                                      {tallasProd.map((t) => (
+                                        <option key={t} value={t}>{t}</option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                </div>
+
+                                <div className="qty-stepper">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleQty(item, -1)}
+                                    disabled={item.cantidad <= 1}
+                                    aria-label="Disminuir cantidad"
+                                  >
+                                    <Minus size={13} />
+                                  </button>
+                                  <span>{item.cantidad}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleQty(item, 1)}
+                                    disabled={item.cantidad >= item.stock}
+                                    aria-label="Aumentar cantidad"
+                                    title={
+                                      item.cantidad >= item.stock
+                                        ? `Stock máximo: ${item.stock}`
+                                        : "Aumentar cantidad"
+                                    }
+                                  >
+                                    <Plus size={13} />
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="cart-card__pricing">
+                              <span className="unit-price">{formatCOP(item.precio)} c/u</span>
+                              <span className="line-total">
+                                {formatCOP(Number(item.precio) * Number(item.cantidad))}
+                              </span>
+                            </div>
+
                             <button
                               type="button"
-                              className="icon-btn icon-btn--danger"
-                              disabled={subiendoComprobante || procesando}
-                              onClick={() => setFotoComprobante("")}
-                              aria-label="Quitar comprobante"
+                              className="icon-btn icon-btn--danger cart-card__trash"
+                              onClick={() => handleRemove(item)}
+                              aria-label={`Eliminar ${item.nombre}`}
+                              title="Eliminar producto"
                             >
-                              <X size={14} />
+                              <Trash2 size={16} />
                             </button>
                           </div>
-                        )}
+                        );
+                      })}
+                    </div>
+
+                    {totalItemsPages > 1 && (
+                      <div className="checkout-pager checkout-pager--inline">
+                        <span className="checkout-pager__info">
+                          Mostrando {(safeItemsPage - 1) * itemsPerPage + 1}–
+                          {Math.min(safeItemsPage * itemsPerPage, cart.length)} de {cart.length} productos
+                        </span>
+                        <div className="checkout-pager__controls">
+                          <button
+                            type="button"
+                            className="checkout-pager__btn"
+                            disabled={safeItemsPage <= 1}
+                            onClick={() => setItemsPage((p) => Math.max(1, p - 1))}
+                            aria-label="Productos anteriores"
+                          >
+                            <ChevronLeft size={15} />
+                          </button>
+                          <span className="checkout-pager__badge">
+                            {safeItemsPage} / {totalItemsPages}
+                          </span>
+                          <button
+                            type="button"
+                            className="checkout-pager__btn"
+                            disabled={safeItemsPage >= totalItemsPages}
+                            onClick={() => setItemsPage((p) => Math.min(totalItemsPages, p + 1))}
+                            aria-label="Siguientes productos"
+                          >
+                            <ChevronRight size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* ============ PASO 2: DATOS DEL CLIENTE / ENVÍO + MÉTODO DE PAGO ============ */}
+                {step === 2 && (
+                  <div className="checkout-step-panel">
+                    <div className="checkout-step-head">
+                      <h2>2. Datos de envío y método de pago</h2>
+                      <p>Tus datos de cliente se cargan automáticamente desde tu cuenta autenticada.</p>
+                    </div>
+
+                    <div className="checkout-customer-card">
+                      <div className="checkout-customer-card__top">
+                        <div className="checkout-customer-card__id">
+                          <span className="checkout-customer-avatar">
+                            <User size={16} />
+                          </span>
+                          <div>
+                            <strong className="client-row__name">
+                              {usuarioActual?.nombre || "Cliente"}
+                            </strong>
+                            <span className="checkout-verified-pill">
+                              <ShieldCheck size={12} /> Cuenta verificada
+                            </span>
+                          </div>
+                        </div>
+                        <Link to="/cuenta/perfil" className="checkout-profile-link">
+                          Editar en Mi perfil
+                        </Link>
+                      </div>
+
+                      <div className="checkout-customer-grid">
+                        <div className="checkout-customer-field">
+                          <span className="checkout-field-icon">
+                            <Mail size={14} aria-hidden="true" />
+                          </span>
+                          <div>
+                            <span>Correo</span>
+                            <strong>{usuarioActual?.email || "No registrado"}</strong>
+                          </div>
+                        </div>
+
+                        <div className="checkout-customer-field">
+                          <span className="checkout-field-icon">
+                            <IdCard size={14} aria-hidden="true" />
+                          </span>
+                          <div>
+                            <span>Documento</span>
+                            <strong>
+                              {usuarioActual?.documento
+                                ? `${usuarioActual.tipoDoc ? `${usuarioActual.tipoDoc} ` : ""}${usuarioActual.documento}`
+                                : "No registrado"}
+                            </strong>
+                          </div>
+                        </div>
+
+                        <div className="checkout-customer-field">
+                          <span className="checkout-field-icon">
+                            <Phone size={14} aria-hidden="true" />
+                          </span>
+                          <div>
+                            <span>Teléfono</span>
+                            <strong>{usuarioActual?.telefono || "No registrado"}</strong>
+                          </div>
+                        </div>
+
+                        <div className="checkout-customer-field">
+                          <span className="checkout-field-icon">
+                            <MapPin size={14} aria-hidden="true" />
+                          </span>
+                          <div>
+                            <span>Dirección de entrega</span>
+                            <strong>{usuarioActual?.direccion || "Por coordinar en entrega"}</strong>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  )}
-                </>
-              )}
 
-              {/* Paso 4: Confirmar */}
-              {step === 4 && (
-                <>
-                  <p className="step-instruction">Revisa el resumen antes de confirmar la compra.</p>
-
-                  <div className="section-label">Cliente<div className="section-line" /></div>
-                  <div className="client-row client-row--static">
-                    <span className="avatar"><User size={16} /></span>
-                    <span className="client-row__info">
-                      <span className="client-row__name">{(selectedClient || usuarioActual)?.nombre}</span>
-                      <span className="client-row__email">{(selectedClient || usuarioActual)?.email}</span>
-                    </span>
-                  </div>
-
-                  <div className="section-label">Productos<div className="section-line" /></div>
-                  <div className="added-products">
-                    {orderProducts.map((item, index) => (
-                      <ProductRow key={`${item.idProductoVari}-${index}`} item={item} />
-                    ))}
-                    <div className="total-box">
-                      <span>Total</span>
-                      <span>{money(orderSubtotal)}</span>
+                    <div className="section-label checkout-section-compact">
+                      Método de pago *
+                      <div className="section-line" />
                     </div>
-                  </div>
 
-                  <div className="section-label">Pago<div className="section-line" /></div>
-                  <div className="kv-row">
-                    <span>Método</span>
-                    <strong>{selectedPaymentMethod?.nombre}</strong>
-                  </div>
-                  <div className="kv-row">
-                    <span>Estado inicial</span>
-                    <span className="badge">{paymentInfo?.badge || "Pendiente"}</span>
-                  </div>
-                  {esMetodoDigital && fotoComprobante && (
-                    <div className="kv-row">
-                      <span>Comprobante</span>
-                      <a
-                        href={fotoComprobante}
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "inherit", fontWeight: 600 }}
+                    {paymentMethods.length === 0 ? (
+                      <p style={{ color: "var(--danger)", fontSize: 13 }} role="alert">
+                        No hay métodos de pago permitidos activos (Mercado Pago o Efectivo).
+                      </p>
+                    ) : (
+                      <div className="payment-methods">
+                        {paymentMethods.map((m) => {
+                          const esMP = esMetodoMercadoPago(m.nombre);
+                          const activo = selectedPaymentMethod?.id === m.id;
+                          return (
+                            <button
+                              type="button"
+                              key={m.id}
+                              className={
+                                "payment-method " +
+                                (esMP ? "payment-method--mp " : "payment-method--cash ") +
+                                (activo ? "payment-method--active" : "")
+                              }
+                              onClick={() => setPaymentMethodId(m.id)}
+                            >
+                              <span className="payment-method__icon">
+                                {esMP ? <CreditCard size={17} /> : <Banknote size={17} />}
+                              </span>
+                              <div className="payment-method__copy">
+                                <span className="payment-method__name">{m.nombre}</span>
+                                <span className="payment-method__sub">
+                                  {esMP
+                                    ? "Tarjetas, PSE, Nequi · Checkout Pro"
+                                    : "Pago contra entrega o en tienda"}
+                                </span>
+                              </div>
+                              <span className="payment-method__check" aria-hidden="true">
+                                {activo && <Check size={13} strokeWidth={3} />}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {selectedPaymentMethod && (
+                      <div
+                        className={
+                          "payment-info-box " +
+                          (esMercadoPagoSel ? "payment-info-box--mp" : "payment-info-box--cash")
+                        }
                       >
-                        <img
-                          src={fotoComprobante}
-                          alt="Comprobante de pago"
-                          style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 6 }}
-                        />
-                        <span>Ver imagen</span>
-                      </a>
+                        <CheckCircle2 size={16} className="payment-info-icon" />
+                        {esMetodoEfectivo(selectedPaymentMethod.nombre) ? (
+                          <span className="payment-info-message">
+                            Tu compra en Efectivo se registra en estado <strong>Pendiente</strong> hasta confirmar pago y entrega.
+                          </span>
+                        ) : (
+                          <span className="payment-info-message">
+                            Tu compra con Mercado Pago se registra como <strong>Pendiente</strong> y pasa automáticamente a <strong>Procesando (Pagado)</strong> al confirmarse en la pasarela.
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* ============ PASO 3: CONFIRMACIÓN Y PAGO ============ */}
+                {step === 3 && (
+                  <div className="checkout-step-panel">
+                    <div className="checkout-step-head">
+                      <h2>3. Confirmación del pedido</h2>
+                      <p>Revisa los detalles antes de confirmar y proceder al pago.</p>
                     </div>
-                  )}
-                </>
-              )}
-            </div>
 
-            <div className="modal-footer">
-              {step === (esPersonalVentas ? 1 : 2) ? (
-                <button type="button" className="btn btn--secondary" onClick={closeModal} disabled={procesando || subiendoComprobante}>
-                  Cancelar
-                </button>
-              ) : (
-                <button type="button" className="btn btn--secondary" onClick={goBack} disabled={procesando || subiendoComprobante}>
-                  Atrás
-                </button>
+                    <div className="checkout-confirm-client">
+                      <span className="checkout-customer-avatar">
+                        <User size={15} />
+                      </span>
+                      <div className="client-row__info">
+                        <span className="client-row__name">{usuarioActual?.nombre || "Cliente"}</span>
+                        <span className="client-row__email">
+                          {usuarioActual?.email}
+                          {usuarioActual?.telefono ? ` · ${usuarioActual.telefono}` : ""}
+                          {usuarioActual?.direccion ? ` · ${usuarioActual.direccion}` : ""}
+                        </span>
+                      </div>
+                      <span
+                        className={`checkout-method-pill ${esMercadoPagoSel ? "is-mp" : "is-cash"}`}
+                      >
+                        {esMercadoPagoSel ? <CreditCard size={13} /> : <Banknote size={13} />}
+                        {selectedPaymentMethod?.nombre}
+                      </span>
+                    </div>
+
+                    <div className="added-products checkout-confirm-list">
+                      {confirmVisible.map((item) => {
+                        const fotoResuelta = resolverFotoItemCarrito(item, catalogByProduct);
+                        return (
+                          <div className="added-product-row" key={item.idDetCarrito}>
+                            <span className="added-product-row__thumb">
+                              <ImagenProductoCarrito
+                                key={fotoResuelta || `confirm-${item.idProductoVari}`}
+                                src={fotoResuelta}
+                                alt={item.nombre}
+                                iconSize={16}
+                              />
+                            </span>
+                            <span className="added-product-row__info">
+                              <span className="added-product-row__name">{item.nombre}</span>
+                              <span className="added-product-row__meta">
+                                Talla {item.talla} · {item.color} · x{item.cantidad}
+                              </span>
+                            </span>
+                            <span className="added-product-row__price">
+                              {money(Number(item.precio) * Number(item.cantidad))}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {totalConfirmPages > 1 && (
+                      <div className="checkout-pager checkout-pager--inline">
+                        <span className="checkout-pager__info">
+                          Productos {(safeConfirmPage - 1) * confirmPerPage + 1}–
+                          {Math.min(safeConfirmPage * confirmPerPage, cart.length)} de {cart.length}
+                        </span>
+                        <div className="checkout-pager__controls">
+                          <button
+                            type="button"
+                            className="checkout-pager__btn"
+                            disabled={safeConfirmPage <= 1}
+                            onClick={() => setConfirmPage((p) => Math.max(1, p - 1))}
+                            aria-label="Página anterior"
+                          >
+                            <ChevronLeft size={15} />
+                          </button>
+                          <span className="checkout-pager__badge">
+                            {safeConfirmPage} / {totalConfirmPages}
+                          </span>
+                          <button
+                            type="button"
+                            className="checkout-pager__btn"
+                            disabled={safeConfirmPage >= totalConfirmPages}
+                            onClick={() => setConfirmPage((p) => Math.min(totalConfirmPages, p + 1))}
+                            aria-label="Página siguiente"
+                          >
+                            <ChevronRight size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="checkout-confirm-meta-grid">
+                      <div className="kv-row">
+                        <span>Estado inicial</span>
+                        <span className="badge">Pendiente</span>
+                      </div>
+                      <div className="kv-row">
+                        <span>Estado de pago</span>
+                        <span className="badge">{estadoPagoDerivado}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Barra inferior fija de acciones */}
+              <div className="checkout-step-footer">
+                {step === 1 ? (
+                  <button
+                    type="button"
+                    className="btn btn--secondary"
+                    onClick={() => navigate("/catalogo")}
+                  >
+                    <ShoppingBag size={15} />
+                    Seguir comprando
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn--secondary"
+                    disabled={procesando || procesandoMP}
+                    onClick={() => {
+                      setErrorCheckout("");
+                      setStep((s) => Math.max(1, s - 1));
+                    }}
+                  >
+                    <ArrowLeft size={15} />
+                    Atrás
+                  </button>
+                )}
+
+                {step === 1 && (
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    disabled={cart.length === 0}
+                    onClick={() => {
+                      setErrorCheckout("");
+                      setStep(2);
+                    }}
+                  >
+                    Continuar a envío y pago
+                    <ArrowRight size={15} />
+                  </button>
+                )}
+
+                {step === 2 && (
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    disabled={!selectedPaymentMethod}
+                    onClick={() => {
+                      setErrorCheckout("");
+                      setConfirmPage(1);
+                      setStep(3);
+                    }}
+                  >
+                    Revisar y confirmar
+                    <ArrowRight size={15} />
+                  </button>
+                )}
+
+                {step === 3 && esMercadoPagoSel && (
+                  <div className="checkout-final-actions">
+                    <button
+                      type="button"
+                      className="btn btn--secondary"
+                      disabled={procesando || procesandoMP}
+                      onClick={confirmarVenta}
+                    >
+                      {procesando ? "Guardando..." : "Guardar pedido"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      disabled={procesando || procesandoMP}
+                      onClick={confirmarYPagarMP}
+                    >
+                      <CreditCard size={15} />
+                      {procesandoMP ? "Abriendo Mercado Pago..." : "Pagar con Mercado Pago"}
+                    </button>
+                  </div>
+                )}
+
+                {step === 3 && !esMercadoPagoSel && (
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    disabled={procesando || procesandoMP || !selectedPaymentMethod}
+                    onClick={confirmarVenta}
+                  >
+                    <CheckCircle2 size={15} />
+                    {procesando ? "Confirmando..." : "Confirmar compra"}
+                  </button>
+                )}
+              </div>
+            </section>
+
+            {/* Columna derecha: Resumen del pedido con acento visual de Raíz Urbana */}
+            <aside className="summary-card checkout-summary">
+              <div className="checkout-summary__head">
+                <h2 className="summary-title">Resumen del pedido</h2>
+                <span className="checkout-summary__step-tag">Paso {step} de 3</span>
+              </div>
+
+              <div className="summary-row">
+                <span>
+                  Productos ({totalItems} {totalItems === 1 ? "artículo" : "artículos"})
+                </span>
+                <strong>{formatCOP(subtotal)}</strong>
+              </div>
+
+              {selectedPaymentMethod && (
+                <div className="summary-row">
+                  <span>Método de pago</span>
+                  <span
+                    className={`checkout-method-pill ${esMercadoPagoSel ? "is-mp" : "is-cash"}`}
+                  >
+                    {selectedPaymentMethod.nombre}
+                  </span>
+                </div>
               )}
 
-              {step < 4 ? (
-                <button type="button" className="btn btn--primary" onClick={goNext} disabled={nextDisabled || subiendoComprobante}>
-                  {subiendoComprobante ? "Subiendo..." : "Siguiente"}
-                </button>
-              ) : (
-                <button type="button" className="btn btn--primary" onClick={confirmarVenta} disabled={procesando || subiendoComprobante}>
-                  {procesando ? "Confirmando..." : "Confirmar venta"}
-                </button>
+              <div className="summary-row">
+                <span>Envío / entrega</span>
+                <span>Por coordinar</span>
+              </div>
+
+              <div className="checkout-summary__total-box">
+                <span>Total a pagar</span>
+                <span className="summary-total-value">{formatCOP(total)}</span>
+              </div>
+
+              {usuarioActual?.direccion && (
+                <div className="checkout-summary__address">
+                  <MapPin size={14} aria-hidden="true" />
+                  <div>
+                    <span>Entrega para {usuarioActual.nombre}</span>
+                    <strong>{usuarioActual.direccion}</strong>
+                  </div>
+                </div>
               )}
-            </div>
+
+              <div className="checkout-trust-list">
+                <div className="checkout-trust-item">
+                  <ShieldCheck size={15} aria-hidden="true" />
+                  <span>Stock verificado en tiempo real</span>
+                </div>
+                <div className="checkout-trust-item">
+                  <CreditCard size={15} aria-hidden="true" />
+                  <span>Pago seguro con Mercado Pago o Efectivo</span>
+                </div>
+              </div>
+            </aside>
           </div>
-        </div>
-      )}
+        )}
+      </div>
+
+      {catalogModalMarkup &&
+        (typeof document !== "undefined"
+          ? createPortal(catalogModalMarkup, document.body)
+          : catalogModalMarkup)}
 
       {alertMessage && (
         <AppAlert

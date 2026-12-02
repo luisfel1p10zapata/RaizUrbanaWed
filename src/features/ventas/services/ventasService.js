@@ -22,14 +22,12 @@ async function solicitar(ruta = '', opciones = {}) {
   });
 }
 
-/**
- * Obtener lista de ventas con filtros de búsqueda, estado y paginación.
- */
-export async function obtenerVentas({
+function construirParamsFiltros({
   search = '',
   estadoVenta = '',
-  page = 1,
-  pageSize = 8,
+  metodoPago = '',
+  fechaDesde = '',
+  fechaHasta = '',
 } = {}) {
   const params = new URLSearchParams();
 
@@ -41,6 +39,41 @@ export async function obtenerVentas({
     params.append('estadoVenta', estadoVenta);
   }
 
+  if (metodoPago && metodoPago !== 'Todos los métodos' && metodoPago !== 'Todos') {
+    params.append('metodoPago', metodoPago);
+  }
+
+  if (fechaDesde && fechaDesde.trim()) {
+    params.append('fechaDesde', fechaDesde.trim());
+  }
+
+  if (fechaHasta && fechaHasta.trim()) {
+    params.append('fechaHasta', fechaHasta.trim());
+  }
+
+  return params;
+}
+
+/**
+ * Obtener lista de ventas con filtros de búsqueda, estado, método de pago, rango de fechas y paginación.
+ */
+export async function obtenerVentas({
+  search = '',
+  estadoVenta = '',
+  metodoPago = '',
+  fechaDesde = '',
+  fechaHasta = '',
+  page = 1,
+  pageSize = 8,
+} = {}) {
+  const params = construirParamsFiltros({
+    search,
+    estadoVenta,
+    metodoPago,
+    fechaDesde,
+    fechaHasta,
+  });
+
   params.append('page', String(page));
   params.append('pageSize', String(pageSize));
 
@@ -49,55 +82,67 @@ export async function obtenerVentas({
 }
 
 /**
- * Obtener las 4 métricas KPI del módulo de ventas.
+ * Obtener las 4 métricas KPI del módulo de ventas (contextualizadas a los filtros activos cuando aplique).
  */
-export async function obtenerMetricasVentas() {
-  return solicitar('/metricas');
+export async function obtenerMetricasVentas(filtros = {}) {
+  const params = construirParamsFiltros(filtros);
+  const query = params.toString() ? `?${params.toString()}` : '';
+  return solicitar(`/metricas${query}`);
 }
 
 /**
- * Obtener datos auxiliares maestros (clientes, métodos de pago, productos con stock real).
+ * Obtener datos auxiliares maestros (clientes, métodos de pago, productos con stock real y flag mpSandbox).
  */
 export async function obtenerAuxiliaresVenta() {
   return solicitar('/auxiliares');
 }
 
 /**
- * Obtener el detalle de una venta por su ID.
+ * Obtener el detalle completo de una venta por su ID (con historial real de auditoría).
  */
 export async function obtenerVentaPorId(id) {
   return solicitar(`/${encodeURIComponent(id)}`);
 }
 
+const mapearItemsPayload = (items = []) =>
+  (items || []).map((it) => ({
+    idProductoVari: it.idProductoVari || it.id_producto_vari || undefined,
+    productoId: it.productoId || it.producto?.id || undefined,
+    producto: it.producto
+      ? {
+          id: it.producto.id,
+          nombre: it.producto.nombre,
+          precio: Number(it.producto.precio || 0),
+        }
+      : undefined,
+    cantidad: Number(it.cantidad || 1),
+    talla: it.talla || 'Única',
+    color: it.color || 'Único',
+    subtotal: Number(it.subtotal || 0),
+  }));
+
 /**
- * Registrar una nueva venta en el backend.
+ * Registrar una nueva venta en el backend desde el módulo administrativo.
  */
 export async function crearVenta(datos) {
   const payload = {
     clienteId: datos.clienteId || datos.cliente?.id || undefined,
-    cliente: datos.cliente ? {
-      id: datos.cliente.id,
-      nombre: datos.cliente.nombre || 'Cliente',
-      email: datos.cliente.email || '',
-      rol: datos.cliente.rol || undefined,
-    } : undefined,
+    cliente: datos.cliente
+      ? {
+          id: datos.cliente.id,
+          nombre: datos.cliente.nombre || 'Cliente',
+          email: datos.cliente.email || '',
+          rol: datos.cliente.rol || undefined,
+        }
+      : undefined,
     idMetodoPago: datos.idMetodoPago || (datos.metodoPago?.id ? datos.metodoPago.id : undefined),
-    metodoPago: typeof datos.metodoPago === 'string' ? datos.metodoPago : (datos.metodoPago?.nombre || 'Efectivo'),
+    metodoPago: typeof datos.metodoPago === 'string' ? datos.metodoPago : datos.metodoPago?.nombre || 'Efectivo',
     ...(datos.idEstadoComp ? { idEstadoComp: Number(datos.idEstadoComp) } : {}),
     estadoVenta: 'Pendiente',
-    items: (datos.items || []).map((it) => ({
-      idProductoVari: it.idProductoVari || it.id_producto_vari || undefined,
-      productoId: it.productoId || it.producto?.id || undefined,
-      producto: it.producto ? {
-        id: it.producto.id,
-        nombre: it.producto.nombre,
-        precio: Number(it.producto.precio || 0),
-      } : undefined,
-      cantidad: Number(it.cantidad || 1),
-      talla: it.talla || 'Única',
-      color: it.color || 'Único',
-      subtotal: Number(it.subtotal || 0),
-    })),
+    ...(datos.observaciones !== undefined && String(datos.observaciones || '').trim()
+      ? { observaciones: String(datos.observaciones).trim() }
+      : {}),
+    items: mapearItemsPayload(datos.items),
     total: datos.total ? Number(datos.total) : undefined,
   };
 
@@ -108,14 +153,17 @@ export async function crearVenta(datos) {
 }
 
 /**
- * Actualizar datos de una venta en estado Pendiente (método de pago y/o estado de venta).
+ * Actualizar una venta en estado Pendiente creada en el panel administrativo
+ * (método de pago, observaciones y/o ítems/cantidades con ajuste atómico de stock).
  */
 export async function actualizarVenta(id, datos) {
   const payload = {
-    ...(datos.idEstadoComp ? { idEstadoComp: Number(datos.idEstadoComp) } : {}),
-    ...(datos.estadoVenta ? { estadoVenta: datos.estadoVenta } : {}),
     ...(datos.idMetodoPago ? { idMetodoPago: Number(datos.idMetodoPago) } : {}),
     ...(datos.metodoPago ? { metodoPago: datos.metodoPago } : {}),
+    ...(datos.observaciones !== undefined ? { observaciones: String(datos.observaciones || '').trim() } : {}),
+    ...(Array.isArray(datos.items) && datos.items.length > 0
+      ? { items: mapearItemsPayload(datos.items) }
+      : {}),
   };
 
   return solicitar(`/${encodeURIComponent(id)}`, {
@@ -125,24 +173,41 @@ export async function actualizarVenta(id, datos) {
 }
 
 /**
- * Cambiar exclusivamente el estado de una venta.
+ * Cambiar el estado de una venta (acepta motivo obligatorio cuando nuevoEstado === 'Cancelada').
  */
-export async function cambiarEstadoVenta(id, nuevoEstado, idEstadoComp = undefined) {
+export async function cambiarEstadoVenta(id, nuevoEstado, opciones = undefined) {
+  const idEstadoComp =
+    typeof opciones === 'object' && opciones !== null ? opciones.idEstadoComp : opciones;
+  const motivo =
+    typeof opciones === 'object' && opciones !== null ? opciones.motivo : undefined;
+
   return solicitar(`/${encodeURIComponent(id)}/estado`, {
     method: 'PATCH',
     body: JSON.stringify({
       estadoVenta: nuevoEstado,
       ...(idEstadoComp ? { idEstadoComp: Number(idEstadoComp) } : {}),
+      ...(motivo !== undefined && String(motivo || '').trim()
+        ? { motivo: String(motivo).trim() }
+        : {}),
     }),
   });
 }
 
 /**
- * Eliminar una venta por su ID.
+ * Cancelar una venta exigiendo motivo obligatorio (auditado en observaciones e historial).
  */
-export async function eliminarVenta(id) {
-  return solicitar(`/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  });
+export async function cancelarVenta(id, motivo) {
+  return cambiarEstadoVenta(id, 'Cancelada', { motivo });
 }
 
+/**
+ * Cancelar una venta mediante DELETE (enviando motivo obligatorio).
+ */
+export async function eliminarVenta(id, motivo = '') {
+  const motivoLimpio = String(motivo || '').trim();
+  const query = motivoLimpio ? `?motivo=${encodeURIComponent(motivoLimpio)}` : '';
+  return solicitar(`/${encodeURIComponent(id)}${query}`, {
+    method: 'DELETE',
+    ...(motivoLimpio ? { body: JSON.stringify({ motivo: motivoLimpio }) } : {}),
+  });
+}

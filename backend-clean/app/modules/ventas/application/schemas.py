@@ -69,34 +69,47 @@ class VentaCreate(CamelModel):
     estado_pago: EstadoPago = EstadoPago.PENDIENTE
     foto_comprobante: str | None = Field(default=None, max_length=255)
     fecha_entrega: date | None = None
+    observaciones: str | None = Field(default=None, max_length=500)
     items: list[ItemVentaCreate] = Field(min_length=1, description="Al menos un producto")
     total: float | None = None
 
 
 class VentaUpdate(CamelModel):
-    """Editar venta: campos que el modal permite cambiar."""
+    """Editar venta en estado Pendiente (solo ventas creadas en panel administrativo)."""
 
     id_estado_comp: int | None = None
     estado_venta: str | None = None
     estado_pago: EstadoPago | None = None
     id_metodo_pago: int | None = None
     metodo_pago: str | None = None
+    observaciones: str | None = Field(default=None, max_length=500)
+    items: list[ItemVentaCreate] | None = Field(default=None, min_length=1)
     foto_comprobante: str | None = Field(default=None, max_length=255)
     fecha_entrega: date | None = None
 
 
 class VentaEstadoUpdate(CamelModel):
-    """Modal 'Cambiar estado'."""
+    """Cambio de estado contextual (y cancelación con motivo obligatorio)."""
 
     id_estado_comp: int | None = None
     estado_venta: str
+    motivo: str | None = Field(default=None, max_length=300)
+
+
+class VentaCancelacionRequest(CamelModel):
+    """Solicitud de cancelación auditada."""
+
+    motivo: str = Field(..., min_length=5, max_length=300)
 
 
 class VentaFiltros(CamelModel):
-    """Parámetros de listado (búsqueda, filtro y paginación)."""
+    """Parámetros de listado y métricas (búsqueda, filtro y paginación)."""
 
     search: str | None = None
     estado_venta: str | None = None   # None = "Todos los estados"
+    metodo_pago: str | None = None    # None = "Todos los métodos"
+    fecha_desde: date | None = None
+    fecha_hasta: date | None = None
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=8, ge=1, le=100)
 
@@ -116,8 +129,16 @@ class ItemVentaResponse(CamelModel):
 
 
 class HistorialVenta(CamelModel):
-    accion: str          # "Creado" | "Actualizado"
+    id: int | None = None
+    accion: str
     fecha: date
+    fecha_hora: datetime | None = None
+    detalle: str | None = None
+    estado_anterior: str | None = None
+    estado_nuevo: str | None = None
+    motivo: str | None = None
+    origen: str | None = None
+    usuario_responsable: str | None = None
 
 
 class VentaResponse(CamelModel):
@@ -137,6 +158,11 @@ class VentaResponse(CamelModel):
     historial: list[HistorialVenta]
     rol_usuario: str | None = None
     creado_por_admin: bool = False
+    origen_creacion: str = "panel_admin"
+    id_usuario_creador: int | None = None
+    observaciones: str | None = None
+    motivo_cancelacion: str | None = None
+    tiene_devoluciones: bool = False
     mp_preference_id: str | None = None
     mp_payment_id: str | None = None
     mp_status: str | None = None
@@ -159,6 +185,7 @@ class ClienteAuxiliar(CamelModel):
     documento: str | None = None
     telefono: str | None = None
     rol: str | None = None
+    es_cliente_general: bool = False
 
 
 class MetodoPagoAuxiliar(CamelModel):
@@ -189,6 +216,7 @@ class VentasAuxiliaresResponse(CamelModel):
     metodos_pago: list[MetodoPagoAuxiliar]
     productos: list[ProductoVarianteAuxiliar]
     estados: list[EstadoVentaAuxiliar] = Field(default_factory=list)
+    mp_sandbox: bool = False
 
 
 # Listado paginado: GET /ventas  ->  { items, total, page, pageSize, totalPages }

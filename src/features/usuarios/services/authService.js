@@ -1,6 +1,12 @@
 import { getApiBaseCandidates } from '../../../utils/apiClient';
 
 const CLAVE_TOKEN = 'raiz_urbana_token';
+export const EVENTO_SESION_ACTUALIZADA = 'raiz_urbana_sesion_actualizada';
+
+function notificarCambioSesion() {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new Event(EVENTO_SESION_ACTUALIZADA));
+}
 
 async function solicitar(ruta, opciones = {}) {
     const candidates = getApiBaseCandidates('auth');
@@ -56,10 +62,12 @@ export function obtenerToken() {
 
 export function guardarToken(token) {
     sessionStorage.setItem(CLAVE_TOKEN, token);
+    notificarCambioSesion();
 }
 
 export function eliminarToken() {
     sessionStorage.removeItem(CLAVE_TOKEN);
+    notificarCambioSesion();
 }
 
 export async function iniciarSesion(correo, password) {

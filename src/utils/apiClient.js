@@ -85,7 +85,9 @@ export const apiRequest = async (modulo, ruta = '', opciones = {}) => {
             mensaje = datos.message;
           }
         }
-        throw new Error(mensaje);
+        const errorHttp = new Error(mensaje);
+        errorHttp.status = respuesta.status;
+        throw errorHttp;
       }
 
       return datos;

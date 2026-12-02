@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   Sparkles,
   ShoppingBag,
@@ -12,11 +12,9 @@ import {
   Truck,
   Heart,
 } from 'lucide-react';
-import { obtenerToken } from '../../usuarios/services/authService';
-import {
-  agregarItemCarrito,
-  obtenerCatalogoPublico,
-} from '../services/carritoService';
+import useCarrito from '../../../hooks/useCarrito';
+import { obtenerCatalogoPublico } from '../services/carritoService';
+import { esUrlImagenValida } from '../utils/carritoStorage';
 import { listarProductosApi } from '../../control-de-existencias/services/productoService';
 import { listarProductoVariantesApi } from '../../control-de-existencias/services/productoVarianteService';
 import ProductRail from './ProductRail';
@@ -259,7 +257,7 @@ const obtenerImagen = (prod) => {
 };
 
 const Catalogo = () => {
-  const navigate = useNavigate();
+  const { agregarProducto, abrirDrawer } = useCarrito();
 
   const [productosBase, setProductosBase] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -507,67 +505,46 @@ const Catalogo = () => {
   const handleAgregarCarrito = async () => {
     if (!productoModal) return;
 
-    const idVariante = varianteModal?.id || Number(productoModal.id);
-    const stockDisponible = varianteModal ? varianteModal.stock : 99;
+    const idVariante = Number(varianteModal?.id || 0);
+    const stockDisponible = varianteModal ? Number(varianteModal.stock || 0) : 0;
     const precioUnitario = varianteModal?.precio ?? productoModal.precio;
     const colorSel = varianteModal?.color || modalColor || 'Único';
     const tallaSel = varianteModal?.talla || modalTalla || 'Única';
+    const fotoSel = esUrlImagenValida(varianteModal?.foto)
+      ? varianteModal.foto
+      : obtenerImagen(productoModal);
 
     if (varianteModal && varianteModal.stock <= 0) return;
 
-    if (obtenerToken() && varianteModal?.id) {
-      try {
-        await agregarItemCarrito({
-          idProductoVari: varianteModal.id,
-          cantidad: modalCantidad,
-        });
-        setAgregadoOk(true);
-        setToast({
-          titulo: '¡Añadido al carrito!',
-          detalle: `${productoModal.nombre} · Talla ${tallaSel} (x${modalCantidad})`,
-        });
-        setTimeout(() => setAgregadoOk(false), 2000);
-      } catch (err) {
-        setToast({
-          error: true,
-          titulo: 'No se pudo agregar',
-          detalle: err.message || 'Verifica el inventario disponible.',
-        });
-      }
+    const resultado = await agregarProducto({
+      idProductoVari: idVariante,
+      idProducto: Number(productoModal.id) || 0,
+      nombre: productoModal.nombre,
+      color: colorSel,
+      talla: tallaSel,
+      precio: Number(precioUnitario) || 0,
+      cantidad: modalCantidad,
+      stock: stockDisponible,
+      fotoProducto: fotoSel,
+    });
+
+    if (!resultado?.ok) {
+      setToast({
+        error: true,
+        titulo: resultado?.titulo || 'No se pudo agregar',
+        detalle: resultado?.detalle || 'Verifica el inventario disponible.',
+      });
       return;
     }
 
-    try {
-      const saved = localStorage.getItem('raiz_urbana_carrito');
-      const cart = saved ? JSON.parse(saved) : [];
-      const idx = cart.findIndex((i) => Number(i.idProductoVari) === Number(idVariante));
-
-      if (idx >= 0) {
-        cart[idx].qty = Math.min(stockDisponible, cart[idx].qty + modalCantidad);
-      } else {
-        cart.push({
-          idProductoVari: idVariante,
-          productId: String(productoModal.id),
-          name: productoModal.nombre,
-          color: colorSel,
-          talla: tallaSel,
-          price: Number(precioUnitario) || 0,
-          qty: modalCantidad,
-          stock: stockDisponible,
-        });
-      }
-
-      localStorage.setItem('raiz_urbana_carrito', JSON.stringify(cart));
-      window.dispatchEvent(new Event('storage'));
-      setAgregadoOk(true);
-      setToast({
-        titulo: '¡Añadido al carrito!',
-        detalle: `${productoModal.nombre} · Talla ${tallaSel} (x${modalCantidad})`,
-      });
-      setTimeout(() => setAgregadoOk(false), 2000);
-    } catch (e) {
-      console.error(e);
-    }
+    setAgregadoOk(true);
+    setToast({
+      titulo: '¡Añadido al carrito!',
+      detalle: resultado.stockAlcanzado
+        ? `${productoModal.nombre} · Se ajustó al stock máximo disponible (${resultado.cantidadFinal} und.)`
+        : `${productoModal.nombre} · Talla ${tallaSel} (x${resultado.cantidadAgregada})`,
+    });
+    setTimeout(() => setAgregadoOk(false), 2000);
   };
 
   const esFavoritoModal = productoModal ? favoritos.includes(productoModal.id) : false;
@@ -898,7 +875,13 @@ const Catalogo = () => {
             <strong>{toast.titulo}</strong>
             <p>{toast.detalle}</p>
           </div>
-          <button type="button" onClick={() => navigate('/carrito')}>
+          <button
+            type="button"
+            onClick={() => {
+              setToast(null);
+              abrirDrawer();
+            }}
+          >
             Ver carrito
           </button>
         </aside>

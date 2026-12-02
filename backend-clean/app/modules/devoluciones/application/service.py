@@ -4,6 +4,7 @@ from datetime import date
 from app.modules.devoluciones.infrastructure.repository import (
     DevolucionRepository,
 )
+from app.modules.ventas.domain.reglas import hoy_colombia, normalizar_nombre
 
 
 class DevolucionService:
@@ -24,10 +25,10 @@ class DevolucionService:
         id_motivo: int,
         reintegra_stock: bool = True,
     ):
-        if id_det_venta <= 0:
-            raise ValueError("El detalle de venta no es válido.")
+        if not isinstance(id_det_venta, int) or isinstance(id_det_venta, bool) or id_det_venta <= 0:
+            raise ValueError("El identificador del detalle de venta (id_det_venta) no es válido.")
 
-        if cantidad <= 0:
+        if not isinstance(cantidad, int) or isinstance(cantidad, bool) or cantidad <= 0:
             raise ValueError(
                 "La cantidad devuelta debe ser mayor que cero."
             )
@@ -43,20 +44,37 @@ class DevolucionService:
             if isinstance(fecha_devolucion, date)
             else date.fromisoformat(str(fecha_devolucion)[:10])
         )
-        if f_dev > date.today():
-            raise ValueError("La fecha no puede ser futura.")
+        if f_dev > hoy_colombia():
+            raise ValueError("La fecha de devolución no puede ser futura (zona horaria America/Bogota).")
 
-        # Validar que no sea anterior a la venta
-        detalles = self.repositorio.listar_detalles_disponibles(id_venta=None)
-        det_actual = next((d for d in detalles if d["id_det_venta"] == id_det_venta), None)
-        if det_actual and det_actual.get("fecha_venta"):
+        # Validación estricta del detalle de venta (existencia, estado Completada, fechas y saldo disponible)
+        det_actual = self.repositorio.obtener_info_detalle_venta(id_det_venta)
+        if not det_actual:
+            raise ValueError(
+                f"El detalle de venta #{id_det_venta} no existe."
+            )
+
+        if normalizar_nombre(det_actual.get("estado_venta")) != "completada":
+            raise ValueError(
+                "Solo se pueden registrar devoluciones sobre ventas en estado Completada."
+            )
+
+        if det_actual.get("fecha_venta"):
             f_venta = (
                 det_actual["fecha_venta"]
                 if isinstance(det_actual["fecha_venta"], date)
                 else date.fromisoformat(str(det_actual["fecha_venta"])[:10])
             )
             if f_dev < f_venta:
-                raise ValueError("La fecha no puede ser anterior a la venta.")
+                raise ValueError("La fecha de devolución no puede ser anterior a la fecha de la venta.")
+
+        disponible = int(det_actual.get("cantidad_disponible") or 0)
+        if disponible <= 0:
+            raise ValueError("Todas las unidades de este producto ya fueron devueltas.")
+        if cantidad > disponible:
+            raise ValueError(
+                f"Solo hay {disponible} unidad(es) disponible(s) para devolver de este producto."
+            )
 
         observaciones = (
             observaciones.strip()
@@ -68,7 +86,7 @@ class DevolucionService:
             id_det_venta=id_det_venta,
             cantidad=cantidad,
             observaciones=observaciones,
-            fecha_devolucion=fecha_devolucion,
+            fecha_devolucion=f_dev,
             id_motivo=id_motivo,
             reintegra_stock=reintegra_stock,
         )
@@ -130,8 +148,8 @@ class DevolucionService:
             else date.fromisoformat(str(fecha_devolucion)[:10])
         )
 
-        if f_dev > date.today():
-            raise ValueError("La fecha no puede ser futura.")
+        if f_dev > hoy_colombia():
+            raise ValueError("La fecha de devolución no puede ser futura (zona horaria America/Bogota).")
 
         actual = self.obtener_por_id(id_devoluciones)
         if actual and actual.get("fecha_venta"):

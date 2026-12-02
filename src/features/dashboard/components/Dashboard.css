@@ -13,69 +13,85 @@ html, body {
   box-sizing: border-box;
 }
 
-/* ============ DESIGN TOKENS (Raíz Urbana) ============ */
-/* Se definen también para el overlay, por si el modal se renderiza fuera de .ru-root */
-.ru-root,
+/* ============ DESIGN TOKENS (Raíz Urbana — alineado a Orden de Producción) ============ */
+/* Se definen también para el overlay, por si el modal se renderiza fuera de .ru-dashboard-root */
+.ru-dashboard-root,
 .ru-modal-overlay {
-  --page-bg: #F2E9E4;
+  --page-bg: var(--color-surface, #FFFFFF);
 
-  --primary: #171a34;
-  --secondary: #8a8894;
-  --accent: #8a8894;
+  --primary: #22223B;
+  --secondary: #4A4E69;
+  --accent: #9A8C98;
   --soft: #C9ADA7;
+  --soft-bg: #EDEBF0;
 
-  --background: #f3ece8;
+  --background: #F7F3F1;
   --card-bg: #FFFFFF;
-  --card-border: #e8dbd4;
-  --border-input: #d9c3b8;
-  --muted-text: #a89f9a;
-  --label-text: #8D8A96;
-  --positive: #2f8a57;
-  --positive-bg: rgba(47, 138, 87, 0.12);
-  --negative: #c14f4f;
-  --divider: #f0e2da;
+  --card-border: #EAD9CF;
+  --border-input: #E5D4CA;
+  --muted-text: #8F8A9B;
+  --label-text: #7D788A;
+  --positive: #2E9E5B;
+  --positive-bg: #E8F8F0;
+  --negative: #D1495B;
+  --negative-bg: #FDE6E3;
+  --divider: #EFE5DF;
 
-  --icon-bg: #fdfbfb;
-  --btn-bg: #171a34;
-  --btn-bg-hover: #272b52;
-  --btn-text: #ffffff;
-  --overlay: rgba(18, 15, 24, 0.55);
-  --modal-bd: transparent;
+  /* Estados y acentos KPI (misma paleta que Orden de Producción) */
+  --green-bg: #E8F8F0; --green-fg: #1F9D55; --green-bd: #B6E7CA;
+  --blue-bg: #E6EFFD;  --blue-fg: #2F6FED;  --blue-bd: #B7CEF8;
+  --amber-bg: #FDF3D3; --amber-fg: #B7790A; --amber-bd: #F2DC95;
+  --red-bg: #FDE6E3;   --red-fg: #D8483A;   --red-bd: #F5B8B1;
+
+  --icon-bg: #F7F3F1;
+  --btn-bg: var(--btn-primary-bg, #1C1C2E);
+  --btn-bg-hover: var(--btn-primary-bg-hover, #2E2E48);
+  --btn-text: var(--btn-primary-fg, #FFFFFF);
+  --btn-shadow: var(--btn-primary-shadow, rgba(28, 28, 46, 0.22));
+  --overlay: rgba(20, 16, 30, 0.5);
+  --modal-bd: #EAD9CF;
 
   /* ---- Colores de gráficas (Recharts usa atributos SVG, no clases CSS,
      así que se pasan como var(--chart-N) directamente en fill/stroke) ---- */
-  --chart-grid: #ecdcd3;
-  --chart-tick: #8D8A96;
+  --chart-grid: #EFE5DF;
+  --chart-tick: #7D788A;
   --chart-tick-alt: #4A4E69;
-  --chart-1: #171a34;   /* navy — serie principal */
-  --chart-2: #C9ADA7;   /* rosa suave — serie secundaria */
-  --chart-3: #4A4E69;   /* pizarra — fabricados / Dije */
-  --chart-4: #9A8C98;   /* malva — Cierre */
-  --chart-5: #C89B4B;   /* dorado — Cadena / Chaquetas */
+  --chart-1: #22223B;   /* azul noche — serie principal */
+  --chart-2: #C9ADA7;   /* rosa palo — serie secundaria */
+  --chart-3: #4A4E69;   /* pizarra — fabricados */
+  --chart-4: #9A8C98;   /* malva — serie 4 */
+  --chart-5: #C9973F;   /* ámbar cálido — serie 5 */
 
   /* Colores de etiquetas (tags) de categorías de producto */
   --tag-vestidos-fg: #7C6FA3;
   --tag-vestidos-bg: rgba(124, 111, 163, 0.13);
-  --tag-blusas-fg: #C9ADA7;
-  --tag-blusas-bg: rgba(201, 173, 167, 0.16);
+  --tag-blusas-fg: #94707A;
+  --tag-blusas-bg: rgba(201, 173, 167, 0.22);
   --tag-pantalones-fg: #D1495B;
   --tag-pantalones-bg: rgba(209, 73, 91, 0.13);
-  --tag-chaquetas-fg: #C89B4B;
-  --tag-chaquetas-bg: rgba(200, 155, 75, 0.15);
-  --tag-faldas-fg: #4E9E7A;
-  --tag-faldas-bg: rgba(78, 158, 122, 0.13);
+  --tag-chaquetas-fg: #B7790A;
+  --tag-chaquetas-bg: rgba(201, 151, 63, 0.15);
+  --tag-faldas-fg: #1F9D55;
+  --tag-faldas-bg: rgba(31, 157, 85, 0.13);
 
   --font-logo: 'Playfair Display', Georgia, serif;
   --font-ui: 'Montserrat', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
-  --radius-lg: 16px;
+  --radius-lg: 12px;
   --radius-md: 10px;
   --radius-sm: 8px;
-  --shadow-card: 0 4px 12px rgba(0, 0, 0, 0.03);
-  --shadow-modal: 0 20px 50px rgba(20, 12, 8, 0.25);
+  --shadow-card: 0 2px 8px rgba(34, 34, 59, 0.045);
+  --shadow-modal: 0 30px 60px rgba(20, 16, 30, 0.35);
 }
 
-.ru-root {
+/* Fondo blanco limpio en modo claro (mismo patrón que Orden de Producción en listview.css) */
+:root:not([data-theme="dark"]) #root .admin-layout:has(.ru-dashboard-root),
+:root:not([data-theme="dark"]) #root .admin-content:has(.ru-dashboard-root),
+:root:not([data-theme="dark"]) .ru-root.ru-dashboard-root {
+  background-color: var(--color-surface, #FFFFFF);
+}
+
+.ru-dashboard-root {
   font-family: var(--font-ui);
   color: var(--primary);
   background-color: var(--page-bg);
@@ -85,61 +101,85 @@ html, body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* ============ MODO OSCURO (misma paleta que Ventas) ============ */
-/* Paleta oficial "Dark Mode" de Raíz Urbana — la misma de Ventas.css:
-   Background #12131C · Surface #1C1E2E · Primary #4A4E69 ·
-   Secondary #9A8C98 · Accent #C9ADA7 · Text #F2E9E4 */
-:root[data-theme="dark"] .ru-root,
-:root[data-theme="dark"] .ru-modal-overlay {
+/* ============ MODO OSCURO (misma paleta que Orden de Producción) ============ */
+/* Background #12131C · Surface #1C1E2E · Primary #F2E9E4 ·
+   Secondary #C9ADA7 · Accent #9A8C98 · Border #3A3D57 */
+:root[data-theme="dark"] .ru-dashboard-root,
+[data-theme="dark"] .ru-dashboard-root,
+.dark .ru-dashboard-root,
+.dark-mode .ru-dashboard-root,
+:root[data-theme="dark"] .ru-modal-overlay,
+[data-theme="dark"] .ru-modal-overlay,
+.dark .ru-modal-overlay,
+.dark-mode .ru-modal-overlay {
   color-scheme: dark;
 
   --page-bg: #12131C;
 
   --primary: #F2E9E4;
-  --secondary: #9A8C98;
-  --accent: #C9ADA7;
-  --soft: #9A8C98;
+  --secondary: #C9ADA7;
+  --accent: #9A8C98;
+  --soft: #4A4E69;
+  --soft-bg: #252839;
 
-  --background: #252839;
+  --background: #232638;
   --card-bg: #1C1E2E;
   --card-border: #3A3D57;
   --border-input: #3A3D57;
   --muted-text: #9A8C98;
-  --label-text: #9A8C98;
-  --positive: #22C55E;
-  --positive-bg: rgba(34, 197, 94, 0.14);
-  --negative: #F0716A;
-  --divider: #2A2C40;
+  --label-text: #C9ADA7;
+  --positive: #4ADE80;
+  --positive-bg: rgba(34, 197, 94, 0.15);
+  --negative: #F87171;
+  --negative-bg: rgba(239, 68, 68, 0.15);
+  --divider: #2A2E42;
+
+  --green-bg: rgba(34, 197, 94, 0.15);   --green-fg: #4ADE80; --green-bd: rgba(34, 197, 94, 0.35);
+  --blue-bg: rgba(59, 130, 246, 0.15);   --blue-fg: #60A5FA;  --blue-bd: rgba(59, 130, 246, 0.35);
+  --amber-bg: rgba(245, 158, 11, 0.15);  --amber-fg: #FBBF24; --amber-bd: rgba(245, 158, 11, 0.35);
+  --red-bg: rgba(239, 68, 68, 0.15);     --red-fg: #F87171;   --red-bd: rgba(239, 68, 68, 0.35);
 
   --icon-bg: #252839;
-  --btn-bg: #4A4E69;
-  --btn-bg-hover: #5B6082;
-  --btn-text: #F2E9E4;
-  --overlay: rgba(8, 8, 14, 0.75);
+  --btn-bg: var(--btn-primary-bg, #4F5675);
+  --btn-bg-hover: var(--btn-primary-bg-hover, #5E678C);
+  --btn-text: var(--btn-primary-fg, #FFFFFF);
+  --btn-shadow: var(--btn-primary-shadow, rgba(0, 0, 0, 0.45));
+  --overlay: rgba(8, 9, 15, 0.72);
   --modal-bd: #3A3D57;
 
-  --chart-grid: #2A2C40;
+  --chart-grid: #2A2E42;
   --chart-tick: #9A8C98;
   --chart-tick-alt: #C9ADA7;
   --chart-1: #F2E9E4;
   --chart-2: #C9ADA7;
   --chart-3: #9A8C98;
   --chart-4: #726D80;
-  --chart-5: #D9B98A;
+  --chart-5: #FBBF24;
 
   --tag-vestidos-fg: #B7A6D9;
   --tag-vestidos-bg: rgba(183, 166, 217, 0.18);
-  --tag-blusas-fg: var(--chart-2);
+  --tag-blusas-fg: #C9ADA7;
   --tag-blusas-bg: rgba(201, 173, 167, 0.18);
-  --tag-pantalones-fg: #E08A8A;
-  --tag-pantalones-bg: rgba(224, 138, 138, 0.18);
-  --tag-chaquetas-fg: var(--chart-5);
-  --tag-chaquetas-bg: rgba(217, 185, 138, 0.2);
-  --tag-faldas-fg: #8FC7A3;
-  --tag-faldas-bg: rgba(143, 199, 163, 0.16);
+  --tag-pantalones-fg: #F87171;
+  --tag-pantalones-bg: rgba(239, 68, 68, 0.15);
+  --tag-chaquetas-fg: #FBBF24;
+  --tag-chaquetas-bg: rgba(245, 158, 11, 0.15);
+  --tag-faldas-fg: #4ADE80;
+  --tag-faldas-bg: rgba(34, 197, 94, 0.15);
 
-  --shadow-card: 0 4px 12px rgba(0, 0, 0, 0.35);
-  --shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.6);
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.3);
+  --shadow-modal: 0 30px 60px rgba(0, 0, 0, 0.6);
+}
+
+.ru-dash-error {
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--red-bg);
+  border: 1px solid var(--red-bd);
+  color: var(--red-fg);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .ru-page {
@@ -210,7 +250,7 @@ html, body {
   padding-bottom: 4px;
 }
 
-/* ============ KPI CARDS (aislados de kpiglobal.css para evitar colisión) ============ */
+/* ============ KPI CARDS (mismo acento temático de Orden de Producción) ============ */
 .ru-dash-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -220,8 +260,20 @@ html, body {
 }
 
 .ru-dash-kpi-card {
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  --kpi-icon-bg: var(--soft-bg);
+  --kpi-color: var(--primary);
+  --kpi-border: color-mix(in srgb, var(--kpi-color) 35%, transparent);
+
+  background-color: var(--card-bg);
+  border: 1px solid var(--kpi-border);
+
+  /* Franja izquierda de 4px en el color temático del ícono (igual a kpiglobal.css) */
+  background-image: linear-gradient(var(--kpi-color), var(--kpi-color));
+  background-repeat: no-repeat;
+  background-size: 4px 100%;
+  background-position: left top;
+  background-origin: border-box;
+
   border-radius: var(--radius-lg);
   padding: 22px 24px;
   box-shadow: var(--shadow-card);
@@ -231,6 +283,36 @@ html, body {
   justify-content: space-between;
   gap: 18px;
   cursor: default;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Colores temáticos por posición idénticos a Orden de Producción */
+.ru-dash-kpi-card:nth-child(1) {
+  --kpi-icon-bg: var(--soft-bg, #EDEBF0);
+  --kpi-color: var(--primary, #22223B);
+}
+
+.ru-dash-kpi-card:nth-child(2) {
+  --kpi-icon-bg: var(--amber-bg);
+  --kpi-color: var(--amber-fg);
+}
+
+.ru-dash-kpi-card:nth-child(3) {
+  --kpi-icon-bg: var(--blue-bg);
+  --kpi-color: var(--blue-fg);
+}
+
+.ru-dash-kpi-card:nth-child(4) {
+  --kpi-icon-bg: var(--green-bg);
+  --kpi-color: var(--green-fg);
+}
+
+:root[data-theme="dark"] .ru-dash-kpi-card:nth-child(1),
+[data-theme="dark"] .ru-dash-kpi-card:nth-child(1),
+.dark .ru-dash-kpi-card:nth-child(1),
+.dark-mode .ru-dash-kpi-card:nth-child(1) {
+  --kpi-icon-bg: #252839;
+  --kpi-color: #F2E9E4;
 }
 
 .ru-dash-kpi-top {
@@ -243,7 +325,7 @@ html, body {
 .ru-dash-kpi-label {
   font-size: 13.5px;
   line-height: 1.35;
-  color: var(--secondary);
+  color: var(--label-text);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -251,14 +333,14 @@ html, body {
 .ru-dash-kpi-icon {
   width: 40px;
   height: 40px;
-  border-radius: 11px;
-  background: var(--background);
-  border: 1px solid var(--divider);
+  border-radius: 10px;
+  background-color: var(--kpi-icon-bg);
+  color: var(--kpi-color);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--primary);
   flex-shrink: 0;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .ru-dash-kpi-main {
@@ -301,13 +383,13 @@ html, body {
 }
 
 .ru-dash-kpi-pill.up {
-  color: var(--positive);
-  background: var(--positive-bg);
+  color: var(--green-fg);
+  background: var(--green-bg);
 }
 
 .ru-dash-kpi-pill.down {
-  color: var(--negative);
-  background: rgba(193, 79, 79, 0.12);
+  color: var(--red-fg);
+  background: var(--red-bg);
 }
 
 .ru-dash-kpi-pill.neutral {
@@ -412,9 +494,27 @@ html, body {
   flex-direction: column;
 }
 
-/* Fix para Recharts ResponsiveContainer */
+/* Fix para Recharts ResponsiveContainer y Tooltip tematizado */
 .recharts-responsive-container {
   width: 100% !important;
+}
+
+.ru-dashboard-root .recharts-default-tooltip,
+.ru-modal-overlay .recharts-default-tooltip {
+  background-color: var(--card-bg) !important;
+  border: 1px solid var(--card-border) !important;
+  border-radius: 9px !important;
+  box-shadow: var(--shadow-card) !important;
+  color: var(--primary) !important;
+  font-family: var(--font-ui) !important;
+  font-size: 12px !important;
+}
+
+.ru-dashboard-root .recharts-tooltip-label,
+.ru-modal-overlay .recharts-tooltip-label {
+  color: var(--primary) !important;
+  font-weight: 700 !important;
+  margin-bottom: 4px !important;
 }
 
 /* Scatter point labels */
@@ -481,9 +581,12 @@ html, body {
   transition: background 0.15s ease, transform 0.1s ease;
 }
 
-.ru-view-btn:hover { background: var(--btn-bg-hover); }
+.ru-view-btn:hover {
+  background: var(--btn-bg-hover);
+  box-shadow: 0 4px 12px var(--btn-shadow);
+}
 .ru-view-btn:active { transform: scale(0.99); }
-.ru-view-btn:focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; }
+.ru-view-btn:focus-visible { outline: 2px solid var(--btn-focus, #4A76A8); outline-offset: 2px; }
 
 /* ============ MODAL ============ */
 .ru-modal-overlay {

@@ -15,6 +15,7 @@ class AccesoRepository:
 
     HORAS_SESION = 8
     MINUTOS_RECUPERACION = 30
+    CORREO_CLIENTE_GENERAL = "cliente.general@raizurbana.local"
 
     # Esta versión corresponde al texto de términos
     # que actualmente se muestra en el frontend.
@@ -64,6 +65,9 @@ class AccesoRepository:
         password: str,
     ) -> dict[str, Any] | None:
         """Verifica credenciales y obtiene permisos."""
+
+        if correo.strip().lower() == self.CORREO_CLIENTE_GENERAL:
+            return None
 
         with get_connection() as conn:
             with conn.cursor(
@@ -132,12 +136,14 @@ class AccesoRepository:
                     WHERE u.id_usuario = %s
                       AND u.estado = 'Activo'
                       AND r.estado = TRUE
+                      AND LOWER(BTRIM(u.correo)) <> %s
                     RETURNING id_sesion
                     """,
                     (
                         token_hash,
                         self.HORAS_SESION,
                         usuario_id,
+                        self.CORREO_CLIENTE_GENERAL,
                     ),
                 )
 
@@ -349,6 +355,9 @@ class AccesoRepository:
         En la base de datos se guarda el hash. El token
         original se devuelve para enviarlo por correo.
         """
+
+        if correo.strip().lower() == self.CORREO_CLIENTE_GENERAL:
+            return None
 
         token = secrets.token_urlsafe(32)
         token_hash = self._hash_token(token)

@@ -3,7 +3,14 @@ import { Icons } from '../../../components/ui/Icons';
 import ConfirmCancelModal from '../../../components/ui/ConfirmCancelModal';
 import AppAlert from '../../../components/ui/AppAlert';
 import { formatoMoneda } from '../../../data/dataVentas';
-import { getFechaLocalHoy } from '../../../utils/dateUtils';
+import { esVentaDevolvible, obtenerHoyBogotaISO } from '../utils/ventasRules';
+import {
+  validateCantidad,
+  validateDetalleVenta,
+  validateFechaDevolucion,
+  validateMotivo,
+  validateObservaciones,
+} from '../validations/devolucionesValidations';
 import {
   listarMotivos,
   crearMotivo,
@@ -40,7 +47,7 @@ export default function DevolucionFormModal({
   // Valores del formulario
   const [idDetVenta, setIdDetVenta] = useState('');
   const [cantidad, setCantidad] = useState('1');
-  const [fechaDevolucion, setFechaDevolucion] = useState(getFechaLocalHoy());
+  const [fechaDevolucion, setFechaDevolucion] = useState(() => obtenerHoyBogotaISO());
   const [idMotivo, setIdMotivo] = useState('');
   const [observaciones, setObservaciones] = useState('');
   const [reintegraStock, setReintegraStock] = useState(true);
@@ -145,7 +152,7 @@ export default function DevolucionFormModal({
             setFechaDevolucion(
               devActual.fecha_devolucion
                 ? String(devActual.fecha_devolucion).slice(0, 10)
-                : getFechaLocalHoy()
+                : obtenerHoyBogotaISO()
             );
             setIdMotivo(String(devActual.id_motivo || ''));
             setObservaciones(
@@ -180,7 +187,7 @@ export default function DevolucionFormModal({
               cantidad: String(devActual.cantidad_devuelta || devActual.cantidad || '1'),
               fechaDevolucion: devActual.fecha_devolucion
                 ? String(devActual.fecha_devolucion).slice(0, 10)
-                : getFechaLocalHoy(),
+                : obtenerHoyBogotaISO(),
               idMotivo: String(devActual.id_motivo || ''),
               observaciones: String(devActual.observaciones || '').replace(/^\[ANULADA\]\s*/i, '').slice(0, 255),
               reintegraStock: devActual.reintegra_stock !== undefined
@@ -190,25 +197,42 @@ export default function DevolucionFormModal({
             setInitialValues(initVal);
           }
         } else if (venta) {
-          // Modo registrar: cargar detalles de ESA venta desde backend
+          // Modo registrar: cargar detalles de ESA venta desde backend (validación estricta de id_det_venta)
           const detallesApi = await listarDetallesDisponibles(venta.id).catch(() => []);
           if (isMounted) {
             let lista = [];
             if (Array.isArray(detallesApi) && detallesApi.length > 0) {
-              lista = detallesApi;
-            } else if (Array.isArray(venta.items)) {
-              lista = venta.items.map((it) => ({
-                id_det_venta: it.id_det_venta || it.producto?.id || 1,
-                producto: it.producto?.nombre || it.producto || 'Producto',
-                talla: it.talla || 'Única',
-                color: it.color || 'Único',
-                cantidad_comprada: Number(it.cantidad || 1),
-                cantidad_disponible: Number(it.cantidad || 1),
-                precio_unitario: Number(it.producto?.precio || 0),
-                subtotal: Number(it.subtotal || 0),
-              }));
+              lista = detallesApi
+                .filter((d) => Number(d.id_venta) === Number(venta.id) && Number.isInteger(Number(d.id_det_venta)) && Number(d.id_det_venta) > 0);
+            }
+            if (lista.length === 0 && Array.isArray(venta.items)) {
+              lista = venta.items
+                .map((it) => {
+                  const idDetReal = Number(it.idDetVenta ?? it.id_det_venta ?? 0);
+                  if (!Number.isInteger(idDetReal) || idDetReal <= 0) return null;
+                  const vendidas = Number(it.cantidad || 0);
+                  const yaDev = Number(it.cantidadDevuelta ?? it.cantidad_devuelta ?? 0);
+                  return {
+                    id_det_venta: idDetReal,
+                    id_venta: venta.id,
+                    producto: it.producto?.nombre || it.producto || 'Producto',
+                    talla: it.talla || 'Única',
+                    color: it.color || 'Único',
+                    cantidad_comprada: vendidas,
+                    cantidad_disponible: Math.max(0, vendidas - yaDev),
+                    precio_unitario: Number(it.producto?.precio || 0),
+                    subtotal: Number(it.subtotal || 0),
+                  };
+                })
+                .filter(Boolean);
             }
             setDetalles(lista);
+
+            if (!esVentaDevolvible(venta)) {
+              setApiError('Solo se pueden registrar devoluciones sobre ventas en estado Completada.');
+            } else if (lista.length === 0) {
+              setApiError('No se encontraron detalles de venta válidos (id_det_venta) para registrar una devolución.');
+            }
 
             // Seleccionar primer detalle con disponibilidad
             const primerDisponible = lista.find((d) => Number(d.cantidad_disponible) > 0);
@@ -217,9 +241,10 @@ export default function DevolucionFormModal({
               : lista.length > 0
               ? String(lista[0].id_det_venta)
               : '';
+            const hoyBog = obtenerHoyBogotaISO();
             setIdDetVenta(initDet);
             setCantidad('1');
-            setFechaDevolucion(getFechaLocalHoy());
+            setFechaDevolucion(hoyBog);
             setIdMotivo('');
             setObservaciones('');
             setReintegraStock(true);
@@ -227,7 +252,7 @@ export default function DevolucionFormModal({
             setInitialValues({
               idDetVenta: initDet,
               cantidad: '1',
-              fechaDevolucion: getFechaLocalHoy(),
+              fechaDevolucion: hoyBog,
               idMotivo: '',
               observaciones: '',
               reintegraStock: true,
@@ -261,50 +286,57 @@ export default function DevolucionFormModal({
     return Math.max(0, Number(selectedDetail.cantidad_disponible || 0));
   }, [selectedDetail]);
 
-  // Validaciones en tiempo real
+  // Validaciones unificadas en tiempo real (zona horaria America/Bogota e id_det_venta estricto)
   const errors = useMemo(() => {
     const errs = {};
 
-    // 1. Producto
-    if (!idDetVenta) {
-      errs.id_det_venta = 'Seleccione un producto';
-    } else if (maxCantidad <= 0 && !isEditar) {
-      errs.id_det_venta = 'Este producto no tiene unidades disponibles para devolver';
+    if (!isEditar && venta && !esVentaDevolvible(venta)) {
+      errs.id_det_venta = 'Solo se pueden registrar devoluciones sobre ventas en estado Completada.';
+    } else {
+      const errDet = validateDetalleVenta(idDetVenta);
+      if (errDet) {
+        errs.id_det_venta = errDet;
+      } else if (maxCantidad <= 0 && !isEditar) {
+        errs.id_det_venta = 'Este producto no tiene unidades disponibles para devolver';
+      }
     }
 
-    // 2. Cantidad
-    const cantNum = Number(cantidad);
-    if (!cantidad || String(cantidad).trim() === '') {
-      errs.cantidad = 'La cantidad es obligatoria';
-    } else if (isNaN(cantNum) || !Number.isInteger(cantNum) || cantNum <= 0) {
-      errs.cantidad = 'La cantidad debe ser un entero mayor que 0';
-    } else if (cantNum > maxCantidad) {
-      errs.cantidad = `No puede superar la cantidad disponible (${maxCantidad})`;
-    }
+    const errCant = validateCantidad(cantidad, maxCantidad);
+    if (errCant) errs.cantidad = errCant;
 
-    // 3. Fecha
-    const hoy = getFechaLocalHoy();
-    if (!fechaDevolucion || String(fechaDevolucion).trim() === '') {
-      errs.fecha_devolucion = 'Seleccione la fecha de devolución';
-    } else if (fechaDevolucion > hoy) {
-      errs.fecha_devolucion = 'La fecha no puede ser futura';
-    } else if (fechaVenta && fechaDevolucion < fechaVenta) {
-      errs.fecha_devolucion = 'La fecha no puede ser anterior a la venta';
-    }
+    const errFecha = validateFechaDevolucion(
+      fechaDevolucion,
+      initialValues?.fechaDevolucion || null,
+      isEditar,
+      fechaVenta || null
+    );
+    if (errFecha) errs.fecha_devolucion = errFecha;
 
-    // 4. Motivo
-    if (!idMotivo) {
-      errs.id_motivo = 'Seleccione un motivo';
-    }
+    const errMotivo = validateMotivo(idMotivo);
+    if (errMotivo) errs.id_motivo = errMotivo;
+
+    const errObs = validateObservaciones(observaciones);
+    if (errObs) errs.observaciones = errObs;
 
     return errs;
-  }, [idDetVenta, maxCantidad, isEditar, cantidad, fechaDevolucion, fechaVenta, idMotivo]);
+  }, [
+    idDetVenta,
+    maxCantidad,
+    isEditar,
+    venta,
+    cantidad,
+    fechaDevolucion,
+    initialValues?.fechaDevolucion,
+    fechaVenta,
+    idMotivo,
+    observaciones,
+  ]);
 
   // Limpiar y resetear el formulario local al cerrar
   const resetLocalForm = useCallback(() => {
     setIdDetVenta('');
     setCantidad('1');
-    setFechaDevolucion(getFechaLocalHoy());
+    setFechaDevolucion(obtenerHoyBogotaISO());
     setIdMotivo('');
     setObservaciones('');
     setReintegraStock(true);
@@ -343,7 +375,7 @@ export default function DevolucionFormModal({
           idMotivo ||
           observaciones.trim() ||
           (cantidad && cantidad !== '1') ||
-          (fechaDevolucion && fechaDevolucion !== getFechaLocalHoy()) ||
+          (fechaDevolucion && fechaDevolucion !== obtenerHoyBogotaISO()) ||
           !reintegraStock
         );
       }
@@ -960,7 +992,7 @@ export default function DevolucionFormModal({
                       ref={fechaInputRef}
                       id="ru-dev-fecha-input"
                       type="date"
-                      max={getFechaLocalHoy()}
+                      max={obtenerHoyBogotaISO()}
                       min={fechaVenta || undefined}
                       value={fechaDevolucion}
                       onChange={(e) => setFechaDevolucion(e.target.value)}
