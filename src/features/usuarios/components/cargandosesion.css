@@ -1,0 +1,157 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;1,500&family=Plus+Jakarta+Sans:wght@500;600&display=swap');
+
+/* =========================================
+   CARGANDO SESIÓN — RAÍZ URBANA
+   Estado de carga de RutaProtegida. Limitado a .ru-session-loading.
+   El tema se lee de <html data-theme>.
+   ========================================= */
+
+.ru-session-loading {
+    --sl-background: #f4eee9;
+    --sl-ink: #1b1b28;
+    --sl-muted: #6c6977;
+    --sl-track: rgba(118, 94, 84, 0.18);
+    --sl-accent: #765e54;
+    --sl-glow: rgba(209, 182, 168, 0.35);
+
+    box-sizing: border-box;
+    display: grid;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    place-items: center;
+    padding: 24px 16px;
+    color: var(--sl-ink);
+    background:
+        radial-gradient(circle at 50% 42%, var(--sl-glow), transparent 42%),
+        var(--sl-background);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+:root[data-theme='dark'] .ru-session-loading {
+    --sl-background: #141620;
+    --sl-ink: #f2e9e4;
+    --sl-muted: #b4adbb;
+    --sl-track: rgba(209, 182, 168, 0.16);
+    --sl-accent: #d1b6a8;
+    --sl-glow: rgba(209, 182, 168, 0.1);
+}
+
+/* Dentro del panel administrativo ocupa el área de contenido,
+   sin forzar la altura de la pantalla completa */
+.admin-content-cuerpo .ru-session-loading {
+    min-height: 50vh;
+    background: transparent;
+}
+
+.ru-session-loading *,
+.ru-session-loading *::before,
+.ru-session-loading *::after {
+    box-sizing: border-box;
+}
+
+.ru-session-loading__content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    text-align: center;
+    /* index.css pinta "#root > div > div" con el fondo global (selector con id);
+       aquí debe ser transparente para no dibujar un recuadro sobre el degradado */
+    background-color: transparent !important;
+    /* Aparece suave; si la sesión responde al instante, casi no se nota */
+    animation: ru-session-aparecer 320ms 120ms ease-out both;
+}
+
+.ru-session-loading__logo {
+    animation: ru-session-respirar 2.4s ease-in-out infinite;
+}
+
+.ru-session-loading__logo .logo-ru {
+    height: clamp(72px, 12vw, 96px);
+}
+
+/* Barra indeterminada: indica que se está procesando */
+.ru-session-loading__bar {
+    position: relative;
+    display: block;
+    width: 132px;
+    height: 3px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--sl-track);
+}
+
+.ru-session-loading__bar span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 40%;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--sl-accent);
+    animation: ru-session-barrido 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.ru-session-loading__text {
+    margin: 0;
+    color: var(--sl-muted);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+/* Solo para lectores de pantalla */
+.ru-session-loading__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@keyframes ru-session-aparecer {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+@keyframes ru-session-respirar {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 0.78;
+        transform: scale(0.97);
+    }
+}
+
+@keyframes ru-session-barrido {
+    from {
+        transform: translateX(-100%);
+    }
+
+    to {
+        transform: translateX(250%);
+    }
+}
+
+/* Sin movimiento: barra estática y logo quieto */
+@media (prefers-reduced-motion: reduce) {
+    .ru-session-loading__content,
+    .ru-session-loading__logo {
+        animation: none;
+    }
+
+    .ru-session-loading__bar span {
+        width: 100%;
+        opacity: 0.6;
+        animation: none;
+    }
+}
