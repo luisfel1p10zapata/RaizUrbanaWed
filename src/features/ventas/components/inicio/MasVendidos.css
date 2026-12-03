@@ -8,7 +8,7 @@
 .mv {
     /* Margen lateral: igual al de las secciones con ondas */
     --mv-margen: clamp(20px, 5.5vw, 210px);
-    --mv-fundido: clamp(110px, 10vw, 190px);
+    --mv-fundido: var(--landing-fade-height);
 
     /* Acciones y badges sobre la foto (modo claro) */
     --mv-glass: color-mix(in srgb, white 84%, transparent);

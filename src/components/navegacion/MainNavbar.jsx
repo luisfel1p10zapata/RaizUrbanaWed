@@ -192,29 +192,35 @@ const MainNavbar = () => {
                         <InterruptorTema className="main-navbar-theme" />
 
                         {/* Selector de idioma */}
-                        <div
-                            className="main-navbar-lang"
-                            role="group"
-                            aria-label={t('navbar.idioma')}
+                        {/* Selector de idioma: un solo switch; cualquier clic alterna ES ↔ EN */}
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={idioma === 'en'}
+                            aria-label={
+                                idioma === 'es'
+                                    ? t('navbar.cambiarAIngles')
+                                    : t('navbar.cambiarAEspanol')
+                            }
+                            title={t('navbar.idioma')}
+                            className={`main-navbar-lang main-navbar-lang--${idioma}`}
+                            onClick={() => cambiarIdioma(idioma === 'es' ? 'en' : 'es')}
                         >
-                            <button
-                                type="button"
-                                aria-pressed={idioma === 'es'}
-                                aria-label={t('navbar.cambiarAEspanol')}
-                                onClick={() => cambiarIdioma('es')}
+                            {/* Píldora del idioma activo: se desliza de un lado al otro */}
+                            <span className="main-navbar-lang-pildora" aria-hidden="true" />
+                            <span
+                                className={`main-navbar-lang-opcion${idioma === 'es' ? ' is-activa' : ''}`}
+                                aria-hidden="true"
                             >
                                 ES
-                            </button>
-
-                            <button
-                                type="button"
-                                aria-pressed={idioma === 'en'}
-                                aria-label={t('navbar.cambiarAIngles')}
-                                onClick={() => cambiarIdioma('en')}
+                            </span>
+                            <span
+                                className={`main-navbar-lang-opcion${idioma === 'en' ? ' is-activa' : ''}`}
+                                aria-hidden="true"
                             >
                                 EN
-                            </button>
-                        </div>
+                            </span>
+                        </button>
 
                         {/* La campana solo aparece con sesión iniciada (lógica existente) */}
                         {currentUser && (

@@ -50,6 +50,24 @@
     --lic-mixta-tinta: #ece2de;
 }
 
+/* Fondo con las mismas ondas de la landing, detrás de todo el contenido.
+   Las tarjetas ya son de vidrio claro (inicio-glass), así que el texto se lee bien. */
+.licencias-page .licencias-cuerpo {
+    position: relative;
+    isolation: isolate;
+
+    overflow: hidden;
+
+    background-color: var(--ru-ondas-fondo);
+
+    transition: background-color 0.4s ease;
+}
+
+/* El resumen y la nota sobre una superficie translúcida para no perder legibilidad */
+.licencias-page .licencias-nota {
+    background: var(--ru-glass-seccion);
+}
+
 /* Texto solo para lectores de pantalla */
 .licencias-page .licencias-solo-lector {
     position: absolute;

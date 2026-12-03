@@ -289,35 +289,26 @@
 }
 
 /* ==================================================================
-   PRINT MEDIA RULES: ONLY PRINT RECEIPT SHEET
+   IMPRESIÓN
+   El comprobante se imprime en un iframe oculto con solo su HTML y sus
+   estilos (ComprobanteDevolucion.css), así que aquí no hay reglas
+   @media print que afecten al resto del sistema.
    ================================================================== */
-@media print {
-  body * {
-    visibility: hidden;
-  }
 
-  #recibo-devolucion-print-area,
-  #recibo-devolucion-print-area * {
-    visibility: visible;
-  }
+/* Iframe de impresión: existe solo mientras se imprime y no se ve */
+.comp-iframe-impresion {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
 
-  #recibo-devolucion-print-area {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    margin: 0;
-    padding: 1.5cm;
-    background: #FFFFFF !important;
-    color: #000000 !important;
-    box-shadow: none !important;
-    border: none !important;
-  }
-
-  .dev-recibo-modal,
-  .ru-modal-overlay,
-  .dev-recibo-footer,
-  .ru-modal-header {
-    display: none !important;
-  }
+.dev-recibo-cargando {
+  padding: 3rem 0;
+  text-align: center;
+  color: var(--text-muted, #6b7280);
 }
