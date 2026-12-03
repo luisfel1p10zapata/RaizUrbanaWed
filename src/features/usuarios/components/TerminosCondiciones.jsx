@@ -1,8 +1,15 @@
-import { Link } from 'react-router-dom';
-import { ArrowLeft, Info } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Check, Info } from 'lucide-react';
 
 import InterruptorTema from '../../../components/ui/InterruptorTema';
 import LogoRaizUrbana from '../../../components/ui/LogoRaizUrbana';
+import {
+    descartarBorradorRegistro,
+    hayBorradorRegistro,
+    leerBorradorRegistro,
+    marcarTerminosEnBorrador,
+} from '../utils/registroBorrador';
 
 import './terminoscondiciones.css';
 
@@ -110,8 +117,73 @@ const SECCIONES = [
 ];
 
 export default function TerminosCondiciones() {
+    const location = useLocation();
+    const navigate = useNavigate();
+
+    // Solo hay acciones de aceptación si se llegó desde un registro en curso.
+    // Abierta desde cualquier otra parte, la vista funciona como siempre.
+    const [desdeRegistro] = useState(
+        () =>
+            Boolean(location.state?.desdeRegistro) &&
+            hayBorradorRegistro()
+    );
+
+    // Si la persona sale de los términos hacia otra página (no al registro),
+    // el borrador en memoria se descarta para no conservar datos de más.
+    useEffect(() => {
+        return () => {
+            const ruta = window.location.pathname;
+
+            if (
+                !ruta.startsWith('/cuenta/registro') &&
+                !ruta.startsWith('/terminos-y-condiciones')
+            ) {
+                descartarBorradorRegistro();
+            }
+        };
+    }, []);
+
+    const volverAlRegistro = (aceptar) => {
+        if (aceptar) {
+            marcarTerminosEnBorrador(true);
+        }
+
+        // Volver a la misma entrada del historial conserva el estado de
+        // navegación original del registro (por ejemplo, el retorno al carrito)
+        if (window.history.state?.idx > 0) {
+            navigate(-1);
+            return;
+        }
+
+        navigate('/cuenta/registro', {
+            state: leerBorradorRegistro()?.estadoNavegacion ?? undefined,
+        });
+    };
+
+    const enlaceRegistro = (claseExtra = '') =>
+        desdeRegistro ? (
+            <button
+                type="button"
+                className={`ru-terms__back ${claseExtra}`.trim()}
+                onClick={() => volverAlRegistro(false)}
+            >
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>Volver al registro</span>
+            </button>
+        ) : (
+            <Link
+                to="/cuenta/registro"
+                className={`ru-terms__back ${claseExtra}`.trim()}
+            >
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>Volver al registro</span>
+            </Link>
+        );
+
     return (
-        <main className="ru-terms">
+        <main
+            className={`ru-terms${desdeRegistro ? ' ru-terms--desde-registro' : ''}`}
+        >
             {/* Mismas fotos que inicio de sesión, fijas mientras se lee */}
             <div className="ru-terms__background" aria-hidden="true">
                 <div className="ru-terms__photo ru-terms__photo--claro" />
@@ -138,13 +210,7 @@ export default function TerminosCondiciones() {
                     className="ru-terms__card"
                     aria-labelledby="ru-terms-titulo"
                 >
-                    <Link
-                        to="/cuenta/registro"
-                        className="ru-terms__back"
-                    >
-                        <ArrowLeft size={16} aria-hidden="true" />
-                        <span>Volver al registro</span>
-                    </Link>
+                    {enlaceRegistro()}
 
                     <header className="ru-terms__header">
                         <span className="ru-terms__eyebrow">
@@ -227,16 +293,44 @@ export default function TerminosCondiciones() {
                             en la plataforma.
                         </p>
 
-                        <Link
-                            to="/cuenta/registro"
-                            className="ru-terms__back ru-terms__back--footer"
-                        >
-                            <ArrowLeft size={16} aria-hidden="true" />
-                            <span>Volver al registro</span>
-                        </Link>
+                        {enlaceRegistro('ru-terms__back--footer')}
                     </footer>
                 </article>
             </div>
+
+            {/* Acciones al llegar desde el registro: aceptar o volver sin aceptar.
+                No envían el registro; solo regresan al formulario. */}
+            {desdeRegistro && (
+                <div
+                    className="ru-terms__accept-bar"
+                    role="region"
+                    aria-label="Aceptación de los términos"
+                >
+                    <p>
+                        Al aceptar volverás a tu registro con tus datos
+                        y la casilla de términos marcada.
+                    </p>
+
+                    <div className="ru-terms__accept-actions">
+                        <button
+                            type="button"
+                            className="ru-terms__secondary"
+                            onClick={() => volverAlRegistro(false)}
+                        >
+                            Volver sin aceptar
+                        </button>
+
+                        <button
+                            type="button"
+                            className="ru-terms__primary"
+                            onClick={() => volverAlRegistro(true)}
+                        >
+                            <Check size={17} aria-hidden="true" />
+                            Acepto y vuelvo al registro
+                        </button>
+                    </div>
+                </div>
+            )}
         </main>
     );
 }

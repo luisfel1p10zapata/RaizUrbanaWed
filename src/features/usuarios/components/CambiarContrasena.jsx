@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import {
+    Check,
     Eye,
     EyeOff,
     ShieldCheck,
@@ -64,6 +65,55 @@ function obtenerRequisitos(password) {
     ];
 }
 
+// Frases cortas para indicar qué requisito falta (solo presentación)
+const PENDIENTE_PASSWORD = {
+    longitud: 'mínimo 8 caracteres',
+    mayuscula: 'una mayúscula',
+    minuscula: 'una minúscula',
+    numero: 'un número',
+    especial: 'un carácter especial',
+    bytes: 'no superar 72 bytes',
+};
+
+// Porcentaje calculado con las mismas reglas de obtenerRequisitos
+function obtenerNivelPassword(password, requisitos) {
+    const cumplidos = requisitos.filter(
+        (requisito) => requisito.cumplido
+    ).length;
+
+    const porcentaje = password
+        ? Math.round((cumplidos / requisitos.length) * 100)
+        : 0;
+
+    const pendientes = requisitos.filter(
+        (requisito) => !requisito.cumplido
+    );
+
+    if (!password) {
+        return {
+            porcentaje,
+            nivel: 'vacio',
+            texto: 'Escribe la contraseña nueva para ver cuánto cumple.',
+        };
+    }
+
+    if (pendientes.length === 0) {
+        return {
+            porcentaje,
+            nivel: 'completa',
+            texto: 'Cumple todos los requisitos.',
+        };
+    }
+
+    return {
+        porcentaje,
+        nivel: porcentaje < 50 ? 'baja' : 'media',
+        texto: `Falta: ${pendientes
+            .map((requisito) => PENDIENTE_PASSWORD[requisito.id])
+            .join(', ')}.`,
+    };
+}
+
 function mensajeRespuesta(datos) {
     if (typeof datos?.detail === 'string') {
         return datos.detail;
@@ -112,6 +162,8 @@ export default function CambiarContrasena() {
     }, []);
 
     const requisitos = obtenerRequisitos(nueva);
+
+    const nivelPassword = obtenerNivelPassword(nueva, requisitos);
 
     const errores = {
         actual: !actual
@@ -411,36 +463,41 @@ export default function CambiarContrasena() {
                         )}
                     </div>
 
+                    {/* Barra calculada con las mismas reglas de obtenerRequisitos */}
                     <div
-                        id="profile-password-requisitos"
-                        className="profile-password__requirements"
+                        className={`profile-password__meter profile-password__meter--${nivelPassword.nivel}`}
                     >
-                        <strong>Requisitos de seguridad</strong>
+                        <div className="profile-password__meter-head">
+                            <span>Requisitos de seguridad</span>
+                            <strong aria-hidden="true">
+                                {nivelPassword.porcentaje}%
+                            </strong>
+                        </div>
 
-                        <ul>
-                            {requisitos.map((requisito) => (
-                                <li
-                                    key={requisito.id}
-                                    className={
-                                        requisito.cumplido
-                                            ? 'is-complete'
-                                            : 'is-pending'
-                                    }
-                                >
-                                    <span aria-hidden="true">
-                                        {requisito.cumplido ? '✓' : '○'}
-                                    </span>
+                        <div
+                            className="profile-password__meter-track"
+                            role="progressbar"
+                            aria-label="Requisitos de la contraseña nueva cumplidos"
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={nivelPassword.porcentaje}
+                            aria-valuetext={`${nivelPassword.porcentaje} %`}
+                        >
+                            <span
+                                className="profile-password__meter-fill"
+                                style={{ width: `${nivelPassword.porcentaje}%` }}
+                            />
+                        </div>
 
-                                    <span>
-                                        {requisito.texto}
-                                        {' — '}
-                                        {requisito.cumplido
-                                            ? 'Cumplido'
-                                            : 'Pendiente'}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
+                        <p
+                            id="profile-password-requisitos"
+                            className="profile-password__meter-text"
+                        >
+                            {nivelPassword.nivel === 'completa' && (
+                                <Check size={14} aria-hidden="true" />
+                            )}
+                            <span>{nivelPassword.texto}</span>
+                        </p>
                     </div>
 
                     <div className="profile-password__field">

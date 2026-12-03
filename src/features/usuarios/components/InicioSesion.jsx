@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import {
   AlertCircle,
-  ArrowLeft,
   ArrowRight,
   Eye,
   EyeOff,
@@ -356,15 +355,6 @@ export default function InicioSesion() {
                   Regístrate
                 </Link>
               </p>
-
-              <Link
-                className="ru-login__back"
-                to="/inicio"
-                onClick={() => limpiarRetornoAuth()}
-              >
-                <ArrowLeft size={16} aria-hidden="true" />
-                <span>Volver al inicio</span>
-              </Link>
             </div>
           </div>
         </div>
