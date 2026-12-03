@@ -43,6 +43,11 @@ import {
   formatearEntradaDocumento,
   validarNumeroDocumento,
 } from '../utils/documentoValidation';
+import {
+  descartarBorradorRegistro,
+  guardarBorradorRegistro,
+  leerBorradorRegistro,
+} from '../utils/registroBorrador';
 
 import './registro.css';
 
@@ -291,15 +296,19 @@ function MensajeCampo({ id, mensaje }) {
 }
 
 export default function Registro() {
+  // Si la persona vuelve de los términos, se restaura lo que había diligenciado
+  // (el borrador vive solo en memoria; ver utils/registroBorrador.js)
+  const [borradorInicial] = useState(() => leerBorradorRegistro());
+
   const [formData, setFormData] = useState(
-    FORMULARIO_INICIAL
+    () => borradorInicial?.formData ?? FORMULARIO_INICIAL
   );
 
   const [camposRevisados, setCamposRevisados] =
-    useState({});
+    useState(() => borradorInicial?.camposRevisados ?? {});
 
   const [intentoRegistro, setIntentoRegistro] =
-    useState(false);
+    useState(() => borradorInicial?.intentoRegistro ?? false);
 
   const [showPassword, setShowPassword] =
     useState(false);
@@ -310,17 +319,22 @@ export default function Registro() {
   ] = useState(false);
 
   const [terminosAceptados, setTerminosAceptados] =
-    useState(false);
+    useState(() => borradorInicial?.terminosAceptados ?? false);
 
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
   // Estado visual: paso actual y sentido de la animación
-  const [paso, setPaso] = useState(0);
+  const [paso, setPaso] = useState(() => borradorInicial?.paso ?? 0);
   const [sentido, setSentido] = useState('adelante');
   const tituloPasoRef = useRef(null);
-  const pasoAnterior = useRef(0);
+  const pasoAnterior = useRef(borradorInicial?.paso ?? 0);
+
+  // El borrador ya se usó para el estado inicial: se borra de la memoria
+  useEffect(() => {
+    descartarBorradorRegistro();
+  }, []);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -1059,8 +1073,17 @@ export default function Registro() {
             He leído y acepto los{' '}
             <Link
               to="/terminos-y-condiciones"
-              target="_blank"
-              rel="noopener noreferrer"
+              state={{ desdeRegistro: true }}
+              onClick={() =>
+                guardarBorradorRegistro({
+                  formData,
+                  camposRevisados,
+                  intentoRegistro,
+                  terminosAceptados,
+                  paso,
+                  estadoNavegacion: location.state ?? null,
+                })
+              }
             >
               términos y condiciones
             </Link>

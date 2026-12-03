@@ -358,7 +358,7 @@ export default function Perfil() {
 
   const datosCuenta = [
     { Icono: ShieldCheck, etiqueta: 'Rol', valor: perfil.rol },
-    { Icono: Info, etiqueta: 'Estado de la cuenta', valor: perfil.estado },
+    { Icono: Info, etiqueta: 'Estado de la cuenta', valor: perfil.estado, estado: true },
   ];
 
   const errorCampo = (campo) =>
@@ -397,101 +397,129 @@ export default function Perfil() {
         />
       )}
 
-      <div className="profile-content-wrapper">
-        <Link
-          to={volverA}
-          className="profile-back-link"
-        >
-          <ArrowLeft size={15} aria-hidden="true" />
-
-          <span>
-            {volverA === '/dashboard'
-              ? 'Volver al Dashboard'
-              : 'Volver al inicio'}
-          </span>
-        </Link>
-
-        {/* Encabezado: identidad de la cuenta y cierre de sesión */}
-        <header className="profile-hero">
-          <div className="profile-hero__identity">
-            <div
-              className="profile-avatar-circle"
-              aria-hidden="true"
+      <div className="profile-shell">
+        <div className="profile-main">
+          <nav className="profile-topline" aria-label="Navegación del perfil">
+            <Link
+              to={volverA}
+              className="profile-back-link"
             >
-              {obtenerIniciales(nombreCompleto) || 'U'}
-            </div>
+              <ArrowLeft size={15} aria-hidden="true" />
 
-            <div className="profile-user-info-main">
-              <span className="profile-subtitle-tag">
-                Mi cuenta
+              <span>
+                {volverA === '/dashboard'
+                  ? 'Volver al Dashboard'
+                  : 'Volver al inicio'}
               </span>
+            </Link>
 
-              <h1 className="profile-user-name">
-                {nombreCompleto}
-              </h1>
+            <span className="profile-topline__crumb" aria-hidden="true">
+              Mi cuenta
+            </span>
+          </nav>
 
-              <span className="profile-user-email">
-                {perfil.correo}
-              </span>
+          {/* Identidad, datos de la cuenta y cierre de sesión */}
+          <header className="profile-hero">
+            <div className="profile-hero__identity">
+              <div
+                className="profile-avatar-circle"
+                aria-hidden="true"
+              >
+                {obtenerIniciales(nombreCompleto) || 'U'}
+              </div>
 
-              <div className="profile-badges">
-                <span className="profile-badge-active">
-                  <span className="profile-badge-dot" aria-hidden="true" />
-                  Cuenta {perfil.estado?.toLowerCase()}
+              <div className="profile-user-info-main">
+                <span className="profile-subtitle-tag">
+                  Mi cuenta
                 </span>
 
-                {perfil.rol && (
-                  <span className="profile-badge-role">
-                    <ShieldCheck size={13} aria-hidden="true" />
-                    {perfil.rol}
-                  </span>
-                )}
+                <h1 className="profile-user-name">
+                  {nombreCompleto}
+                </h1>
+
+                <span className="profile-user-email">
+                  {perfil.correo}
+                </span>
               </div>
             </div>
-          </div>
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="profile-logout-btn"
-            disabled={cerrando}
-          >
-            {cerrando ? (
-              <LoaderCircle
-                className="profile-spinner"
-                size={16}
-                aria-hidden="true"
-              />
-            ) : (
-              <LogOut size={16} aria-hidden="true" />
-            )}
+            <section
+              className="profile-hero__account"
+              aria-labelledby="perfil-cuenta-titulo"
+            >
+              <h2
+                id="perfil-cuenta-titulo"
+                className="profile-visually-hidden"
+              >
+                Datos de la cuenta
+              </h2>
 
-            {cerrando
-              ? 'Cerrando sesión...'
-              : 'Cerrar sesión'}
-          </button>
-        </header>
+              <dl className="profile-stats">
+                {datosCuenta.map(({ Icono, etiqueta, valor, estado }) => (
+                  <div key={etiqueta} className="profile-stat">
+                    <dt>
+                      <Icono size={14} aria-hidden="true" />
+                      {etiqueta}
+                    </dt>
 
-        <div className="profile-layout">
+                    <dd className={estado ? 'profile-stat__estado' : undefined}>
+                      {estado && (
+                        <span className="profile-badge-dot" aria-hidden="true" />
+                      )}
+                      {valor}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="profile-logout-btn"
+              disabled={cerrando}
+            >
+              {cerrando ? (
+                <LoaderCircle
+                  className="profile-spinner"
+                  size={16}
+                  aria-hidden="true"
+                />
+              ) : (
+                <LogOut size={16} aria-hidden="true" />
+              )}
+
+              {cerrando
+                ? 'Cerrando sesión...'
+                : 'Cerrar sesión'}
+            </button>
+          </header>
+
           {/* Información personal: lectura y edición */}
           <section
             className="profile-details-card"
             aria-labelledby="perfil-info-titulo"
           >
             <div className="profile-details-header">
-              <div>
-                <h2
-                  id="perfil-info-titulo"
-                  className="profile-details-title"
-                >
-                  Información personal
-                </h2>
+              <div className="profile-details-heading">
+                <span className="profile-card-icon" aria-hidden="true">
+                  <User size={18} />
+                </span>
 
-                <p className="profile-details-desc">
-                  {editando
-                    ? 'Actualiza tus datos y guarda los cambios.'
-                    : 'Datos asociados a tu cuenta de Raíz Urbana.'}
-                </p>
+                <div>
+                  <h2
+                    id="perfil-info-titulo"
+                    className="profile-details-title"
+                  >
+                    Información personal
+                  </h2>
+
+                  <p className="profile-details-desc">
+                    {editando
+                      ? 'Actualiza tus datos y guarda los cambios.'
+                      : 'Datos asociados a tu cuenta de Raíz Urbana.'}
+                  </p>
+                </div>
               </div>
 
               {!editando && (
@@ -656,85 +684,55 @@ export default function Perfil() {
                   {errorCampo('direccion')}
                 </div>
 
-                <p className="profile-edit-note">
-                  <Lock size={14} aria-hidden="true" />
-                  <span>
-                    El correo, el rol y el estado de la cuenta
-                    no se modifican desde este formulario.
-                  </span>
-                </p>
+                <div className="profile-edit-footer">
+                  <p className="profile-edit-note">
+                    <Lock size={14} aria-hidden="true" />
+                    <span>
+                      El correo, el rol y el estado de la cuenta
+                      no se modifican desde este formulario.
+                    </span>
+                  </p>
 
-                <div className="profile-edit-actions">
-                  <button
-                    type="button"
-                    className="profile-cancel-btn"
-                    onClick={cancelarEdicion}
-                    disabled={guardando}
-                  >
-                    <X size={15} aria-hidden="true" />
-                    Cancelar
-                  </button>
+                  <div className="profile-edit-actions">
+                    <button
+                      type="button"
+                      className="profile-cancel-btn"
+                      onClick={cancelarEdicion}
+                      disabled={guardando}
+                    >
+                      <X size={15} aria-hidden="true" />
+                      Cancelar
+                    </button>
 
-                  <button
-                    type="submit"
-                    className="profile-save-btn"
-                    disabled={guardando}
-                  >
-                    {guardando ? (
-                      <LoaderCircle
-                        className="profile-spinner"
-                        size={16}
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Check size={16} aria-hidden="true" />
-                    )}
+                    <button
+                      type="submit"
+                      className="profile-save-btn"
+                      disabled={guardando}
+                    >
+                      {guardando ? (
+                        <LoaderCircle
+                          className="profile-spinner"
+                          size={16}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Check size={16} aria-hidden="true" />
+                      )}
 
-                    {guardando
-                      ? 'Guardando...'
-                      : 'Guardar cambios'}
-                  </button>
+                      {guardando
+                        ? 'Guardando...'
+                        : 'Guardar cambios'}
+                    </button>
+                  </div>
                 </div>
               </form>
             ) : (
-              <>
-                <dl className="profile-info-list">
-                  {datosPersonales.map(
-                    ({ Icono, etiqueta, valor, completo }) => (
-                      <div
-                        key={etiqueta}
-                        className={`profile-info-item${completo ? ' profile-info-item--full' : ''}`}
-                      >
-                        <div
-                          className="profile-info-icon-box"
-                          aria-hidden="true"
-                        >
-                          <Icono size={17} />
-                        </div>
-
-                        <div className="profile-info-text">
-                          <dt className="profile-info-label">
-                            {etiqueta}
-                          </dt>
-
-                          <dd className="profile-info-value">
-                            {valor}
-                          </dd>
-                        </div>
-                      </div>
-                    )
-                  )}
-                </dl>
-
-                <h3 className="profile-subsection-title">
-                  Datos de la cuenta
-                </h3>
-
-                <dl className="profile-info-list">
-                  {datosCuenta.map(({ Icono, etiqueta, valor }) => (
+              <dl className="profile-info-list">
+                {datosPersonales.map(
+                  ({ Icono, etiqueta, valor, completo }) => (
                     <div
                       key={etiqueta}
-                      className="profile-info-item"
+                      className={`profile-info-item${completo ? ' profile-info-item--full' : ''}`}
                     >
                       <div
                         className="profile-info-icon-box"
@@ -753,17 +751,17 @@ export default function Perfil() {
                         </dd>
                       </div>
                     </div>
-                  ))}
-                </dl>
-              </>
+                  )
+                )}
+              </dl>
             )}
           </section>
-
-          {/* Seguridad: componente existente CambiarContrasena */}
-          <aside className="profile-security-column">
-            <CambiarContrasena />
-          </aside>
         </div>
+
+        {/* Seguridad: componente existente CambiarContrasena */}
+        <aside className="profile-security-column">
+          <CambiarContrasena />
+        </aside>
       </div>
     </div>
   );
