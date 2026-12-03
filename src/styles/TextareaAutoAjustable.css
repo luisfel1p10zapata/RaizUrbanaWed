@@ -1,0 +1,10 @@
+/* =========================================================
+   TextareaAutoAjustable
+   Solo quita el control de redimensionar: la altura la ajusta el
+   componente según el texto. El resto del estilo es el del campo.
+========================================================= */
+
+.textarea-auto {
+    resize: none;
+    overflow-y: hidden;
+}

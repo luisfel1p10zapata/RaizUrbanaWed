@@ -154,6 +154,42 @@
   border-color: #EF4444;
 }
 
+/* Monto a reembolsar: solo lectura (calculado), con el estilo de los campos deshabilitados */
+.dev-res-monto-wrap {
+  position: relative;
+}
+
+.dev-res-input.dev-res-input--solo-lectura {
+  padding-right: 2.5rem;
+  background: var(--background, #f8fafc);
+  color: var(--text-main, #1F2937);
+  font-weight: 600;
+  cursor: not-allowed;
+}
+
+.dev-res-input.dev-res-input--solo-lectura:focus {
+  border-color: var(--border-color, #D1D5DB);
+  box-shadow: none;
+}
+
+[data-theme="dark"] .dev-res-input.dev-res-input--solo-lectura {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.dev-res-monto-candado {
+  position: absolute;
+  top: 50%;
+  right: 0.875rem;
+  transform: translateY(-50%);
+  color: var(--muted-text, #64748b);
+  pointer-events: none;
+}
+
+.dev-res-ayuda {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
 .dev-res-error-text {
   font-size: 12px;
   color: #EF4444;

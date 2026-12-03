@@ -157,8 +157,19 @@ export const LineasProducto = () => {
 
   // Mismo filtro por URL que "Nuestras categorías" (/catalogo?categoria=<clave>)
   const lineas = [
-    { clave: 'seleccionada', Icono: Shirt, categoria: 'ropa' },
-    { clave: 'hechoAMano', Icono: Gem, categoria: 'accesorios' },
+    // Fotos en public/ (ruta absoluta, nombres en minúscula)
+    {
+      clave: 'seleccionada',
+      Icono: Shirt,
+      categoria: 'ropa',
+      imagen: '/images/landing/linea-moda-seleccionada.png',
+    },
+    {
+      clave: 'hechoAMano',
+      Icono: Gem,
+      categoria: 'accesorios',
+      imagen: '/images/landing/linea-hecho-a-mano.png',
+    },
   ];
 
   return (
@@ -177,7 +188,7 @@ export const LineasProducto = () => {
         </div>
 
         <ul className="inicio-lineas-grid">
-          {lineas.map(({ clave, Icono, categoria }, indice) => {
+          {lineas.map(({ clave, Icono, categoria, imagen }, indice) => {
             const titulo = t(`lineas.${clave}.titulo`);
 
             return (
@@ -193,6 +204,8 @@ export const LineasProducto = () => {
                   titulo={titulo}
                   texto={t(`lineas.${clave}.texto`)}
                   accion={t('categorias.verColeccion')}
+                  imagen={imagen}
+                  altImagen={t(`lineas.${clave}.altImagen`)}
                 />
               </li>
             );

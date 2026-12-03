@@ -16,6 +16,7 @@ import './Licencias.css';
 import useIdioma from '../../../hooks/useIdioma';
 import useRevelarAlScroll from '../../../hooks/useRevelarAlScroll';
 import FooterInicio from './inicio/FooterInicio';
+import OndasFondo from './inicio/OndasFondo';
 import { LICENSES, LICENSES_EN } from '../data/licenses';
 
 // Ícono y variante de color según la familia de la licencia
@@ -80,103 +81,108 @@ const Licencias = () => {
 
   return (
     <main className="inicio-page licencias-page" ref={refPagina}>
-      <section className="inicio-seccion licencias-cabecera" aria-labelledby="licencias-titulo">
-        <div className="licencias-encabezado" data-revelar>
-          <span className="inicio-etiqueta">{t('licencias.etiqueta')}</span>
+      {/* Contenido sobre el mismo fondo con ondas de la landing (el footer queda fuera) */}
+      <div className="licencias-cuerpo">
+        <OndasFondo />
 
-          <h1 id="licencias-titulo" className="inicio-seccion-titulo licencias-titulo">
-            {t('licencias.titulo')}
-          </h1>
+        <section className="inicio-seccion licencias-cabecera" aria-labelledby="licencias-titulo">
+          <div className="licencias-encabezado" data-revelar>
+            <span className="inicio-etiqueta">{t('licencias.etiqueta')}</span>
 
-          <p className="licencias-subtitulo">{t('licencias.subtitulo')}</p>
-        </div>
+            <h1 id="licencias-titulo" className="inicio-seccion-titulo licencias-titulo">
+              {t('licencias.titulo')}
+            </h1>
 
-        {/* Resumen con contadores */}
-        <dl
-          className="licencias-resumen"
-          aria-label={t('licencias.resumen')}
-          data-revelar
-          style={{ '--retraso-revelar': '0.12s' }}
-        >
-          {contadores.map(({ clave, valor, texto }) => (
-            <div key={clave} className={`licencias-contador licencias-contador--${clave}`}>
-              <dt>{texto}</dt>
-              <dd>{valor}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+            <p className="licencias-subtitulo">{t('licencias.subtitulo')}</p>
+          </div>
 
-      <section className="inicio-seccion licencias-listado" aria-labelledby="licencias-listado-titulo">
-        <h2 id="licencias-listado-titulo" className="licencias-solo-lector">
-          {t('licencias.listado')}
-        </h2>
+          {/* Resumen con contadores */}
+          <dl
+            className="licencias-resumen"
+            aria-label={t('licencias.resumen')}
+            data-revelar
+            style={{ '--retraso-revelar': '0.12s' }}
+          >
+            {contadores.map(({ clave, valor, texto }) => (
+              <div key={clave} className={`licencias-contador licencias-contador--${clave}`}>
+                <dt>{texto}</dt>
+                <dd>{valor}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
 
-        <ul className="licencias-grid">
-          {licencias.map((licencia, indice) => {
-            const { Icono, clase } = FAMILIAS[licencia.familia];
-            const IconoEstado = licencia.vigente ? CheckCircle2 : Clock;
+        <section className="inicio-seccion licencias-listado" aria-labelledby="licencias-listado-titulo">
+          <h2 id="licencias-listado-titulo" className="licencias-solo-lector">
+            {t('licencias.listado')}
+          </h2>
 
-            return (
-              <li
-                key={licencia.code}
-                data-revelar
-                style={{ '--retraso-revelar': `${(indice % 3) * 0.08}s` }}
-              >
-                <article
-                  className="inicio-glass licencias-tarjeta"
-                  aria-labelledby={`licencia-${licencia.code}`}
+          <ul className="licencias-grid">
+            {licencias.map((licencia, indice) => {
+              const { Icono, clase } = FAMILIAS[licencia.familia];
+              const IconoEstado = licencia.vigente ? CheckCircle2 : Clock;
+
+              return (
+                <li
+                  key={licencia.code}
+                  data-revelar
+                  style={{ '--retraso-revelar': `${(indice % 3) * 0.08}s` }}
                 >
-                  <div className="licencias-tarjeta-cabeza">
-                    <span className={`licencias-icono ${clase}`} aria-hidden="true">
-                      <Icono size={22} />
-                    </span>
-
-                    <span className="licencias-codigo">{licencia.code}</span>
-                  </div>
-
-                  <h3 id={`licencia-${licencia.code}`} className="licencias-nombre">
-                    {licencia.component}
-                  </h3>
-
-                  <p className="licencias-tipo">
-                    <span className="licencias-solo-lector">{t('licencias.tipo')}: </span>
-                    {licencia.type}
-                  </p>
-
-                  <dl className="licencias-detalle">
-                    <div>
-                      <dt>{t('licencias.derechos')}</dt>
-                      <dd>{licencia.rights}</dd>
-                    </div>
-
-                    <div>
-                      <dt>{t('licencias.restricciones')}</dt>
-                      <dd>{licencia.obligations}</dd>
-                    </div>
-                  </dl>
-
-                  {/* El estado siempre se lee como texto, no solo por el color */}
-                  <p
-                    className={`licencias-estado ${
-                      licencia.vigente ? 'licencias-estado--vigente' : 'licencias-estado--pendiente'
-                    }`}
+                  <article
+                    className="inicio-glass licencias-tarjeta"
+                    aria-labelledby={`licencia-${licencia.code}`}
                   >
-                    <IconoEstado size={15} aria-hidden="true" />
-                    <span className="licencias-solo-lector">{t('licencias.estado')}: </span>
-                    {licencia.status}
-                  </p>
-                </article>
-              </li>
-            );
-          })}
-        </ul>
+                    <div className="licencias-tarjeta-cabeza">
+                      <span className={`licencias-icono ${clase}`} aria-hidden="true">
+                        <Icono size={22} />
+                      </span>
 
-        <p className="licencias-nota" data-revelar>
-          <Info size={18} aria-hidden="true" />
-          <span>{t('licencias.nota')}</span>
-        </p>
-      </section>
+                      <span className="licencias-codigo">{licencia.code}</span>
+                    </div>
+
+                    <h3 id={`licencia-${licencia.code}`} className="licencias-nombre">
+                      {licencia.component}
+                    </h3>
+
+                    <p className="licencias-tipo">
+                      <span className="licencias-solo-lector">{t('licencias.tipo')}: </span>
+                      {licencia.type}
+                    </p>
+
+                    <dl className="licencias-detalle">
+                      <div>
+                        <dt>{t('licencias.derechos')}</dt>
+                        <dd>{licencia.rights}</dd>
+                      </div>
+
+                      <div>
+                        <dt>{t('licencias.restricciones')}</dt>
+                        <dd>{licencia.obligations}</dd>
+                      </div>
+                    </dl>
+
+                    {/* El estado siempre se lee como texto, no solo por el color */}
+                    <p
+                      className={`licencias-estado ${
+                        licencia.vigente ? 'licencias-estado--vigente' : 'licencias-estado--pendiente'
+                      }`}
+                    >
+                      <IconoEstado size={15} aria-hidden="true" />
+                      <span className="licencias-solo-lector">{t('licencias.estado')}: </span>
+                      {licencia.status}
+                    </p>
+                  </article>
+                </li>
+              );
+            })}
+          </ul>
+
+          <p className="licencias-nota" data-revelar>
+            <Info size={18} aria-hidden="true" />
+            <span>{t('licencias.nota')}</span>
+          </p>
+        </section>
+      </div>
 
       <FooterInicio />
     </main>

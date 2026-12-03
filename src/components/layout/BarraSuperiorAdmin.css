@@ -201,10 +201,6 @@
         display: none;
     }
 
-    /* Sin el ícono sol/luna: la pista del switch ya indica el estado */
-    .ru-barra-admin-tema svg {
-        display: none;
-    }
 }
 
 @media (prefers-reduced-motion: reduce) {

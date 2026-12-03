@@ -14,9 +14,29 @@ import { ArrowRight } from 'lucide-react';
  * @param {string}   titulo
  * @param {string}   texto       Descripción (se ajusta en líneas cortas con CSS).
  * @param {string}   accion      Indicador de acción (p. ej. "Ver colección").
+ * @param {string}   [imagen]    Foto de fondo opcional (cubre la tarjeta).
+ * @param {string}   [altImagen] Texto alternativo de la foto.
  */
-const HighlightCard = ({ to, ariaLabel, Icono, titulo, texto, accion }) => (
-  <Link to={to} className="inicio-highlight" aria-label={ariaLabel}>
+const HighlightCard = ({ to, ariaLabel, Icono, titulo, texto, accion, imagen, altImagen = '' }) => (
+  <Link
+    to={to}
+    className={`inicio-highlight${imagen ? ' inicio-highlight--foto' : ''}`}
+    aria-label={ariaLabel}
+  >
+    {/* Foto de fondo con un degradado suave para que el texto se lea */}
+    {imagen && (
+      <>
+        <img
+          className="inicio-highlight-foto"
+          src={imagen}
+          alt={altImagen}
+          loading="lazy"
+          decoding="async"
+        />
+        <span className="inicio-highlight-foto-velo" aria-hidden="true" />
+      </>
+    )}
+
     {/* Capas decorativas */}
     <span className="inicio-highlight-brillo" aria-hidden="true" />
     <span className="inicio-highlight-luz inicio-highlight-luz--1" aria-hidden="true" />

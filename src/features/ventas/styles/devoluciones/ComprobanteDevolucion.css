@@ -1,0 +1,333 @@
+/* ==================================================================
+   ComprobanteDevolucion.css — Comprobante de devolución
+   Se usa igual en pantalla (dentro del modal) y en la impresión: este
+   mismo archivo se escribe en el iframe de impresión (import ?raw).
+   Todo va dentro de .comprobante-devolucion para no afectar nada más.
+   Blanco y negro, sin sombras ni fondos de color, legible al imprimir.
+   ================================================================== */
+
+.comprobante-devolucion {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 21.6cm;
+  margin: 0 auto;
+  padding: 28px 30px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+
+  background: #ffffff;
+  color: #1f2937;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+
+  font-family: 'Montserrat', 'Segoe UI', Arial, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.comprobante-devolucion *,
+.comprobante-devolucion *::before,
+.comprobante-devolucion *::after {
+  box-sizing: border-box;
+}
+
+.comprobante-devolucion h1,
+.comprobante-devolucion h2,
+.comprobante-devolucion h3,
+.comprobante-devolucion p,
+.comprobante-devolucion dl,
+.comprobante-devolucion dd {
+  margin: 0;
+}
+
+/* --- 1. Encabezado --- */
+.comprobante-devolucion .comp-encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+
+  padding-bottom: 14px;
+  border-bottom: 2px solid #111827;
+}
+
+.comprobante-devolucion .comp-marca {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.comprobante-devolucion .comp-logo {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}
+
+.comprobante-devolucion .comp-marca-nombre {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #4b5563;
+}
+
+.comprobante-devolucion .comp-titulo {
+  font-size: 19px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.comprobante-devolucion .comp-encabezado-datos {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: right;
+}
+
+.comprobante-devolucion .comp-encabezado-datos dt {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.comprobante-devolucion .comp-encabezado-datos dd {
+  font-weight: 600;
+  color: #111827;
+}
+
+.comprobante-devolucion .comp-codigo {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 14px;
+}
+
+/* --- Subtítulos y bloques --- */
+.comprobante-devolucion .comp-subtitulo {
+  margin-bottom: 6px;
+
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #374151;
+}
+
+.comprobante-devolucion .comp-subtitulo-menor {
+  margin-bottom: 3px;
+
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4b5563;
+}
+
+.comprobante-devolucion .comp-dos-columnas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.comprobante-devolucion .comp-bloque {
+  padding: 10px 12px;
+
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+}
+
+.comprobante-devolucion .comp-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.comprobante-devolucion .comp-lista div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.comprobante-devolucion .comp-lista dt {
+  color: #6b7280;
+}
+
+.comprobante-devolucion .comp-lista dd {
+  font-weight: 600;
+  color: #111827;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* --- 3. Tabla de productos --- */
+.comprobante-devolucion .comp-tabla {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.comprobante-devolucion .comp-tabla th {
+  padding: 7px 8px;
+
+  border-top: 1px solid #111827;
+  border-bottom: 1px solid #111827;
+
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  color: #111827;
+}
+
+.comprobante-devolucion .comp-tabla td {
+  padding: 8px;
+
+  border-bottom: 1px solid #d1d5db;
+
+  color: #1f2937;
+  vertical-align: top;
+}
+
+.comprobante-devolucion .comp-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.comprobante-devolucion .comp-fuerte {
+  font-weight: 700;
+  color: #111827;
+}
+
+/* --- 4 a 6. Motivo, resolución y notas --- */
+.comprobante-devolucion .comp-texto {
+  color: #1f2937;
+}
+
+.comprobante-devolucion .comp-texto + .comp-texto {
+  margin-top: 4px;
+}
+
+.comprobante-devolucion .comp-texto-suave {
+  color: #4b5563;
+}
+
+.comprobante-devolucion .comp-resolucion {
+  padding: 12px 14px;
+
+  border: 1.5px solid #111827;
+  border-radius: 6px;
+}
+
+/* Monto reembolsado destacado */
+.comprobante-devolucion .comp-monto {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+
+  margin-top: 8px;
+  padding-top: 8px;
+
+  border-top: 1px dashed #9ca3af;
+}
+
+.comprobante-devolucion .comp-monto span {
+  font-weight: 600;
+  color: #374151;
+}
+
+.comprobante-devolucion .comp-monto strong {
+  font-size: 20px;
+  font-weight: 800;
+  color: #111827;
+}
+
+.comprobante-devolucion .comp-notas {
+  margin-top: 10px;
+  padding-top: 8px;
+
+  border-top: 1px dashed #9ca3af;
+}
+
+/* --- 7. Pie --- */
+.comprobante-devolucion .comp-pie {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  margin-top: 6px;
+}
+
+.comprobante-devolucion .comp-firmas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+
+  padding-top: 28px;
+}
+
+.comprobante-devolucion .comp-firma {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.comprobante-devolucion .comp-firma-linea {
+  width: 85%;
+  margin-bottom: 5px;
+
+  border-top: 1px solid #374151;
+}
+
+.comprobante-devolucion .comp-firma-nombre {
+  font-size: 11px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.comprobante-devolucion .comp-firma-sub {
+  font-size: 10.5px;
+  color: #4b5563;
+}
+
+.comprobante-devolucion .comp-gestion,
+.comprobante-devolucion .comp-cierre {
+  font-size: 11px;
+  color: #4b5563;
+  text-align: center;
+}
+
+/* Pantallas angostas (solo en el modal) */
+@media screen and (max-width: 540px) {
+  .comprobante-devolucion {
+    padding: 18px 16px;
+  }
+
+  .comprobante-devolucion .comp-encabezado,
+  .comprobante-devolucion .comp-dos-columnas {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .comprobante-devolucion .comp-encabezado-datos {
+    text-align: left;
+  }
+}
+
+/* En la impresión: sin borde exterior ni esquinas; cada bloque evita partirse */
+@media print {
+  .comprobante-devolucion {
+    max-width: none;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+  }
+
+  .comprobante-devolucion section,
+  .comprobante-devolucion .comp-pie {
+    break-inside: avoid;
+  }
+}
