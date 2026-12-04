@@ -408,8 +408,48 @@
 .ru-devoluciones-root .ru-dev-col-cliente  { width: 22%; min-width: 150px; }
 .ru-devoluciones-root .ru-dev-col-fecha    { width: 130px; font-variant-numeric: tabular-nums; }
 .ru-devoluciones-root .ru-dev-col-producto { width: auto; min-width: 170px; }
-.ru-devoluciones-root .ru-dev-col-estado   { width: 135px; text-align: center; }
+.ru-devoluciones-root .ru-dev-col-estado   { width: 145px; text-align: center; }
 .ru-devoluciones-root .ru-dev-col-acciones { width: 210px; text-align: center; }
+
+/* Sin textos cortados con "...":
+   - Encabezados completos ("Código Venta" y "Fecha Devolución" pueden partirse en 2 líneas).
+   - Cliente y Producto: nombre y línea secundaria hasta 2 líneas con salto normal
+     (el title tiene el texto completo).
+   - Estado: el badge siempre completo en una sola línea. */
+.ru-devoluciones-root .produccion-table-card .produccion-table thead th {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.25;
+}
+
+.ru-devoluciones-root .produccion-table-card .produccion-table tbody td.ru-dev-col-cliente,
+.ru-devoluciones-root .produccion-table-card .produccion-table tbody td.ru-dev-col-producto {
+  white-space: normal;
+  text-overflow: clip;
+}
+
+.ru-devoluciones-root td.ru-dev-col-cliente .ru-v-client-name,
+.ru-devoluciones-root td.ru-dev-col-cliente .ru-v-client-email,
+.ru-devoluciones-root td.ru-dev-col-producto .ru-v-client-name,
+.ru-devoluciones-root td.ru-dev-col-producto .ru-v-client-email {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ru-devoluciones-root .produccion-table-card .produccion-table tbody td.ru-dev-col-estado {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.ru-devoluciones-root td.ru-dev-col-estado .badge,
+.ru-devoluciones-root td.ru-dev-col-estado .ru-badge {
+  white-space: nowrap;
+}
 
 /* ==================================================================
    8. CELDAS Y BOTONES DE ACCIÓN
@@ -614,7 +654,7 @@
 @media (max-width: 1340px) and (min-width: 769px) {
   .ru-devoluciones-root .ru-dev-col-codigo   { width: 100px; }
   .ru-devoluciones-root .ru-dev-col-fecha    { width: 115px; }
-  .ru-devoluciones-root .ru-dev-col-estado   { width: 125px; }
+  .ru-devoluciones-root .ru-dev-col-estado   { width: 140px; }
   .ru-devoluciones-root .ru-dev-col-acciones { width: 195px; }
 }
 
@@ -627,7 +667,7 @@
     display: inline;
   }
   .ru-devoluciones-root .ru-dev-col-codigo   { width: 95px; }
-  .ru-devoluciones-root .ru-dev-col-estado   { width: 120px; }
+  .ru-devoluciones-root .ru-dev-col-estado   { width: 140px; }
   .ru-devoluciones-root .ru-dev-col-acciones { width: 190px; }
 }
 
@@ -640,7 +680,7 @@
     display: inline;
   }
   .ru-devoluciones-root .ru-dev-col-cliente  { padding-left: 16px !important; }
-  .ru-devoluciones-root .ru-dev-col-estado   { width: 115px; }
+  .ru-devoluciones-root .ru-dev-col-estado   { width: 140px; }
   .ru-devoluciones-root .ru-dev-col-acciones { width: 185px; }
 }
 

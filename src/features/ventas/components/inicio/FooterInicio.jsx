@@ -9,8 +9,8 @@ import LogoRaizUrbana from '../../../../components/ui/LogoRaizUrbana';
  * solo cambia: el logo (ahora se adapta al tema), los enlaces de navegación
  * y las redes (se quitaron YouTube y LinkedIn).
  *
- * MARCADORES PENDIENTES: los enlaces con "#" (Políticas,
- * Política de Privacidad y las redes sociales) se reemplazan cuando existan.
+ * MARCADORES PENDIENTES: los enlaces con "#" (Política de Privacidad y las
+ * redes sociales) se reemplazan cuando existan.
  */
 const FooterInicio = () => {
   const { t } = useIdioma();
@@ -32,9 +32,6 @@ const FooterInicio = () => {
           <Link to="/catalogo">{t('footer.catalogo')}</Link>
           <Link to="/carrito">{t('footer.carrito')}</Link>
           <Link to="/licencias">{t('footer.licencias')}</Link>
-          <Link to="/terminos-y-condiciones">{t('footer.terminos')}</Link>
-          {/* Marcador: aún no existe una página de políticas */}
-          <a href="#">{t('footer.politicas')}</a>
         </nav>
 
         <div className="inicio-footer-column inicio-footer-contact">

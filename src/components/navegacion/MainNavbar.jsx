@@ -242,6 +242,8 @@ const MainNavbar = () => {
                             </span>
                             {totalItems > 0 && (
                                 <span
+                                    // La key cambia con la cantidad: reinicia la animación del contador
+                                    key={totalItems}
                                     className="main-navbar-cart-badge"
                                     aria-label={`${totalItems} productos en el carrito`}
                                 >

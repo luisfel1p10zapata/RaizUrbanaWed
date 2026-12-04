@@ -394,7 +394,7 @@ export default function Devoluciones() {
 
         {/* Barra unificada de búsqueda + selector de estado */}
         <FiltrarBuscarGlobal
-          searchPlaceholder="Buscar por venta, cliente, producto, motivo, resolución..."
+          searchPlaceholder="Ingrese un término de búsqueda"
           searchValue={search}
           onSearchChange={setSearch}
           action={

@@ -43,6 +43,25 @@
 
     --ru-titulo-cursiva: linear-gradient(100deg, #86606c 0%, #b08b90 45%, #8a6470 100%);
 
+    /* Secciones con ondas ("Nuestras categorías" y "Lo que vas a encontrar"): fondo lila muy claro */
+    --ru-ondas-fondo: #f1e9f2;
+    --ru-ondas-cuerpo: #e9deec;
+    --ru-ondas-banda: #f6f0f7;
+    --ru-ondas-sutil: #ebe1ee;
+
+    /* Tarjetas destacadas (HighlightCard): glass crema con degradado hacia malva */
+    --ru-hl-desde: color-mix(in srgb, var(--ru-crema) 88%, transparent);
+    --ru-hl-hasta: color-mix(in srgb, var(--ru-malva-claro) 30%, transparent);
+    --ru-hl-borde: color-mix(in srgb, var(--ru-malva) 30%, transparent);
+    --ru-hl-acento: var(--ru-malva);
+    --ru-hl-icono-bg: color-mix(in srgb, var(--ru-malva-claro) 36%, transparent);
+    --ru-hl-icono: var(--ru-noche);
+    --ru-hl-titulo: var(--ru-titulo);
+    --ru-hl-texto: color-mix(in srgb, var(--ru-noche) 80%, transparent);
+    --ru-hl-luz: color-mix(in srgb, var(--ru-malva-claro) 50%, transparent);
+    --ru-hl-brillo: color-mix(in srgb, white 60%, transparent);
+    --ru-hl-sombra: 0 26px 54px -30px color-mix(in srgb, var(--ru-noche) 45%, transparent);
+
     /* ---------- Tokens del footer (se conservan del diseño anterior) ---------- */
     --inicio-navy: #171a35;
     --inicio-text: #17213f;
@@ -98,6 +117,23 @@
     --ru-destello-extra: #f1d6d7;
 
     --ru-titulo-cursiva: linear-gradient(100deg, #d7b1b6 0%, #f1d9da 45%, #cfa6ad 100%);
+
+    --ru-ondas-fondo: #1b1c33;
+    --ru-ondas-cuerpo: rgba(148, 112, 122, 0.16);
+    --ru-ondas-banda: rgba(124, 114, 196, 0.1);
+    --ru-ondas-sutil: rgba(201, 162, 162, 0.09);
+
+    --ru-hl-desde: color-mix(in srgb, var(--ru-noche) 92%, transparent);
+    --ru-hl-hasta: color-mix(in srgb, var(--ru-malva) 24%, var(--ru-noche));
+    --ru-hl-borde: color-mix(in srgb, var(--ru-malva-claro) 24%, transparent);
+    --ru-hl-acento: var(--ru-malva-claro);
+    --ru-hl-icono-bg: color-mix(in srgb, var(--ru-malva-claro) 16%, transparent);
+    --ru-hl-icono: var(--ru-etiqueta);
+    --ru-hl-titulo: var(--ru-titulo);
+    --ru-hl-texto: var(--ru-texto-suave);
+    --ru-hl-luz: color-mix(in srgb, var(--ru-malva) 34%, transparent);
+    --ru-hl-brillo: color-mix(in srgb, var(--ru-malva-claro) 22%, transparent);
+    --ru-hl-sombra: 0 28px 60px -28px color-mix(in srgb, black 75%, transparent);
 
     /* ---------- Tokens del footer (modo oscuro anterior) ---------- */
     --inicio-text: #F2E9E4;
@@ -326,6 +362,33 @@
         radial-gradient(45% 40% at 100% 80%, rgba(150, 120, 140, 0.4), transparent 70%),
         radial-gradient(60% 50% at 15% 10%, rgba(120, 100, 130, 0.35), transparent 70%),
         #1d1d30;
+}
+
+/*
+ * Fundido inferior hacia el fondo de "Nuestras categorías" (claro y oscuro).
+ * Queda sobre las fotos (z-index 0) y debajo de las tarjetas flotantes (2) y
+ * del texto (3); empieza casi transparente para no tapar la cara.
+ */
+.inicio-hero::after {
+    content: '';
+
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+
+    height: clamp(120px, 17vh, 200px);
+
+    background: linear-gradient(
+        to bottom,
+        transparent 0%,
+        color-mix(in srgb, var(--ru-ondas-fondo) 35%, transparent) 45%,
+        color-mix(in srgb, var(--ru-ondas-fondo) 80%, transparent) 75%,
+        var(--ru-ondas-fondo) 100%
+    );
+
+    pointer-events: none;
 }
 
 /* --- Capa visual --- */
@@ -914,30 +977,6 @@
    SECCIONES
 ========================================================= */
 
-.inicio-contenido {
-    position: relative;
-
-    padding-bottom: clamp(72px, 10vw, 128px);
-
-    /* Manchas suaves de color para que el efecto glass se aprecie */
-    background:
-        radial-gradient(55% 28% at 0% 14%, rgba(201, 173, 167, 0.38), transparent 70%),
-        radial-gradient(45% 24% at 100% 40%, rgba(74, 78, 105, 0.14), transparent 70%),
-        radial-gradient(50% 22% at 8% 70%, rgba(201, 173, 167, 0.3), transparent 70%),
-        radial-gradient(45% 20% at 100% 92%, rgba(154, 140, 152, 0.22), transparent 70%),
-        var(--ru-fondo);
-
-    transition: background-color 0.4s ease;
-}
-
-:root[data-theme="dark"] .inicio-contenido {
-    background:
-        radial-gradient(55% 28% at 0% 14%, rgba(154, 120, 140, 0.22), transparent 70%),
-        radial-gradient(45% 24% at 100% 40%, rgba(201, 173, 167, 0.1), transparent 70%),
-        radial-gradient(50% 22% at 8% 70%, rgba(120, 100, 140, 0.2), transparent 70%),
-        radial-gradient(45% 20% at 100% 92%, rgba(201, 173, 167, 0.1), transparent 70%),
-        var(--ru-fondo);
-}
 
 .inicio-seccion {
     max-width: 1240px;
@@ -1052,15 +1091,164 @@
 
 /* --- Nuestras categorías (entre el hero y Quiénes somos) --- */
 
-.inicio-categorias {
-    /* Fondo liso: el de la página (.inicio-page) */
-    padding-bottom: clamp(16px, 3vw, 40px);
+/* --- Secciones con ondas de fondo (.inicio-seccion--ondas) --- */
+
+.inicio-seccion.inicio-seccion--ondas {
+    /* Margen lateral del contenido; crece con la pantalla */
+    --ondas-margen: clamp(20px, 5.5vw, 210px);
+
+    position: relative;
+    isolation: isolate;
+
+    /* La sección ocupa todo el ancho; el contenido va centrado dentro */
+    max-width: none;
+
+    padding: clamp(64px, 7vw, 136px) var(--ondas-margen);
+
+    /* Las ondas no generan scroll horizontal */
+    overflow: hidden;
+
+    background-color: var(--ru-ondas-fondo);
+
+    transition: background-color 0.4s ease;
 }
+
+/* Ondas decorativas (componente OndasFondo), detrás del contenido */
+.inicio-ondas-fondo {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+
+    width: 100%;
+    height: 100%;
+
+    pointer-events: none;
+}
+
+.inicio-ondas-cuerpo {
+    fill: var(--ru-ondas-cuerpo);
+    transition: fill 0.4s ease;
+}
+
+.inicio-ondas-banda {
+    fill: var(--ru-ondas-banda);
+    transition: fill 0.4s ease;
+}
+
+.inicio-ondas-sutil {
+    fill: var(--ru-ondas-sutil);
+    transition: fill 0.4s ease;
+}
+
+/* Vaivén muy lento (se desactiva con movimiento reducido) */
+.inicio-ondas-grupo--izquierda {
+    animation: ru-ondas-fondo 22s ease-in-out infinite alternate;
+}
+
+.inicio-ondas-grupo--derecha {
+    animation: ru-ondas-fondo 26s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes ru-ondas-fondo {
+    from {
+        transform: translate(0, 0);
+    }
+
+    to {
+        transform: translate(18px, 10px);
+    }
+}
+
+/* Contenedor centrado con ancho máximo */
+.inicio-ondas-contenido {
+    width: 100%;
+    max-width: 1560px;
+
+    margin: 0 auto;
+}
+
+/* Encabezado con tamaños fluidos (igual en las dos secciones) */
+.inicio-seccion--ondas .inicio-seccion-encabezado {
+    margin-bottom: clamp(32px, 3.6vw, 68px);
+}
+
+.inicio-seccion--ondas .inicio-etiqueta {
+    gap: clamp(12px, 1vw, 18px);
+
+    font-size: clamp(12px, 0.75vw, 15px);
+}
+
+.inicio-seccion--ondas .inicio-etiqueta::before {
+    width: clamp(28px, 2.4vw, 46px);
+}
+
+.inicio-seccion--ondas .inicio-seccion-titulo {
+    margin-top: clamp(12px, 1vw, 18px);
+
+    font-size: clamp(2.3rem, 3.6vw, 4.5rem);
+}
+
+/* --- Nuestras categorías --- */
+
+/* Degradado superior: continúa el fundido que viene del hero */
+.inicio-categorias::before {
+    content: '';
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: -1;
+
+    height: clamp(60px, 8vw, 140px);
+
+    background: linear-gradient(to bottom, var(--ru-ondas-fondo), transparent);
+
+    pointer-events: none;
+}
+
+.inicio-categorias .inicio-seccion-encabezado--fila {
+    align-items: center;
+}
+
+/* Fundido inferior: las ondas se desvanecen hacia "Quiénes somos" (ocupa solo el padding) */
+.inicio-categorias::after {
+    content: '';
+
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: -1;
+
+    height: clamp(64px, 7vw, 136px);
+
+    background: linear-gradient(to top, var(--ru-ondas-fondo), transparent);
+
+    pointer-events: none;
+}
+
+/* Botón "Ver todo el catálogo": mismo estilo, tamaño fluido */
+.inicio-categorias .ru-boton {
+    height: clamp(48px, 2.9vw, 56px);
+
+    padding: 0 clamp(24px, 2.2vw, 44px);
+
+    font-size: clamp(14px, 0.92vw, 18px);
+    letter-spacing: 0.02em;
+}
+
+.inicio-categorias .ru-boton:focus-visible {
+    outline: 3px solid var(--ru-malva-claro);
+    outline-offset: 3px;
+}
+
+/* --- Grilla de tarjetas --- */
 
 .inicio-categorias-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: clamp(14px, 1.6vw, 22px);
+    gap: clamp(14px, 1.46vw, 28px);
 
     margin: 0;
     padding: 0;
@@ -1075,12 +1263,13 @@
 
     display: block;
 
-    aspect-ratio: 307 / 380;
+    /* Proporción vertical 5:6 en todas las pantallas */
+    aspect-ratio: 5 / 6;
 
     /* La imagen hace zoom dentro de la tarjeta sin salirse de los bordes */
     overflow: hidden;
 
-    border-radius: 22px;
+    border-radius: clamp(18px, 1.4vw, 28px);
 
     color: #ffffff;
     text-decoration: none;
@@ -1140,10 +1329,10 @@
 /* Badge glass "COLECCIÓN" */
 .inicio-categoria-badge {
     position: absolute;
-    top: 16px;
-    left: 16px;
+    top: clamp(14px, 1.1vw, 22px);
+    left: clamp(14px, 1.1vw, 22px);
 
-    padding: 6px 12px;
+    padding: clamp(5px, 0.4vw, 8px) clamp(11px, 0.85vw, 16px);
 
     border: 1px solid rgba(255, 255, 255, 0.38);
     border-radius: 999px;
@@ -1153,7 +1342,7 @@
     -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
 
-    font-size: 10px;
+    font-size: clamp(10px, 0.68vw, 13px);
     font-weight: 700;
     letter-spacing: 0.14em;
 }
@@ -1161,9 +1350,9 @@
 /* Nombre abajo a la izquierda; "Ver colección" espera oculto debajo */
 .inicio-categoria-pie {
     position: absolute;
-    left: 20px;
-    right: 20px;
-    bottom: 18px;
+    left: clamp(18px, 1.4vw, 28px);
+    right: clamp(18px, 1.4vw, 28px);
+    bottom: clamp(16px, 1.3vw, 26px);
 
     transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
@@ -1175,7 +1364,7 @@
     color: #ffffff;
 
     font-family: var(--inicio-font-title);
-    font-size: clamp(1.3rem, 1.6vw, 1.65rem);
+    font-size: clamp(1.4rem, 1.85vw, 2.25rem);
     font-weight: 500;
     line-height: 1.15;
 }
@@ -1191,7 +1380,7 @@
 
     margin-top: 6px;
 
-    font-size: 12px;
+    font-size: clamp(12px, 0.75vw, 14.5px);
     font-weight: 600;
     letter-spacing: 0.04em;
     white-space: nowrap;
@@ -1277,6 +1466,27 @@
     --quienes-trazo: rgba(241, 214, 215, 0.55);
     --quienes-destello: #f1d6d7;
     --quienes-sombra: rgba(0, 0, 0, 0.55);
+}
+
+/*
+ * Degradado superior: continúa el fundido de "Nuestras categorías" (ondas).
+ * Misma técnica que las demás transiciones; queda detrás de todo el contenido
+ * (z-index -1 dentro de la sección aislada), sin tapar la modelo ni el texto.
+ */
+.inicio-quienes::before {
+    content: '';
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: -1;
+
+    height: clamp(110px, 10vw, 190px);
+
+    background: linear-gradient(to bottom, var(--ru-ondas-fondo), transparent);
+
+    pointer-events: none;
 }
 
 /* Figura (columna central): la modelo apoyada en el borde inferior de la sección */
@@ -1540,187 +1750,536 @@
     animation-delay: 0.9s;
 }
 
-/* --- 2. Líneas de producto --- */
+/* --- 2. Líneas de producto (tarjetas HighlightCard) --- */
 
 .inicio-lineas-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: clamp(18px, 2.6vw, 32px);
+    gap: clamp(18px, 2.2vw, 40px);
+
+    max-width: 1180px;
+
+    margin: 0 auto;
+    padding: 0;
+
+    list-style: none;
 }
 
-.inicio-linea {
+/*
+ * Fundido con "Quiénes somos" (la sección de arriba): parte de su color de
+ * fondo y se vuelve transparente, desvaneciendo también el inicio de las ondas.
+ * Queda sobre las ondas (z-index -2) y detrás del contenido; el padding
+ * superior extra deja ese espacio libre para que no toque el encabezado.
+ */
+.inicio-seccion.inicio-lineas {
+    padding-top: clamp(112px, 11vw, 200px);
+}
+
+.inicio-lineas::before {
+    content: '';
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: -1;
+
+    height: clamp(120px, 12vw, 200px);
+
+    background: linear-gradient(
+        to bottom,
+        var(--ru-fondo) 0%,
+        color-mix(in srgb, var(--ru-fondo) 70%, transparent) 35%,
+        color-mix(in srgb, var(--ru-fondo) 25%, transparent) 70%,
+        transparent 100%
+    );
+
+    pointer-events: none;
+}
+
+/*
+ * Fundido inferior hacia "Lo más vendido": las ondas se desvanecen al fondo
+ * liso de la sección (que empieza con este mismo color). Ocupa solo el
+ * padding inferior, así que no queda encima de las tarjetas.
+ */
+.inicio-lineas::after {
+    content: '';
+
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: -1;
+
+    height: clamp(64px, 7vw, 136px);
+
+    background: linear-gradient(to top, var(--ru-ondas-fondo), transparent);
+
+    pointer-events: none;
+}
+
+/* El encabezado se alinea con el borde de las tarjetas centradas */
+.inicio-lineas .inicio-seccion-encabezado {
+    max-width: 1180px;
+
+    margin-inline: auto;
+}
+
+/* Las dos tarjetas con la misma altura */
+.inicio-lineas-item {
+    display: flex;
+}
+
+/* Entrada escalonada al hacer scroll (useRevelarAlScroll) */
+.inicio-lineas-item--2 {
+    --retraso-revelar: 0.14s;
+}
+
+.inicio-highlight {
+    position: relative;
+    isolation: isolate;
+
+    width: 100%;
+
     display: flex;
     flex-direction: column;
     align-items: flex-start;
 
-    padding: clamp(28px, 3.6vw, 46px);
+    padding: clamp(28px, 3vw, 56px);
+
+    overflow: hidden;
+
+    border: 1px solid var(--ru-hl-borde);
+    border-radius: clamp(22px, 1.8vw, 32px);
+
+    background: linear-gradient(150deg, var(--ru-hl-desde) 0%, var(--ru-hl-hasta) 100%);
+
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+
+    box-shadow: var(--ru-hl-sombra);
+
+    color: var(--ru-hl-texto);
+    text-decoration: none;
+
+    transition:
+        transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+        box-shadow 0.5s ease,
+        border-color 0.4s ease;
 }
 
-.inicio-linea h3 {
-    margin: 24px 0 10px;
+/* Más específico que ".inicio-page a:focus-visible" */
+.inicio-page .inicio-highlight:focus-visible {
+    outline: 3px solid var(--ru-hl-acento);
+    outline-offset: 4px;
+}
+
+/* --- Capas decorativas --- */
+
+/* Brillo diagonal que cruza la tarjeta en hover */
+.inicio-highlight-brillo {
+    position: absolute;
+    top: -50%;
+    left: 0;
+    z-index: -1;
+
+    width: 45%;
+    height: 200%;
+
+    background: linear-gradient(90deg, transparent, var(--ru-hl-brillo), transparent);
+
+    opacity: 0;
+
+    transform: translateX(-160%) rotate(20deg);
+
+    transition:
+        transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+        opacity 0.3s ease;
+
+    pointer-events: none;
+}
+
+/* Luces difuminadas que flotan despacio */
+.inicio-highlight-luz {
+    position: absolute;
+    z-index: -2;
+
+    width: clamp(140px, 14vw, 240px);
+    aspect-ratio: 1;
+
+    border-radius: 50%;
+
+    background: var(--ru-hl-luz);
+
+    filter: blur(42px);
+
+    pointer-events: none;
+}
+
+.inicio-highlight-luz--1 {
+    top: -18%;
+    right: -12%;
+
+    animation: ru-highlight-flotar 14s ease-in-out infinite alternate;
+}
+
+.inicio-highlight-luz--2 {
+    bottom: -22%;
+    left: -14%;
+
+    opacity: 0.7;
+
+    animation: ru-highlight-flotar 18s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes ru-highlight-flotar {
+    from {
+        transform: translate(0, 0) scale(1);
+    }
+
+    to {
+        transform: translate(-22px, 18px) scale(1.08);
+    }
+}
+
+/* Esquinas que se iluminan en hover */
+.inicio-highlight-esquina {
+    position: absolute;
+
+    width: clamp(22px, 2vw, 32px);
+    height: clamp(22px, 2vw, 32px);
+
+    border: 0 solid var(--ru-hl-acento);
+
+    opacity: 0;
+
+    transition: opacity 0.4s ease, transform 0.4s ease;
+
+    pointer-events: none;
+}
+
+.inicio-highlight-esquina--sup-izq {
+    top: 14px;
+    left: 14px;
+
+    border-top-width: 2px;
+    border-left-width: 2px;
+    border-top-left-radius: 10px;
+
+    transform: translate(4px, 4px);
+}
+
+.inicio-highlight-esquina--sup-der {
+    top: 14px;
+    right: 14px;
+
+    border-top-width: 2px;
+    border-right-width: 2px;
+    border-top-right-radius: 10px;
+
+    transform: translate(-4px, 4px);
+}
+
+.inicio-highlight-esquina--inf-izq {
+    bottom: 14px;
+    left: 14px;
+
+    border-bottom-width: 2px;
+    border-left-width: 2px;
+    border-bottom-left-radius: 10px;
+
+    transform: translate(4px, -4px);
+}
+
+.inicio-highlight-esquina--inf-der {
+    bottom: 14px;
+    right: 14px;
+
+    border-bottom-width: 2px;
+    border-right-width: 2px;
+    border-bottom-right-radius: 10px;
+
+    transform: translate(-4px, -4px);
+}
+
+/* --- Ícono en círculo glass con anillos --- */
+
+.inicio-highlight-icono {
+    position: relative;
+
+    width: clamp(64px, 5vw, 88px);
+    height: clamp(64px, 5vw, 88px);
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.inicio-highlight-anillo {
+    position: absolute;
+    inset: -8px;
+
+    border: 1px solid var(--ru-hl-acento);
+    border-radius: 50%;
+
+    opacity: 0.35;
+
+    /* Pulso lento y sutil */
+    animation: ru-highlight-anillo 4.5s ease-in-out infinite;
+}
+
+.inicio-highlight-anillo--2 {
+    inset: -16px;
+
+    opacity: 0.18;
+
+    animation-delay: 1.2s;
+}
+
+@keyframes ru-highlight-anillo {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    50% {
+        transform: scale(1.06);
+    }
+}
+
+.inicio-highlight-circulo {
+    width: 100%;
+    height: 100%;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 1px solid var(--ru-hl-borde);
+    border-radius: 50%;
+
+    background: var(--ru-hl-icono-bg);
+
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+
+    color: var(--ru-hl-icono);
+
+    transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.inicio-highlight-circulo svg {
+    width: clamp(26px, 2vw, 36px);
+    height: clamp(26px, 2vw, 36px);
+
+    transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* --- Textos --- */
+
+/* Más específico que ".inicio-seccion h3" y ".inicio-seccion p" */
+.inicio-highlight .inicio-highlight-titulo {
+    margin: clamp(26px, 2.4vw, 40px) 0 clamp(10px, 0.9vw, 16px);
+
+    color: var(--ru-hl-titulo);
 
     font-family: var(--inicio-font-title);
-    font-size: clamp(1.6rem, 2.4vw, 2.1rem);
+    font-size: clamp(1.8rem, 2.6vw, 3.1rem);
     font-weight: 500;
+    line-height: 1.1;
 }
 
-.inicio-linea p {
+/* La descripción se reparte en líneas cortas solo por el ancho máximo */
+.inicio-highlight .inicio-highlight-texto {
+    max-width: 34ch;
+
     margin: 0;
 
-    font-size: 16px;
-    line-height: 1.65;
+    color: var(--ru-hl-texto);
+
+    font-size: clamp(15px, 1.05vw, 19px);
+    line-height: 1.7;
 }
 
-.inicio-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+/* Línea decorativa que se alarga en hover */
+.inicio-highlight-linea {
+    width: clamp(120px, 10vw, 180px);
+    height: 2px;
 
-    margin: 22px 0 26px;
-    padding: 0;
+    margin: clamp(22px, 2vw, 32px) 0 clamp(18px, 1.6vw, 26px);
 
-    list-style: none;
+    border-radius: 2px;
+
+    background: linear-gradient(90deg, var(--ru-hl-acento), transparent);
+
+    transform: scaleX(0.35);
+    transform-origin: left center;
+
+    transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.inicio-chips li {
-    padding: 6px 14px;
+.inicio-highlight-pie {
+    width: 100%;
 
-    border: 1px solid var(--ru-borde);
-    border-radius: 999px;
-
-    background-color: var(--ru-superficie);
-
-    color: var(--ru-texto);
-
-    font-size: 13px;
-    font-weight: 600;
-}
-
-.inicio-enlace-flecha {
     margin-top: auto;
 
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+/* Tres puntos: se animan solo en hover */
+.inicio-highlight-puntos {
+    display: inline-flex;
+    gap: 6px;
+}
+
+.inicio-highlight-puntos span {
+    width: 7px;
+    height: 7px;
+
+    border-radius: 50%;
+
+    background: var(--ru-hl-acento);
+
+    opacity: 0.55;
+}
+
+/* Indicador de acción: aparece en hover / foco */
+.inicio-highlight-accion {
     display: inline-flex;
     align-items: center;
     gap: 8px;
 
-    color: var(--ru-titulo);
+    color: var(--ru-hl-titulo);
 
-    font-size: 14px;
+    font-size: clamp(13px, 0.85vw, 15.5px);
     font-weight: 700;
     letter-spacing: 0.04em;
+    white-space: nowrap;
 
-    text-decoration: none;
+    opacity: 0;
+    transform: translateX(-8px);
+
+    transition:
+        opacity 0.4s ease,
+        transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.inicio-enlace-flecha svg {
+.inicio-highlight-accion svg {
     transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.inicio-enlace-flecha:hover svg {
-    transform: translateX(4px);
+@keyframes ru-highlight-punto {
+    0%,
+    100% {
+        transform: translateY(0);
+        opacity: 0.55;
+    }
+
+    50% {
+        transform: translateY(-4px);
+        opacity: 1;
+    }
 }
 
-/* --- 3. Cómo comprar --- */
+/* --- Estado activo: hover (solo con puntero) y foco con teclado --- */
 
-.inicio-pasos {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 20px;
-
-    margin: 0;
-    padding: 0;
-
-    list-style: none;
+.inicio-highlight:focus-visible {
+    transform: translateY(-6px) scale(1.03);
 }
 
-.inicio-paso {
-    position: relative;
-
-    padding: 28px 24px;
-
-    border: 1px solid var(--ru-borde);
-    border-radius: 24px;
-
-    background-color: var(--ru-superficie);
-
-    transition:
-        transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
-        box-shadow 0.35s ease;
+.inicio-highlight:focus-visible .inicio-highlight-brillo {
+    opacity: 1;
+    transform: translateX(320%) rotate(20deg);
 }
 
-.inicio-paso:hover {
-    transform: translateY(-4px);
-
-    box-shadow: 0 22px 44px -28px rgba(34, 34, 59, 0.45);
+.inicio-highlight:focus-visible .inicio-highlight-esquina {
+    opacity: 1;
+    transform: translate(0, 0);
 }
 
-.inicio-paso-numero {
-    display: block;
-
-    margin-bottom: 18px;
-
-    color: var(--ru-etiqueta);
-
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
+.inicio-highlight:focus-visible .inicio-highlight-circulo {
+    transform: rotate(12deg) scale(1.1);
 }
 
-.inicio-paso h3 {
-    margin: 20px 0 8px;
-
-    font-size: 17px;
-    font-weight: 700;
+.inicio-highlight:focus-visible .inicio-highlight-circulo svg {
+    transform: rotate(-24deg);
 }
 
-.inicio-paso p {
-    margin: 0;
-
-    font-size: 14px;
-    line-height: 1.6;
+.inicio-highlight:focus-visible .inicio-highlight-linea {
+    transform: scaleX(1);
 }
 
-.inicio-pasos-nota {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-
-    margin: 24px 0 0;
-
-    font-size: 14px;
+.inicio-highlight:focus-visible .inicio-highlight-accion {
+    opacity: 1;
+    transform: translateX(0);
 }
 
-/* --- 5. Por qué elegirnos --- */
+@media (hover: hover) {
+    .inicio-highlight:hover {
+        transform: translateY(-6px) scale(1.03) rotate(-0.6deg);
 
-.inicio-porque-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 20px;
+        border-color: var(--ru-hl-acento);
+    }
 
-    margin: 0;
-    padding: 0;
+    .inicio-highlight:hover .inicio-highlight-brillo {
+        opacity: 1;
+        transform: translateX(320%) rotate(20deg);
+    }
 
-    list-style: none;
+    .inicio-highlight:hover .inicio-highlight-esquina {
+        opacity: 1;
+        transform: translate(0, 0);
+    }
+
+    .inicio-highlight:hover .inicio-highlight-circulo {
+        transform: rotate(12deg) scale(1.1);
+    }
+
+    .inicio-highlight:hover .inicio-highlight-circulo svg {
+        transform: rotate(-24deg);
+    }
+
+    .inicio-highlight:hover .inicio-highlight-linea {
+        transform: scaleX(1);
+    }
+
+    .inicio-highlight:hover .inicio-highlight-accion {
+        opacity: 1;
+        transform: translateX(0);
+    }
+
+    .inicio-highlight:hover .inicio-highlight-accion svg {
+        transform: translateX(4px);
+    }
+
+    .inicio-highlight:hover .inicio-highlight-puntos span {
+        animation: ru-highlight-punto 1.1s ease-in-out infinite;
+    }
+
+    .inicio-highlight:hover .inicio-highlight-puntos span:nth-child(2) {
+        animation-delay: 0.15s;
+    }
+
+    .inicio-highlight:hover .inicio-highlight-puntos span:nth-child(3) {
+        animation-delay: 0.3s;
+    }
 }
 
-.inicio-porque-item {
-    padding: 30px 26px;
+/* Pantallas táctiles: el indicador de acción siempre visible (no hay hover) */
+@media (hover: none) {
+    .inicio-highlight-accion {
+        opacity: 1;
+        transform: none;
+    }
 }
 
-.inicio-porque-item h3 {
-    margin: 22px 0 8px;
+/* --- 3. Cómo comprar: estilos en inicio/ComoComprar.css --- */
 
-    font-size: 18px;
-    font-weight: 700;
-}
-
-.inicio-porque-item p {
-    margin: 0;
-
-    font-size: 14px;
-    line-height: 1.6;
-}
+/* --- 5. Por qué elegirnos: estilos en inicio/PorQueElegirnos.css --- */
 
 
 /* =========================================================
@@ -2018,19 +2577,6 @@
         font-size: clamp(1rem, 2.4cqw, 1.25rem);
     }
 
-    .inicio-categorias-grid,
-    .inicio-porque-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .inicio-categoria {
-        aspect-ratio: 4 / 3.6;
-    }
-
-    .inicio-pasos {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
     .inicio-footer-main {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -2158,50 +2704,12 @@
         display: none;
     }
 
-    .inicio-lineas-grid {
-        grid-template-columns: 1fr;
-    }
-
     .inicio-seccion-encabezado--fila {
         align-items: flex-start;
     }
 }
 
 @media (max-width: 650px) {
-    .inicio-pasos,
-    .inicio-porque-grid {
-        grid-template-columns: 1fr;
-    }
-
-    /* Categorías en carrusel horizontal con scroll-snap (la siguiente se asoma) */
-    .inicio-categorias-grid {
-        grid-template-columns: none;
-        grid-auto-flow: column;
-        grid-auto-columns: 78%;
-        gap: 14px;
-
-        margin-inline: calc(-1 * clamp(16px, 4vw, 48px));
-        padding: 4px clamp(16px, 4vw, 48px) 18px;
-
-        overflow-x: auto;
-        overscroll-behavior-x: contain;
-        scroll-snap-type: x mandatory;
-        scroll-padding-inline: clamp(16px, 4vw, 48px);
-        scrollbar-width: none;
-    }
-
-    .inicio-categorias-grid::-webkit-scrollbar {
-        display: none;
-    }
-
-    .inicio-categorias-grid > li {
-        scroll-snap-align: start;
-    }
-
-    .inicio-categoria {
-        aspect-ratio: 307 / 380;
-    }
-
     .inicio-footer {
         padding: 0 25px;
     }
@@ -2271,6 +2779,74 @@
    MOVIMIENTO REDUCIDO
 ========================================================= */
 
+/* =========================================================
+   NUESTRAS CATEGORÍAS: RESPONSIVE
+   ≥ 1280px: 4 tarjetas · 768–1279px: 2 × 2 · < 768px: carrusel
+========================================================= */
+
+@media (max-width: 1279px) {
+    .inicio-categorias-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767px) {
+    /* Encabezado apilado: etiqueta, título y botón debajo */
+    .inicio-categorias .inicio-seccion-encabezado--fila {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 22px;
+    }
+
+    /* Carrusel con scroll-snap: se ve ~1.2 tarjetas para invitar a deslizar */
+    .inicio-categorias-grid {
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: 82%;
+        gap: 14px;
+
+        margin-inline: calc(-1 * var(--ondas-margen));
+        padding: 4px var(--ondas-margen) 18px;
+
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x mandatory;
+        scroll-padding-inline: var(--ondas-margen);
+        scrollbar-width: none;
+    }
+
+    .inicio-categorias-grid::-webkit-scrollbar {
+        display: none;
+    }
+
+    .inicio-categorias-grid > li {
+        scroll-snap-align: start;
+    }
+
+    /* Ondas más discretas para no competir con el contenido */
+    .inicio-ondas-fondo {
+        opacity: 0.75;
+    }
+}
+
+@media (max-width: 420px) {
+    /* Botón a todo el ancho en pantallas muy pequeñas */
+    .inicio-categorias .ru-boton {
+        align-self: stretch;
+    }
+}
+
+/* =========================================================
+   LÍNEAS DE PRODUCTO: RESPONSIVE
+   Lado a lado mientras quepan; una debajo de otra en pantallas angostas
+========================================================= */
+
+@media (max-width: 720px) {
+    .inicio-lineas-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .inicio-page *,
     .inicio-page *::before,
@@ -2294,5 +2870,22 @@
 
     .inicio-page.revelar-activo [data-revelar="escala"] {
         translate: -50% -50%;
+    }
+
+    /* Tarjetas destacadas: sin rotaciones ni escala; solo una elevación leve */
+    .inicio-highlight:hover,
+    .inicio-highlight:focus-visible {
+        transform: translateY(-4px);
+    }
+
+    .inicio-highlight:hover .inicio-highlight-circulo,
+    .inicio-highlight:focus-visible .inicio-highlight-circulo,
+    .inicio-highlight:hover .inicio-highlight-circulo svg,
+    .inicio-highlight:focus-visible .inicio-highlight-circulo svg {
+        transform: none;
+    }
+
+    .inicio-highlight-brillo {
+        display: none;
     }
 }

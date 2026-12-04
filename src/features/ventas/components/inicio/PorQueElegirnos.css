@@ -1,0 +1,736 @@
+/* =========================================================
+   POR QUÉ ELEGIRNOS (última sección antes del footer)
+   Fondo liso igual al de "Quiénes somos" (--ru-fondo), modelo a la
+   derecha y 4 tarjetas informativas. Todo con prefijo .pq-.
+========================================================= */
+
+.pq {
+    /* Medidas base */
+    --pq-margen: clamp(20px, 5.5vw, 210px);
+    --pq-izquierda: max(var(--pq-margen), calc((100% - 1560px) / 2));
+    --pq-fundido: clamp(110px, 10vw, 190px);
+    --pq-modelo-alto: clamp(560px, 47vw, 900px);
+    --pq-modelo-ancho: calc(var(--pq-modelo-alto) * 2 / 3);
+
+    /* Colores (modo claro) */
+    --pq-tarjeta-bg: color-mix(in srgb, var(--ru-crema) 82%, transparent);
+    --pq-tarjeta-borde: color-mix(in srgb, white 70%, transparent);
+    --pq-tarjeta-sombra: 0 24px 50px -30px color-mix(in srgb, var(--ru-noche) 45%, transparent);
+    --pq-tarjeta-sombra-hover: 0 34px 64px -30px color-mix(in srgb, var(--ru-noche) 60%, transparent);
+    --pq-tarjeta-resalte: color-mix(in srgb, var(--ru-noche) 55%, transparent);
+    --pq-icono-bg: var(--ru-noche);
+    --pq-icono-tinta: var(--ru-crema);
+    --pq-icono-halo: color-mix(in srgb, var(--ru-noche) 9%, transparent);
+    --pq-descripcion: color-mix(in srgb, var(--ru-noche) 78%, transparent);
+    --pq-acento: var(--ru-malva);
+    --pq-rayita: var(--ru-etiqueta);
+    --pq-circulo: color-mix(in srgb, var(--ru-malva-claro) 30%, transparent);
+    --pq-letra: color-mix(in srgb, var(--ru-malva) 13%, transparent);
+    --pq-forma: color-mix(in srgb, var(--ru-malva) 26%, transparent);
+    --pq-forma-linea: color-mix(in srgb, var(--ru-noche) 45%, transparent);
+
+    position: relative;
+    isolation: isolate;
+
+    /* Alto suficiente para la modelo completa (se apoya en el borde inferior) */
+    min-height: calc(var(--pq-modelo-alto) + 40px);
+
+    padding:
+        calc(var(--pq-fundido) + 8px)
+        var(--pq-izquierda)
+        clamp(40px, 4vw, 72px);
+
+    /* Nada genera scroll horizontal */
+    overflow: hidden;
+
+    background-color: var(--ru-fondo);
+
+    transition: background-color 0.4s ease;
+}
+
+:root[data-theme="dark"] .pq {
+    --pq-tarjeta-bg: color-mix(in srgb, var(--ru-noche) 72%, transparent);
+    --pq-tarjeta-borde: color-mix(in srgb, var(--ru-malva-claro) 20%, transparent);
+    --pq-tarjeta-sombra: 0 26px 54px -28px color-mix(in srgb, black 70%, transparent);
+    --pq-tarjeta-sombra-hover: 0 36px 70px -28px color-mix(in srgb, black 85%, transparent);
+    --pq-tarjeta-resalte: color-mix(in srgb, var(--ru-malva-claro) 55%, transparent);
+    --pq-icono-bg: var(--ru-malva-claro);
+    --pq-icono-tinta: var(--ru-noche);
+    --pq-icono-halo: color-mix(in srgb, var(--ru-malva-claro) 14%, transparent);
+    --pq-descripcion: var(--ru-texto-suave);
+    --pq-acento: var(--ru-malva-claro);
+    --pq-rayita: var(--ru-etiqueta);
+    --pq-circulo: color-mix(in srgb, var(--ru-malva) 20%, transparent);
+    --pq-letra: color-mix(in srgb, var(--ru-malva-claro) 9%, transparent);
+    --pq-forma: color-mix(in srgb, var(--ru-malva) 24%, transparent);
+    --pq-forma-linea: color-mix(in srgb, var(--ru-malva-claro) 40%, transparent);
+}
+
+/* Degradado superior: misma técnica que "Lo más vendido" (viene de una sección con ondas) */
+.pq::before {
+    content: '';
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 0;
+
+    height: var(--pq-fundido);
+
+    background: linear-gradient(to bottom, var(--ru-ondas-fondo), transparent);
+
+    pointer-events: none;
+}
+
+/* =========================================================
+   DECORACIÓN (detrás de todo, sin eventos de puntero)
+========================================================= */
+
+.pq-decoracion {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+
+    pointer-events: none;
+}
+
+/* Círculo grande detrás de la modelo */
+.pq-circulo {
+    position: absolute;
+    right: calc(var(--pq-izquierda) - var(--pq-modelo-ancho) * 0.18);
+    bottom: calc(var(--pq-modelo-alto) * 0.14);
+
+    width: calc(var(--pq-modelo-ancho) * 1.35);
+    aspect-ratio: 1;
+
+    border-radius: 50%;
+
+    background: var(--pq-circulo);
+}
+
+/* "R" gigante de la marca, muy tenue */
+.pq-letra {
+    position: absolute;
+    right: calc(var(--pq-izquierda) - var(--pq-modelo-ancho) * 0.32);
+    bottom: calc(var(--pq-modelo-alto) * 0.02);
+
+    color: var(--pq-letra);
+
+    font-family: var(--inicio-font-title);
+    font-size: calc(var(--pq-modelo-alto) * 1.05);
+    font-weight: 600;
+    line-height: 0.8;
+
+    user-select: none;
+}
+
+/* Forma en malva con línea curva fina (abajo a la izquierda) */
+.pq-forma {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+
+    width: clamp(200px, 24vw, 440px);
+    height: auto;
+}
+
+.pq-forma-circulo {
+    fill: var(--pq-forma);
+}
+
+.pq-forma-linea {
+    fill: none;
+    stroke: var(--pq-forma-linea);
+    stroke-width: 1.4;
+}
+
+/* Rayitas de destello: se dibujan y luego titilan suavemente */
+.pq-rayitas {
+    position: absolute;
+    z-index: 3;
+
+    width: clamp(36px, 3vw, 56px);
+    height: auto;
+
+    pointer-events: none;
+}
+
+.pq-rayitas path {
+    fill: none;
+    stroke: var(--pq-rayita);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+}
+
+.pq-rayitas.is-visible path {
+    animation:
+        ru-dibujar-linea 0.7s cubic-bezier(0.65, 0, 0.35, 1) forwards,
+        pq-titilar 3.6s ease-in-out 1.2s infinite;
+}
+
+.pq-rayitas.is-visible path:nth-child(2) {
+    animation-delay: 0.12s, 1.4s;
+}
+
+.pq-rayitas.is-visible path:nth-child(3) {
+    animation-delay: 0.24s, 1.6s;
+}
+
+@keyframes pq-titilar {
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.45;
+    }
+}
+
+/* Junto a la primera tarjeta */
+.pq-rayitas--tarjetas {
+    top: calc(-1 * clamp(34px, 2.8vw, 52px));
+    left: calc(-1 * clamp(34px, 2.8vw, 52px));
+}
+
+/* A la derecha de la cabeza de la modelo */
+.pq-rayitas--modelo {
+    right: calc(var(--pq-izquierda) + var(--pq-modelo-ancho) * 0.02);
+    bottom: calc(var(--pq-modelo-alto) * 0.8);
+
+    /* En espejo: la ráfaga sale hacia arriba a la derecha */
+    transform: scaleX(-1);
+}
+
+/* =========================================================
+   MODELO
+========================================================= */
+
+.pq-modelo {
+    position: absolute;
+    right: calc(var(--pq-izquierda) - var(--pq-modelo-ancho) * 0.04);
+    bottom: 0;
+    z-index: 1;
+
+    width: var(--pq-modelo-ancho);
+    height: var(--pq-modelo-alto);
+
+    pointer-events: none;
+
+    --retraso-revelar: 0.2s;
+}
+
+/* Completa y sin recortes */
+.pq-modelo-imagen {
+    width: 100%;
+    height: 100%;
+
+    display: block;
+
+    object-fit: contain;
+    object-position: 50% 100%;
+}
+
+/* =========================================================
+   CONTENIDO: texto arriba y tarjetas abajo
+========================================================= */
+
+.pq-contenido {
+    position: relative;
+    z-index: 2;
+
+    /* Texto arriba y tarjetas abajo, a la altura de las piernas de la modelo */
+    min-height: calc(var(--pq-modelo-alto) + 40px - var(--pq-fundido) - 8px - clamp(40px, 4vw, 72px));
+
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: clamp(40px, 4vw, 72px);
+}
+
+.pq-texto {
+    /* El texto nunca llega hasta la cara de la modelo */
+    max-width: min(860px, calc(100% - var(--pq-modelo-ancho) * 0.85));
+}
+
+/* Entrada escalonada (useRevelarAlScroll) */
+.pq-revelar--1 { --retraso-revelar: 0s; }
+.pq-revelar--2 { --retraso-revelar: 0.1s; }
+.pq-revelar--3 { --retraso-revelar: 0.35s; }
+.pq-revelar--4 { --retraso-revelar: 0.3s; }
+.pq-entrada--1 { --retraso-revelar: 0.4s; }
+.pq-entrada--2 { --retraso-revelar: 0.52s; }
+.pq-entrada--3 { --retraso-revelar: 0.64s; }
+.pq-entrada--4 { --retraso-revelar: 0.76s; }
+
+.pq .inicio-etiqueta {
+    gap: clamp(12px, 1vw, 18px);
+
+    font-size: clamp(12px, 0.75vw, 15px);
+}
+
+.pq .inicio-etiqueta::before {
+    width: clamp(28px, 2.4vw, 46px);
+}
+
+.pq-titulo {
+    margin: clamp(12px, 1vw, 18px) 0 0;
+
+    color: var(--ru-titulo);
+
+    font-family: var(--inicio-font-title);
+    font-size: clamp(2.3rem, 3.8vw, 4.75rem);
+    font-weight: 500;
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+}
+
+/* "diferentes" en cursiva (mismo patrón que "Moda urbana nacida en Medellín") */
+.pq-titulo-destacado {
+    /* inline-block para que su propio desplazamiento de entrada funcione */
+    display: inline-block;
+
+    padding-right: 0.08em;
+
+    background: var(--ru-titulo-cursiva);
+    -webkit-background-clip: text;
+    background-clip: text;
+
+    color: transparent;
+
+    font-style: italic;
+}
+
+.pq .pq-parrafo {
+    max-width: 46ch;
+
+    margin: clamp(14px, 1.2vw, 22px) 0 0;
+
+    color: var(--ru-texto-suave);
+
+    font-size: clamp(15px, 1.05vw, 19px);
+    line-height: 1.7;
+}
+
+/* =========================================================
+   TARJETAS
+========================================================= */
+
+/* La última tarjeta se superpone levemente sobre las piernas de la modelo */
+.pq-tarjetas-zona {
+    position: relative;
+
+    margin-right: calc(var(--pq-modelo-ancho) * 0.72);
+}
+
+.pq-tarjetas {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(14px, 1.4vw, 26px);
+
+    margin: 0;
+    padding: 0;
+
+    list-style: none;
+}
+
+.pq-entrada {
+    display: flex;
+}
+
+.pq-tarjeta {
+    position: relative;
+
+    width: 100%;
+
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+
+    padding: clamp(22px, 1.8vw, 32px);
+
+    border: 1px solid var(--pq-tarjeta-borde);
+    border-radius: clamp(22px, 1.8vw, 32px);
+
+    background: var(--pq-tarjeta-bg);
+
+    -webkit-backdrop-filter: blur(14px) saturate(130%);
+    backdrop-filter: blur(14px) saturate(130%);
+
+    box-shadow: var(--pq-tarjeta-sombra);
+
+    outline: none;
+
+    transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Resalte del hover/foco: borde azul noche y sombra más marcada (se anima su opacidad) */
+.pq-tarjeta::after {
+    content: '';
+
+    position: absolute;
+    inset: -1px;
+
+    border: 1.5px solid var(--pq-tarjeta-resalte);
+    border-radius: inherit;
+
+    box-shadow: var(--pq-tarjeta-sombra-hover);
+
+    opacity: 0;
+
+    transition: opacity 0.45s ease;
+
+    pointer-events: none;
+}
+
+/* Número de índice en serif cursiva (no es un botón) */
+.pq-numero {
+    position: absolute;
+    top: clamp(16px, 1.3vw, 24px);
+    right: clamp(18px, 1.5vw, 26px);
+
+    color: var(--pq-acento);
+
+    font-family: var(--inicio-font-title);
+    font-size: clamp(1.3rem, 1.6vw, 1.9rem);
+    font-style: italic;
+    line-height: 1;
+
+    opacity: 0.4;
+
+    transition:
+        opacity 0.4s ease,
+        transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Ícono en círculo azul noche con un halo suave detrás */
+.pq-icono {
+    position: relative;
+    isolation: isolate;
+
+    width: clamp(56px, 4.4vw, 76px);
+    height: clamp(56px, 4.4vw, 76px);
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    border-radius: 50%;
+
+    background: var(--pq-icono-bg);
+
+    color: var(--pq-icono-tinta);
+
+    box-shadow: 0 12px 24px -12px color-mix(in srgb, var(--ru-noche) 70%, transparent);
+
+    transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.pq-icono::before {
+    content: '';
+
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+
+    border-radius: 50%;
+
+    background: var(--pq-icono-halo);
+
+    transform: translate(26%, 4%) scale(1.06);
+}
+
+.pq-icono svg {
+    width: 42%;
+    height: 42%;
+
+    transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Más específico que ".inicio-seccion h3" */
+.pq .pq-tarjeta-titulo {
+    margin: clamp(18px, 1.6vw, 28px) 0 0;
+
+    color: var(--ru-titulo);
+
+    font-family: var(--inicio-font-title);
+    font-size: clamp(1.25rem, 1.45vw, 1.8rem);
+    font-weight: 600;
+    line-height: 1.15;
+}
+
+/* Línea corta degradada que se alarga en hover */
+.pq-tarjeta-linea {
+    display: block;
+
+    width: clamp(56px, 4.5vw, 84px);
+    height: 2px;
+
+    margin: clamp(10px, 0.9vw, 14px) 0;
+
+    border-radius: 2px;
+
+    background: linear-gradient(90deg, var(--pq-acento), transparent);
+
+    transform: scaleX(0.7);
+    transform-origin: left center;
+
+    transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.pq .pq-tarjeta-texto {
+    margin: 0 0 clamp(18px, 1.6vw, 26px);
+
+    color: var(--pq-descripcion);
+
+    font-size: clamp(14px, 0.95vw, 16.5px);
+    line-height: 1.6;
+}
+
+/* Destello de 4 puntas abajo a la derecha (no es un botón) */
+.pq-destello {
+    position: absolute;
+    right: clamp(18px, 1.5vw, 26px);
+    bottom: clamp(16px, 1.3vw, 22px);
+
+    width: clamp(16px, 1.2vw, 22px);
+    height: clamp(16px, 1.2vw, 22px);
+
+    fill: var(--pq-acento);
+
+    opacity: 0.55;
+
+    transition:
+        transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1),
+        opacity 0.4s ease;
+}
+
+/* --- Estado activo: hover (solo con puntero) y foco con teclado --- */
+
+.pq-tarjeta:focus-visible {
+    transform: translateY(-8px);
+}
+
+.pq-tarjeta:focus-visible::after {
+    opacity: 1;
+}
+
+.pq-tarjeta:focus-visible .pq-icono {
+    transform: scale(1.08);
+}
+
+.pq-tarjeta:focus-visible .pq-tarjeta-linea {
+    transform: scaleX(1.5);
+}
+
+.pq-tarjeta:focus-visible .pq-numero {
+    opacity: 0.9;
+    transform: translate(-4px, 3px);
+}
+
+.pq-tarjeta:focus-visible .pq-destello {
+    opacity: 1;
+    transform: rotate(90deg) scale(1.2);
+}
+
+.pq-tarjeta--latir:focus-visible .pq-icono svg { animation: pq-latir 0.7s ease; }
+.pq-tarjeta--rebotar:focus-visible .pq-icono svg { animation: pq-rebotar 0.7s ease; }
+.pq-tarjeta--girar:focus-visible .pq-icono svg { animation: pq-girar 0.8s ease; }
+.pq-tarjeta--inclinar:focus-visible .pq-icono svg { transform: rotate(-18deg); }
+
+@media (hover: hover) {
+    .pq-tarjeta:hover {
+        transform: translateY(-8px);
+    }
+
+    .pq-tarjeta:hover::after {
+        opacity: 1;
+    }
+
+    .pq-tarjeta:hover .pq-icono {
+        transform: scale(1.08);
+    }
+
+    .pq-tarjeta:hover .pq-tarjeta-linea {
+        transform: scaleX(1.5);
+    }
+
+    .pq-tarjeta:hover .pq-numero {
+        opacity: 0.9;
+        transform: translate(-4px, 3px);
+    }
+
+    .pq-tarjeta:hover .pq-destello {
+        opacity: 1;
+        transform: rotate(90deg) scale(1.2);
+    }
+
+    .pq-tarjeta--latir:hover .pq-icono svg { animation: pq-latir 0.7s ease; }
+    .pq-tarjeta--rebotar:hover .pq-icono svg { animation: pq-rebotar 0.7s ease; }
+    .pq-tarjeta--girar:hover .pq-icono svg { animation: pq-girar 0.8s ease; }
+    .pq-tarjeta--inclinar:hover .pq-icono svg { transform: rotate(-18deg); }
+}
+
+/* Corazón que late una vez */
+@keyframes pq-latir {
+    0%, 100% { transform: scale(1); }
+    25% { transform: scale(1.25); }
+    45% { transform: scale(0.95); }
+    65% { transform: scale(1.12); }
+}
+
+/* Escudo con un leve rebote */
+@keyframes pq-rebotar {
+    0%, 100% { transform: translateY(0); }
+    35% { transform: translateY(-5px); }
+    60% { transform: translateY(1px); }
+    80% { transform: translateY(-2px); }
+}
+
+/* Medalla que gira levemente */
+@keyframes pq-girar {
+    0%, 100% { transform: rotate(0); }
+    35% { transform: rotate(-16deg); }
+    70% { transform: rotate(10deg); }
+}
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+/* Laptop: tarjetas 2 × 2 a la izquierda y la modelo a la derecha (sin superponer) */
+@media (max-width: 1279px) {
+    .pq-tarjetas-zona {
+        margin-right: calc(var(--pq-modelo-ancho) + clamp(16px, 2vw, 32px));
+    }
+
+    .pq-tarjetas {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pq-texto {
+        max-width: calc(100% - var(--pq-modelo-ancho) - 16px);
+    }
+}
+
+/* Tablet y móvil: texto, modelo y tarjetas, uno debajo del otro */
+@media (max-width: 1023px) {
+    .pq {
+        --pq-modelo-alto: clamp(380px, 62vw, 560px);
+
+        min-height: 0;
+
+        display: flex;
+        flex-direction: column;
+        gap: clamp(24px, 4vw, 40px);
+
+        padding-right: var(--pq-margen);
+        padding-left: var(--pq-margen);
+    }
+
+    /* El contenido se reparte en el flujo de la sección para intercalar la modelo */
+    .pq-contenido {
+        display: contents;
+    }
+
+    .pq-texto {
+        position: relative;
+        z-index: 2;
+        order: 1;
+
+        max-width: none;
+    }
+
+    .pq-modelo {
+        position: relative;
+        right: auto;
+        order: 2;
+
+        align-self: center;
+    }
+
+    .pq-tarjetas-zona {
+        position: relative;
+        z-index: 2;
+        order: 3;
+
+        margin-right: 0;
+    }
+
+    /* Centrados detrás de la modelo (sin translate: lo usa la animación de entrada) */
+    .pq-circulo {
+        right: calc(50% - var(--pq-modelo-ancho) * 0.675);
+        bottom: auto;
+        top: calc(var(--pq-fundido) + 30%);
+    }
+
+    .pq-letra {
+        left: 0;
+        right: 0;
+        bottom: auto;
+        top: calc(var(--pq-fundido) + 22%);
+
+        font-size: calc(var(--pq-modelo-alto) * 0.95);
+        text-align: center;
+    }
+
+    .pq-rayitas--modelo {
+        display: none;
+    }
+}
+
+@media (max-width: 767px) {
+    .pq {
+        --pq-modelo-alto: clamp(380px, 112vw, 540px);
+    }
+
+    .pq-tarjetas {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* La "R" gigante se oculta en pantallas pequeñas */
+    .pq-letra {
+        display: none;
+    }
+
+    .pq-circulo {
+        right: 4%;
+
+        width: 92%;
+    }
+
+    .pq-rayitas--tarjetas {
+        top: -30px;
+        left: -8px;
+    }
+}
+
+/* Movimiento reducido: sin animaciones; las rayitas se ven completas */
+@media (prefers-reduced-motion: reduce) {
+    .pq-rayitas path {
+        stroke-dashoffset: 0;
+    }
+
+    .pq-tarjeta,
+    .pq-tarjeta::after,
+    .pq-icono,
+    .pq-icono svg,
+    .pq-numero,
+    .pq-destello,
+    .pq-tarjeta-linea {
+        transition: none;
+    }
+
+    .pq-icono svg {
+        animation: none !important;
+    }
+
+    .pq-tarjeta:hover,
+    .pq-tarjeta:focus-visible {
+        transform: none;
+    }
+}

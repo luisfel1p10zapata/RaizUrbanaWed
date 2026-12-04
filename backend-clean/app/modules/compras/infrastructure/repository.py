@@ -124,14 +124,11 @@ class CompraInMemoryRepository:
         },
     }
 
+    # Estados de una compra: Pendiente, Completada o Anulada.
     _ESTADOS_VALIDOS = {
         "Pendiente",
-        "Procesando",
         "Completada",
         "Anulada",
-        # Compatibilidad
-        "Aprobada",
-        "Recibida",
     }
 
     _ESTADOS_CON_INVENTARIO = {
@@ -153,7 +150,7 @@ class CompraInMemoryRepository:
             "proveedor_id": 1,
             "proveedor_nombre": "Textiles SA",
             "metodo_pago": "Transferencia",
-            "estado": "Aprobada",
+            "estado": "Completada",
             "tipo_compra": "Productos",
             "detalles": [
                 {
@@ -179,7 +176,7 @@ class CompraInMemoryRepository:
             "proveedor_id": 2,
             "proveedor_nombre": "Moda Global",
             "metodo_pago": "Tarjeta",
-            "estado": "Recibida",
+            "estado": "Completada",
             "tipo_compra": "Productos",
             "detalles": [
                 {
@@ -256,7 +253,7 @@ class CompraInMemoryRepository:
             )
 
         tipo = cabecera.get("tipo_compra", "Productos")
-        estado = cabecera.get("estado", "Pendiente")
+        estado = cabecera.get("estado") or "Pendiente"
 
         if tipo not in {"Productos", "Insumos"}:
             raise CompraInvalidaError(
@@ -439,6 +436,40 @@ class CompraInMemoryRepository:
         fecha_hasta: date | None = None,
         limite: int = 500,
         offset: int = 0,
+        metodo_pago: str | None = None,
+    ) -> list[dict[str, Any]]:
+        ordenado = self._filtrar(
+            buscar, proveedor_id, estado, fecha_desde, fecha_hasta, metodo_pago
+        )
+        return ordenado[offset : offset + limite]
+
+    def contar(
+        self,
+        buscar: str | None = None,
+        proveedor_id: int | None = None,
+        estado: str | None = None,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        metodo_pago: str | None = None,
+    ) -> int:
+        """Cuenta las compras que cumplen los filtros (para la paginación)."""
+        return len(
+            self._filtrar(buscar, proveedor_id, estado, fecha_desde, fecha_hasta, metodo_pago)
+        )
+
+    def listar_metodos_pago(self) -> list[str]:
+        """Métodos de pago que aparecen en las compras registradas."""
+        db_source = self.__dict__.get("_db", type(self)._db)
+        return sorted({c.get("metodo_pago") for c in db_source if c.get("metodo_pago")})
+
+    def _filtrar(
+        self,
+        buscar: str | None,
+        proveedor_id: int | None,
+        estado: str | None,
+        fecha_desde: date | None,
+        fecha_hasta: date | None,
+        metodo_pago: str | None,
     ) -> list[dict[str, Any]]:
         db_source = self.__dict__.get("_db", type(self)._db)
         resultado = copy.deepcopy(db_source)
@@ -446,6 +477,9 @@ class CompraInMemoryRepository:
             resultado = [c for c in resultado if c.get("proveedor_id") == proveedor_id]
         if estado:
             resultado = [c for c in resultado if c.get("estado", "").lower() == estado.lower()]
+        if metodo_pago:
+            mp = metodo_pago.strip().lower()
+            resultado = [c for c in resultado if c.get("metodo_pago", "").strip().lower() == mp]
         if fecha_desde:
             resultado = [c for c in resultado if c.get("fecha") and c.get("fecha") >= fecha_desde]
         if fecha_hasta:
@@ -458,8 +492,7 @@ class CompraInMemoryRepository:
                 or b in str(c.get("id", ""))
                 or b in c.get("metodo_pago", "").lower()
             ]
-        ordenado = sorted(resultado, key=lambda compra: compra["id"], reverse=True)
-        return ordenado[offset : offset + limite]
+        return sorted(resultado, key=lambda compra: compra["id"], reverse=True)
 
     def obtener_metricas(self) -> dict[str, Any]:
         db_source = self.__dict__.get("_db", type(self)._db)
@@ -472,7 +505,7 @@ class CompraInMemoryRepository:
         promedio = (monto_total / len(compras_activas)) if compras_activas else 0.0
         por_estado = {}
         for c in db_source:
-            est = c.get("estado", "Pendiente")
+            est = c.get("estado", "Completada")
             por_estado[est] = por_estado.get(est, 0) + 1
         return {
             "total_compras": total_compras,
@@ -767,18 +800,16 @@ class CompraPostgresRepository:
 
     ESTADOS_ID_MAP = {
         "pendiente": 2,
-        "procesando": 3,
         "completada": 4,
-        "aprobada": 3,
         "recibida": 4,
     }
 
+    # Estados de una compra: Pendiente, Completada o Anulada.
     _ESTADOS_PERMITIDOS_COMPRAS = {
         "pendiente": "Pendiente",
-        "procesando": "Procesando",
         "completada": "Completada",
         "anulada": "Anulada",
-        "aprobada": "Procesando",
+        # Sinónimo histórico
         "recibida": "Completada",
     }
 
@@ -798,7 +829,7 @@ class CompraPostgresRepository:
             if opcional:
                 return None
             raise CompraInvalidaError(
-                "El estado 'Registrada' no está permitido en compras. Utiliza Pendiente, Procesando, Completada o Anulada."
+                "El estado 'Registrada' no está permitido en compras. Los estados permitidos son Pendiente, Completada y Anulada."
             )
 
         if s.isdigit():
@@ -809,7 +840,7 @@ class CompraPostgresRepository:
                     SELECT id_estado_comp
                     FROM tb_estado_comp
                     WHERE id_estado_comp = %s
-                      AND LOWER(BTRIM(nombre)) IN ('pendiente', 'procesando', 'completada', 'anulada')
+                      AND LOWER(BTRIM(nombre)) IN ('pendiente', 'completada', 'anulada')
                     LIMIT 1;
                     """,
                     (val,),
@@ -820,7 +851,7 @@ class CompraPostgresRepository:
                 if opcional:
                     return None
                 raise CompraInvalidaError("Estado de compra inválido.")
-            if val in (2, 3, 4):
+            if val in (2, 4):
                 return val
             return None if opcional else 2
 
@@ -829,7 +860,7 @@ class CompraPostgresRepository:
             if opcional:
                 return None
             raise CompraInvalidaError(
-                f"El estado '{estado_str}' no es válido. Estados permitidos: Pendiente, Procesando, Completada, Anulada."
+                f"El estado '{estado_str}' no es válido. Los estados permitidos son Pendiente, Completada y Anulada."
             )
 
         if cursor is not None:
@@ -1140,6 +1171,67 @@ class CompraPostgresRepository:
             self._mapear_error(error)
             raise
 
+    # Filtros compartidos por el listado y el conteo de compras.
+    # Se usan parámetros con nombre para no repetir valores en la consulta.
+    _SQL_FROM_FILTROS = """
+        FROM tb_compras c
+        JOIN tb_proveedores prov ON c.id_proveedor = prov.id_proveedor
+        JOIN tb_metodo_pago mp ON c.id_metodo_pago = mp.id_metodo_pago
+        JOIN tb_estado_comp ec ON c.id_estado_comp = ec.id_estado_comp
+        WHERE
+            (%(proveedor_id)s::int IS NULL OR c.id_proveedor = %(proveedor_id)s::int)
+            AND (%(id_estado)s::int IS NULL OR c.id_estado_comp = %(id_estado)s::int)
+            AND (
+                %(metodo_pago)s::text IS NULL
+                OR LOWER(BTRIM(mp.nombre)) = LOWER(BTRIM(%(metodo_pago)s::text))
+            )
+            AND (%(fecha_desde)s::date IS NULL OR c.fecha >= %(fecha_desde)s::date)
+            AND (%(fecha_hasta)s::date IS NULL OR c.fecha <= %(fecha_hasta)s::date)
+            AND (
+                %(buscar)s::text IS NULL
+                OR c.id_compra::text ILIKE '%%' || %(buscar)s::text || '%%'
+                OR prov.nombre ILIKE '%%' || %(buscar)s::text || '%%'
+                OR ec.nombre ILIKE '%%' || %(buscar)s::text || '%%'
+                OR mp.nombre ILIKE '%%' || %(buscar)s::text || '%%'
+                OR c.fecha::text ILIKE '%%' || %(buscar)s::text || '%%'
+                OR c.total::text ILIKE '%%' || %(buscar)s::text || '%%'
+                OR EXISTS (
+                    SELECT 1
+                    FROM tb_det_compras dcb
+                    LEFT JOIN tb_insumos insb ON dcb.id_insumo = insb.id_insumo
+                    LEFT JOIN tb_producto_variante pvb ON dcb.id_producto_vari = pvb.id_producto_vari
+                    LEFT JOIN tb_productos prodb ON pvb.id_producto = prodb.id_producto
+                    WHERE dcb.id_compra = c.id_compra
+                      AND COALESCE(insb.nombre, prodb.nombre, '') ILIKE '%%' || %(buscar)s::text || '%%'
+                )
+            )
+    """
+
+    def _parametros_filtro(
+        self,
+        cursor,
+        buscar: str | None,
+        proveedor_id: int | None,
+        estado: str | None,
+        fecha_desde: date | None,
+        fecha_hasta: date | None,
+        metodo_pago: str | None,
+    ) -> dict[str, Any] | None:
+        """Prepara los parámetros de filtro. Retorna None si el estado pedido no existe."""
+        id_estado = None
+        if estado:
+            id_estado = self._resolver_id_estado(estado, cursor=cursor, opcional=True)
+            if id_estado is None:
+                return None
+        return {
+            "buscar": buscar.strip() if buscar and buscar.strip() else None,
+            "proveedor_id": proveedor_id,
+            "id_estado": id_estado,
+            "metodo_pago": metodo_pago.strip() if metodo_pago and metodo_pago.strip() else None,
+            "fecha_desde": fecha_desde,
+            "fecha_hasta": fecha_hasta,
+        }
+
     def listar(
         self,
         buscar: str | None = None,
@@ -1149,21 +1241,20 @@ class CompraPostgresRepository:
         fecha_hasta: date | None = None,
         limite: int = 500,
         offset: int = 0,
+        metodo_pago: str | None = None,
     ) -> list[dict[str, Any]]:
         """Lista compras en una sola consulta plana con JOINs y agrupación JSON (sin N+1)."""
-        p_buscar = buscar.strip() if buscar and buscar.strip() else None
-
         try:
             with get_connection() as conn:
                 with conn.cursor() as cursor:
-                    id_estado = None
-                    if estado:
-                        id_estado = self._resolver_id_estado(estado, cursor=cursor, opcional=True)
-                        if id_estado is None:
-                            return []
+                    params = self._parametros_filtro(
+                        cursor, buscar, proveedor_id, estado, fecha_desde, fecha_hasta, metodo_pago
+                    )
+                    if params is None:
+                        return []
                     try:
                         cursor.execute(
-                            """
+                            f"""
                             WITH compras_filtradas AS (
                                 SELECT
                                     c.id_compra,
@@ -1173,23 +1264,9 @@ class CompraPostgresRepository:
                                     mp.nombre AS metodo_pago,
                                     ec.nombre AS estado_compra,
                                     c.total
-                                FROM tb_compras c
-                                JOIN tb_proveedores prov ON c.id_proveedor = prov.id_proveedor
-                                JOIN tb_metodo_pago mp ON c.id_metodo_pago = mp.id_metodo_pago
-                                JOIN tb_estado_comp ec ON c.id_estado_comp = ec.id_estado_comp
-                                WHERE
-                                    (%s::int IS NULL OR c.id_proveedor = %s::int)
-                                    AND (%s::int IS NULL OR c.id_estado_comp = %s::int)
-                                    AND (%s::date IS NULL OR c.fecha >= %s::date)
-                                    AND (%s::date IS NULL OR c.fecha <= %s::date)
-                                    AND (
-                                        %s::text IS NULL
-                                        OR c.id_compra::text ILIKE '%%' || %s::text || '%%'
-                                        OR prov.nombre ILIKE '%%' || %s::text || '%%'
-                                        OR ec.nombre ILIKE '%%' || %s::text || '%%'
-                                    )
+                                {self._SQL_FROM_FILTROS}
                                 ORDER BY c.id_compra DESC
-                                LIMIT %s OFFSET %s
+                                LIMIT %(limite)s OFFSET %(offset)s
                             ),
                             detalles_agrupados AS (
                                 SELECT
@@ -1234,19 +1311,17 @@ class CompraPostgresRepository:
                             LEFT JOIN detalles_agrupados da ON da.id_compra = cf.id_compra
                             ORDER BY cf.id_compra DESC;
                             """,
-                            (
-                                proveedor_id, proveedor_id,
-                                id_estado, id_estado,
-                                fecha_desde, fecha_desde,
-                                fecha_hasta, fecha_hasta,
-                                p_buscar, p_buscar, p_buscar, p_buscar,
-                                limite, offset,
-                            ),
+                            {**params, "limite": limite, "offset": offset},
                         )
                         filas = cursor.fetchall()
                         return [self._formatear_compra(f[0]) for f in filas if f and f[0]]
                     except psycopg.Error:
                         conn.rollback()
+                        if metodo_pago:
+                            # El procedimiento antiguo no filtra por método de pago.
+                            raise
+                        p_buscar = params["buscar"]
+                        id_estado = params["id_estado"]
                         cursor.execute(
                             """
                             SELECT sp_obtener_compra(c.id_compra)
@@ -1273,6 +1348,50 @@ class CompraPostgresRepository:
                         )
                         filas = cursor.fetchall()
                         return [self._formatear_compra(f[0]) for f in filas if f and f[0]]
+        except psycopg.Error as error:
+            self._mapear_error(error)
+            raise
+
+    def contar(
+        self,
+        buscar: str | None = None,
+        proveedor_id: int | None = None,
+        estado: str | None = None,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        metodo_pago: str | None = None,
+    ) -> int:
+        """Cuenta las compras que cumplen los filtros (para la paginación)."""
+        try:
+            with get_connection() as conn:
+                with conn.cursor() as cursor:
+                    params = self._parametros_filtro(
+                        cursor, buscar, proveedor_id, estado, fecha_desde, fecha_hasta, metodo_pago
+                    )
+                    if params is None:
+                        return 0
+                    cursor.execute(f"SELECT COUNT(*) {self._SQL_FROM_FILTROS};", params)
+                    fila = cursor.fetchone()
+                    return int(fila[0]) if fila else 0
+        except psycopg.Error as error:
+            self._mapear_error(error)
+            raise
+
+    def listar_metodos_pago(self) -> list[str]:
+        """Métodos de pago que aparecen en las compras registradas (no depende del módulo eliminado)."""
+        try:
+            with get_connection() as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        SELECT DISTINCT BTRIM(mp.nombre) AS nombre
+                        FROM tb_compras c
+                        JOIN tb_metodo_pago mp ON mp.id_metodo_pago = c.id_metodo_pago
+                        WHERE mp.nombre IS NOT NULL AND BTRIM(mp.nombre) <> ''
+                        ORDER BY 1;
+                        """
+                    )
+                    return [str(f[0]) for f in cursor.fetchall() if f and f[0]]
         except psycopg.Error as error:
             self._mapear_error(error)
             raise
@@ -1516,7 +1635,7 @@ class CompraPostgresRepository:
             )
         if estado_norm == "registrada":
             raise CompraInvalidaError(
-                "El estado 'Registrada' no está permitido en compras. Utiliza Pendiente, Procesando, Completada o Anulada."
+                "El estado 'Registrada' no está permitido en compras. Los estados permitidos son Pendiente, Completada y Anulada."
             )
 
         try:

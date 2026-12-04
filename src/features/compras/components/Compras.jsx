@@ -15,13 +15,16 @@ import {
 
 import { Icons } from '../../../components/ui/Icons';
 import AppAlert from '../../../components/ui/AppAlert';
+import ConfirmModal from '../../../components/ui/ConfirmModal';
 import KpiGlobal from '../../../components/ui/KpiGlobal';
 import FiltrarBuscarGlobal from '../../../components/ui/FiltrarBuscarGlobal';
 import TableGlobal from '../../../components/ui/TableGlobal';
 import '../../ventas/styles/Ventas.css';
 import './Compras.css';
 import {
-  obtenerCompras,
+  obtenerComprasPaginado,
+  obtenerMetricasCompras,
+  obtenerMetodosPagoCompras,
   registrarCompra,
   actualizarCompra,
   cambiarEstadoCompra,
@@ -36,19 +39,39 @@ import {
 import { obtenerCategorias } from '../../control-de-existencias/services/categoriaService';
 import { apiRequest } from '../../../utils/apiClient';
 
+// Estados de una compra: nace Pendiente y luego pasa a Completada o Anulada.
 const statuses = [
   'Pendiente',
-  'Procesando',
   'Completada',
   'Anulada',
 ];
 
+// Completada y Anulada son estados finales: no se editan ni cambian de estado.
+// "Procesando" solo existe en registros históricos y se trata como Pendiente.
 const TRANSICIONES_PERMITIDAS = {
-  Pendiente: ['Procesando', 'Completada', 'Anulada'],
+  Pendiente: ['Completada', 'Anulada'],
   Procesando: ['Pendiente', 'Completada', 'Anulada'],
-  Completada: ['Anulada'],
+  Completada: [],
   Anulada: [],
 };
+
+const ESTADOS_FINALES = ['Completada', 'Anulada'];
+
+const esEstadoFinal = (estado) => ESTADOS_FINALES.includes(estado);
+
+// Explica el efecto de cada cambio de estado antes de confirmarlo
+const mensajeCambioEstado = (nuevoEstado) => {
+  if (nuevoEstado === 'Completada') {
+    return 'La compra pasará a "Completada": se sumarán al inventario las cantidades de sus productos o insumos (una sola vez) y ya no se podrá editar ni cambiar de estado.';
+  }
+  if (nuevoEstado === 'Anulada') {
+    return 'La compra pasará a "Anulada": el inventario no se modificará, se conservará el registro y ya no se podrá editar ni cambiar de estado.';
+  }
+  return 'La compra quedará en "Pendiente". El inventario no se modificará.';
+};
+
+// Retraso para no consultar el backend en cada tecla del buscador
+const RETRASO_BUSQUEDA_MS = 350;
 
 const esTransicionPermitida = (estadoActual, nuevoEstado) => {
   if (!estadoActual || !nuevoEstado) return false;
@@ -85,9 +108,6 @@ const formatDate = (date) => {
 const tieneContenido = (value) =>
   typeof value === 'string' && value.trim().length > 0;
 
-const esOpcionValida = (value, options) =>
-  options.includes(value);
-
 const esNumeroValido = (value, min = 0) =>
   value !== '' &&
   value !== null &&
@@ -117,13 +137,13 @@ const totalPurchase = (purchase) => {
 };
 
 function statusClass(status) {
+  // Ámbar para Pendiente, verde para Completada y rojo suave para Anulada
   const classes = {
     Pendiente: 'pending',
-    Procesando: 'processing',
     Completada: 'received',
     Anulada: 'annulled',
-    // Compatibilidad hacia atrás
-    Aprobada: 'processing',
+    // Compatibilidad con registros históricos
+    Procesando: 'processing',
     Recibida: 'received',
   };
 
@@ -993,13 +1013,8 @@ function PurchaseForm({
       date: fechaHoyColombia,
       provider: listaProveedores[0] || '',
       payment: listaMetodosPago[0] || '',
-      status: 'Pendiente',
       products: [],
     }),
-    status:
-      initialValue?.status && statuses.includes(initialValue.status)
-        ? initialValue.status
-        : 'Pendiente',
     products: Array.isArray(initialValue?.products)
       ? initialValue.products.map((item) => {
           const esInsumo = item.itemType === 'Insumo';
@@ -1077,6 +1092,12 @@ function PurchaseForm({
     paginaActualElementos * ELEMENTOS_POR_PAGINA
   );
   const [intentoGuardar, setIntentoGuardar] = useState(false);
+  // Datos pendientes de confirmar cuando la edición cambia el estado
+  const [confirmacionEstado, setConfirmacionEstado] = useState(null);
+  const estadoOriginal = initialValue?.status || 'Pendiente';
+  const opcionesEstadoEdicion = initialValue
+    ? [estadoOriginal, ...(TRANSICIONES_PERMITIDAS[estadoOriginal] || [])]
+    : [];
   const [alertaFormulario, setAlertaFormulario] = useState(null);
   const alertaFormIdRef = useRef(0);
   const avisarFormulario = useCallback((message) => {
@@ -1288,16 +1309,6 @@ function PurchaseForm({
       return;
     }
 
-    if (!esOpcionValida(form.status, statuses)) {
-      avisarFormulario('Selecciona un estado válido.');
-      return;
-    }
-
-    if (!initialValue && form.status === 'Anulada') {
-      avisarFormulario('No se permite registrar directamente una compra en estado Anulada.');
-      return;
-    }
-
     if (!Array.isArray(form.products) || form.products.length === 0) {
       avisarFormulario('Agrega al menos un producto o insumo.');
       return;
@@ -1320,7 +1331,7 @@ function PurchaseForm({
       return;
     }
 
-    onSave({
+    const datosGuardar = {
       ...form,
       provider: providerSeleccionado,
       payment: paymentSeleccionado,
@@ -1343,7 +1354,15 @@ function PurchaseForm({
           unitPrice: Number(item.unitPrice),
         };
       }),
-    });
+    };
+
+    // Al editar, si cambia el estado se pide confirmación antes de guardar
+    if (initialValue && form.status && form.status !== estadoOriginal) {
+      setConfirmacionEstado(datosGuardar);
+      return;
+    }
+
+    onSave(datosGuardar);
   };
 
   const total = form.products.reduce(
@@ -1385,7 +1404,7 @@ function PurchaseForm({
             <span>INFORMACIÓN GENERAL</span>
           </div>
 
-          <div className="form-grid form-grid-2">
+          <div className={`form-grid ${initialValue ? 'form-grid-2' : 'form-grid-3'}`}>
             <label>
               <span>FECHA</span>
 
@@ -1464,25 +1483,33 @@ function PurchaseForm({
               </select>
             </label>
 
-            <label>
-              <span>ESTADO</span>
+            {/* El estado solo se elige al editar; al registrar siempre queda Pendiente */}
+            {initialValue && (
+              <label>
+                <span>ESTADO</span>
 
-              <select
-                value={form.status}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    status: event.target.value,
-                  }))
-                }
-              >
-                {statuses.filter((status) => status !== 'Anulada').map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <select
+                  value={form.status || estadoOriginal}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      status: event.target.value,
+                    }))
+                  }
+                >
+                  {opcionesEstadoEdicion.map((status) => (
+                    <option key={status} value={status}>
+                      {status === estadoOriginal ? `${status} (actual)` : status}
+                    </option>
+                  ))}
+                </select>
+                {form.status && form.status !== estadoOriginal && (
+                  <small className="compras-estado-ayuda">
+                    {mensajeCambioEstado(form.status)}
+                  </small>
+                )}
+              </label>
+            )}
           </div>
         </section>
 
@@ -1525,21 +1552,17 @@ function PurchaseForm({
             </div>
 
             <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: 14,
-              }}
+              className="compras-tipo-grid"
+              role="group"
+              aria-label="Tipo de compra"
             >
               {[
                 {
                   type: 'Productos',
-                  icon: '',
                   description: 'Prendas y artículos terminados',
                 },
                 {
                   type: 'Insumos',
-                  icon: '',
                   description: 'Materiales y suministros',
                 },
               ].map((option) => {
@@ -1549,6 +1572,8 @@ function PurchaseForm({
                   <button
                     key={option.type}
                     type="button"
+                    aria-pressed={selected}
+                    className={`compras-tipo-card${selected ? ' is-selected' : ''}`}
                     onClick={() => {
                       if (form.products.length > 0 && option.type !== purchaseType) {
                         avisarFormulario('Retira los elementos agregados antes de cambiar el tipo de compra.');
@@ -1561,63 +1586,13 @@ function PurchaseForm({
                         resetSupplyDraft();
                       }
                     }}
-                    aria-pressed={selected}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 14,
-                      padding: 18,
-                      textAlign: 'left',
-                      borderRadius: 15,
-                      cursor: 'pointer',
-                      color: 'var(--ink)',
-                      border: selected
-                        ? '1px solid var(--dark)'
-                        : '1px solid var(--border)',
-                      background: selected
-                        ? 'var(--soft-bg)'
-                        : 'var(--panel)',
-                      boxShadow: selected
-                        ? '0 8px 22px rgba(0, 0, 0, 0.20)'
-                        : 'none',
-                      transition: 'all 0.2s ease',
-                    }}
                   >
-                    <span
-                      style={{
-                        display: 'grid',
-                        placeItems: 'center',
-                        width: 48,
-                        height: 48,
-                        flexShrink: 0,
-                        borderRadius: 13,
-                        background: 'var(--soft-bg)',
-                        fontSize: 23,
-                      }}
-                    >
-                      {option.icon}
+                    <span className="compras-tipo-card-texto">
+                      <strong>{option.type}</strong>
+                      <small>{option.description}</small>
                     </span>
-
-                    <span>
-                      <strong
-                        style={{
-                          display: 'block',
-                          fontSize: 15,
-                          marginBottom: 5,
-                        }}
-                      >
-                        {option.type}
-                      </strong>
-
-                      <small
-                        style={{
-                          display: 'block',
-                          color: 'var(--muted)',
-                          lineHeight: 1.4,
-                        }}
-                      >
-                        {option.description}
-                      </small>
+                    <span className="compras-tipo-card-check" aria-hidden="true">
+                      <CheckCircle2 size={18} />
                     </span>
                   </button>
                 );
@@ -1815,6 +1790,23 @@ function PurchaseForm({
             : (initialValue ? 'Guardar cambios' : 'Registrar compra')}
         </button>
       </div>
+
+      {confirmacionEstado && (
+        <ConfirmModal
+          title={`¿Guardar y cambiar el estado a "${confirmacionEstado.status}"?`}
+          message={mensajeCambioEstado(confirmacionEstado.status)}
+          confirmText={confirmacionEstado.status === 'Anulada' ? 'Sí, anular' : 'Sí, guardar'}
+          cancelText="Volver"
+          confirmVariant={confirmacionEstado.status === 'Anulada' ? 'destructive' : 'primary'}
+          icon={confirmacionEstado.status === 'Anulada' ? <Icons.Ban width={22} height={22} /> : <CheckCircle2 size={24} />}
+          onClose={() => setConfirmacionEstado(null)}
+          onConfirm={() => {
+            const datos = confirmacionEstado;
+            setConfirmacionEstado(null);
+            onSave(datos);
+          }}
+        />
+      )}
     </Modal>
   );
 }
@@ -1849,13 +1841,24 @@ export default function Compras() {
     productos: [],
   });
   const [loadingCatalogos, setLoadingCatalogos] = useState(true);
-  const [loadingCompras, setLoadingCompras] = useState(true);
   const [savingCompras, setSavingCompras] = useState(false);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  // Filtros del listado (se aplican en el backend)
+  const [busquedaAplicada, setBusquedaAplicada] = useState('');
+  const [filtroEstado, setFiltroEstado] = useState('');
+  const [filtroMetodoPago, setFiltroMetodoPago] = useState('');
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
+  const [metodosPagoFiltro, setMetodosPagoFiltro] = useState([]);
+  const [totalRegistros, setTotalRegistros] = useState(0);
+  const [metricas, setMetricas] = useState(null);
+  const [recargaClave, setRecargaClave] = useState(0);
+  const [claveCargada, setClaveCargada] = useState(null);
   const [modal, setModal] = useState(null);
   const [selectedPurchase, setSelectedPurchase] = useState(null);
   const [pendingStatus, setPendingStatus] = useState('');
+  const [confirmandoEstado, setConfirmandoEstado] = useState(false);
   const [alerta, setAlerta] = useState(null);
   const notificar = useCallback((type, message) => {
     alertaIdRef.current += 1;
@@ -2010,72 +2013,122 @@ export default function Compras() {
     return promesa;
   }, []);
 
+  // Precarga de catálogos para los formularios
   useEffect(() => {
+    cargarRecursos(false);
+  }, [cargarRecursos]);
+
+  // El buscador espera un momento antes de consultar el backend
+  useEffect(() => {
+    const id = setTimeout(() => setBusquedaAplicada(search.trim()), RETRASO_BUSQUEDA_MS);
+    return () => clearTimeout(id);
+  }, [search]);
+
+  const errorFechas =
+    fechaDesde && fechaHasta && fechaDesde > fechaHasta
+      ? 'La fecha "Desde" no puede ser posterior a la fecha "Hasta".'
+      : '';
+
+  // Clave que identifica la consulta actual; si cambia, la tabla está cargando
+  const claveConsulta = JSON.stringify([
+    busquedaAplicada,
+    filtroEstado,
+    filtroMetodoPago,
+    fechaDesde,
+    fechaHasta,
+    page,
+    pageSize,
+    recargaClave,
+  ]);
+  const loadingCompras = !errorFechas && claveCargada !== claveConsulta;
+
+  // Listado paginado con filtros combinados (se resuelve en el backend)
+  useEffect(() => {
+    if (errorFechas) return undefined;
     let activo = true;
-    const inicializar = async () => {
-      try {
-        const [resCompras] = await Promise.allSettled([
-          obtenerCompras(),
-          cargarRecursos(false),
-        ]);
+
+    obtenerComprasPaginado({
+      buscar: busquedaAplicada,
+      estado: filtroEstado,
+      metodoPago: filtroMetodoPago,
+      fechaDesde,
+      fechaHasta,
+      page,
+      pageSize,
+    })
+      .then((respuesta) => {
         if (!activo) return;
-        if (resCompras.status === 'fulfilled') {
-          setPurchases(comprasDesdeBackend(Array.isArray(resCompras.value) ? resCompras.value : []));
-        } else {
-          console.error('Error cargando compras:', resCompras.reason);
-          notificar('error', `No se pudieron cargar las compras: ${resCompras.reason?.message || 'Error de conexión'}`);
-        }
-      } finally {
-        if (activo) setLoadingCompras(false);
-      }
-    };
-    inicializar();
+        setPurchases(comprasDesdeBackend(respuesta.items));
+        setTotalRegistros(respuesta.total);
+        // Si la página pedida ya no existe (por ejemplo, tras filtrar), ir a la última válida
+        if (respuesta.page !== page) setPage(respuesta.page);
+      })
+      .catch((error) => {
+        if (!activo) return;
+        console.error('Error cargando compras:', error);
+        notificar('error', `No se pudieron cargar las compras: ${error?.message || 'Error de conexión'}`);
+      })
+      .finally(() => {
+        if (activo) setClaveCargada(claveConsulta);
+      });
+
     return () => {
       activo = false;
     };
-  }, [cargarRecursos, notificar]);
+  }, [
+    busquedaAplicada,
+    filtroEstado,
+    filtroMetodoPago,
+    fechaDesde,
+    fechaHasta,
+    page,
+    pageSize,
+    recargaClave,
+    errorFechas,
+    claveConsulta,
+    notificar,
+  ]);
 
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return purchases;
+  // Métricas de los KPI y métodos de pago usados en las compras (para el filtro)
+  useEffect(() => {
+    let activo = true;
+    Promise.allSettled([obtenerMetricasCompras(), obtenerMetodosPagoCompras()]).then(
+      ([resMetricas, resMetodos]) => {
+        if (!activo) return;
+        if (resMetricas.status === 'fulfilled') setMetricas(resMetricas.value);
+        if (resMetodos.status === 'fulfilled' && Array.isArray(resMetodos.value)) {
+          setMetodosPagoFiltro(resMetodos.value);
+        }
+      }
+    );
+    return () => {
+      activo = false;
+    };
+  }, [recargaClave]);
 
-    return purchases.filter((purchase) => {
-      const number = String(purchase.number ?? '').toLowerCase();
-      const id = String(purchase.id ?? '').toLowerCase();
-      const provider = String(purchase.provider ?? '').toLowerCase();
-      const payment = String(purchase.payment ?? '').toLowerCase();
-      const status = String(purchase.status ?? '').toLowerCase();
-      const date = String(purchase.date ?? '').toLowerCase();
-      const totalVal = totalPurchase(purchase);
-      const totalStr = `${totalVal} ${money(totalVal)}`.toLowerCase();
+  const recargarListado = useCallback(() => {
+    setRecargaClave((actual) => actual + 1);
+  }, []);
 
-      const productNames = purchase.products
-        .map((product) =>
-          String(product?.product ?? '').toLowerCase()
-        )
-        .join(' ');
+  const hayFiltrosActivos = Boolean(
+    search.trim() || filtroEstado || filtroMetodoPago || fechaDesde || fechaHasta
+  );
 
-      return (
-        number.includes(term) ||
-        `#${number}`.includes(term) ||
-        id.includes(term) ||
-        provider.includes(term) ||
-        payment.includes(term) ||
-        status.includes(term) ||
-        date.includes(term) ||
-        totalStr.includes(term) ||
-        productNames.includes(term)
-      );
-    });
-  }, [purchases, search]);
+  const limpiarFiltros = () => {
+    setSearch('');
+    setBusquedaAplicada('');
+    setFiltroEstado('');
+    setFiltroMetodoPago('');
+    setFechaDesde('');
+    setFechaHasta('');
+    setPage(1);
+  };
 
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const pageCount = Math.max(1, Math.ceil(totalRegistros / pageSize));
   const safePage = Math.min(Math.max(1, page), pageCount);
 
-  const visible = useMemo(
-    () => filtered.slice((safePage - 1) * pageSize, safePage * pageSize),
-    [filtered, safePage, pageSize]
-  );
+  // El backend ya entrega solo los registros de la página actual
+  const visible = errorFechas ? [] : purchases;
 
   // Índices O(1) para enriquecer la vista de detalle sin recorridos lineales
   const { productosById, productosByNombre, insumosById, insumosByNombre } = useMemo(() => {
@@ -2180,24 +2233,16 @@ export default function Compras() {
     }
   }, [loadingCompras, visible.length, recalcularFilas]);
 
-  const stats = useMemo(() => ({
-    count: purchases.length,
-    total: purchases.reduce(
-      (sum, purchase) =>
-        purchase.status === 'Anulada' ? sum : sum + totalPurchase(purchase),
-      0
-    ),
-    pending: purchases.filter(
-      (purchase) =>
-        purchase.status === 'Pendiente' ||
-        purchase.status === 'Procesando'
-    ).length,
-    received: purchases.filter(
-      (purchase) =>
-        purchase.status === 'Completada' ||
-        purchase.status === 'Recibida'
-    ).length,
-  }), [purchases]);
+  // KPI calculados en el backend sobre todas las compras (no solo la página visible)
+  const stats = useMemo(() => {
+    const porEstado = metricas?.porEstado || {};
+    return {
+      count: Number(metricas?.totalCompras ?? 0),
+      total: Number(metricas?.montoTotal ?? 0),
+      received: Number(porEstado.Completada ?? 0),
+      annulled: Number(porEstado.Anulada ?? 0),
+    };
+  }, [metricas]);
 
   const validarFechaDeRegistro = (data) => {
     const errorFecha = errorFechaCompra(data.date);
@@ -2212,10 +2257,9 @@ export default function Compras() {
       validarFechaDeRegistro(data);
       const datos = compraParaBackend(data);
       setSavingCompras(true);
-      const creada = await registrarCompra(datos);
-      const nuevaCompra = compraDesdeBackend(creada);
-      setPurchases((prev) => [nuevaCompra, ...prev.filter((p) => p.backendId !== nuevaCompra.backendId)]);
+      await registrarCompra(datos);
       setPage(1);
+      recargarListado();
       setModal(null);
       notificar('success', 'Compra registrada correctamente.');
     } catch (error) {
@@ -2228,8 +2272,8 @@ export default function Compras() {
 
   const updatePurchase = async (data) => {
     if (!selectedPurchase || savingCompras) return;
-    if (['Completada', 'Anulada'].includes(selectedPurchase.status)) {
-      notificar('warning', `No se pueden modificar los ítems de una compra ${selectedPurchase.status.toLowerCase()}.`);
+    if (esEstadoFinal(selectedPurchase.status)) {
+      notificar('warning', `La compra está ${selectedPurchase.status} y ya no se puede editar.`);
       return;
     }
     try {
@@ -2241,9 +2285,15 @@ export default function Compras() {
       setPurchases((prev) =>
         prev.map((p) => (p.backendId === actualizada.backendId ? actualizada : p))
       );
+      recargarListado();
       setSelectedPurchase(null);
       setModal(null);
-      notificar('success', 'Compra actualizada correctamente.');
+      notificar(
+        'success',
+        actualizada.status !== selectedPurchase.status
+          ? `Compra #${actualizada.number} actualizada y marcada como ${actualizada.status}.`
+          : 'Compra actualizada correctamente.'
+      );
     } catch (error) {
       console.error('Error actualizando compra:', error);
       notificar('error', error.message || 'No se pudo actualizar la compra.');
@@ -2254,9 +2304,7 @@ export default function Compras() {
 
   const openStatusModal = (purchase) => {
     setSelectedPurchase(purchase);
-    if (purchase.status === 'Anulada') {
-      notificar('warning', `La compra #${purchase.number} está anulada y no puede cambiar de estado.`);
-    }
+    setConfirmandoEstado(false);
     const permitidas = TRANSICIONES_PERMITIDAS[purchase.status] || [];
     setPendingStatus(permitidas.length > 0 ? permitidas[0] : purchase.status);
     setModal('status');
@@ -2265,8 +2313,10 @@ export default function Compras() {
   const applyStatus = async () => {
     if (!selectedPurchase || savingCompras) return;
 
-    if (selectedPurchase.status === 'Anulada') {
-      notificar('error', 'Una compra anulada no puede cambiar de estado.');
+    setConfirmandoEstado(false);
+
+    if (esEstadoFinal(selectedPurchase.status)) {
+      notificar('error', `La compra está ${selectedPurchase.status} y ya no puede cambiar de estado.`);
       return;
     }
 
@@ -2276,11 +2326,7 @@ export default function Compras() {
     }
 
     if (!esTransicionPermitida(selectedPurchase.status, pendingStatus)) {
-      if (selectedPurchase.status === 'Completada') {
-        notificar('error', 'Una compra completada únicamente puede ser anulada.');
-      } else {
-        notificar('error', `Transición no permitida desde ${selectedPurchase.status} hacia ${pendingStatus}.`);
-      }
+      notificar('error', `No se permite cambiar de ${selectedPurchase.status} a ${pendingStatus}.`);
       return;
     }
 
@@ -2293,6 +2339,7 @@ export default function Compras() {
       setPurchases((prev) =>
         prev.map((p) => (p.backendId === actualizada.backendId ? actualizada : p))
       );
+      recargarListado();
       setSelectedPurchase(null);
       setPendingStatus('');
       setModal(null);
@@ -2310,15 +2357,15 @@ export default function Compras() {
   };
 
   const openAnnulModal = (purchase) => {
-    if (!purchase || purchase.status === 'Anulada' || savingCompras) return;
+    if (!purchase || esEstadoFinal(purchase.status) || savingCompras) return;
     setSelectedPurchase(purchase);
     setModal('annul');
   };
 
   const confirmAnnulPurchase = async () => {
     if (!selectedPurchase || savingCompras) return;
-    if (selectedPurchase.status === 'Anulada') {
-      notificar('error', 'Esta compra ya se encuentra anulada.');
+    if (esEstadoFinal(selectedPurchase.status)) {
+      notificar('error', `La compra está ${selectedPurchase.status} y ya no se puede anular.`);
       setSelectedPurchase(null);
       setModal(null);
       return;
@@ -2331,6 +2378,7 @@ export default function Compras() {
       setPurchases((prev) =>
         prev.map((p) => (p.backendId === actualizada.backendId ? actualizada : p))
       );
+      recargarListado();
       setSelectedPurchase(null);
       setModal(null);
       notificar('success', 'Compra anulada correctamente.');
@@ -2348,14 +2396,15 @@ export default function Compras() {
     if (savingCompras) return;
     setSelectedPurchase(null);
     setPendingStatus('');
+    setConfirmandoEstado(false);
     setModal(null);
   };
 
   const kpis = useMemo(() => [
     { icon: <Icons.Compras width={18} height={18} />, title: 'Total compras', value: stats.count, label: 'registradas' },
     { icon: <Icons.Dollar width={18} height={18} />, title: 'Monto total', value: money(stats.total), label: 'acumulado' },
-    { icon: <Icons.Clock width={18} height={18} />, title: 'Pendientes', value: stats.pending, label: 'por procesar' },
     { icon: <Icons.Check width={18} height={18} />, title: 'Completadas', value: stats.received, label: 'confirmadas' },
+    { icon: <Icons.Ban width={18} height={18} />, title: 'Anuladas', value: stats.annulled, label: 'sin efecto' },
   ], [stats]);
 
   const columns = [
@@ -2424,8 +2473,8 @@ export default function Compras() {
       header: 'Acciones',
       className: 'ru-c-col-acciones',
       render: (purchase) => {
-        const noEditable = ['Completada', 'Anulada'].includes(purchase.status);
-        const yaAnulada = purchase.status === 'Anulada';
+        const noEditable = esEstadoFinal(purchase.status);
+        const yaAnulada = esEstadoFinal(purchase.status);
         return (
           <div className="ru-actions">
             <button
@@ -2441,12 +2490,12 @@ export default function Compras() {
             </button>
             <button
               className={`ru-icon-btn edit ${noEditable ? 'disabled' : ''}`}
-              title={noEditable ? `Compra ${purchase.status.toLowerCase()} no editable` : 'Editar compra'}
+              title={noEditable ? `Compra ${purchase.status.toLowerCase()}: no se puede editar` : 'Editar compra'}
               type="button"
               disabled={noEditable}
               onClick={() => {
                 if (noEditable) {
-                  notificar('warning', `No se pueden modificar compras ${purchase.status.toLowerCase()}s para proteger el inventario.`);
+                  notificar('warning', `La compra está ${purchase.status} y ya no se puede editar.`);
                   return;
                 }
                 setSelectedPurchase(purchase);
@@ -2458,8 +2507,8 @@ export default function Compras() {
             </button>
             <button
               className={`ru-icon-btn cancel ${yaAnulada ? 'disabled' : ''}`}
-              title={yaAnulada ? 'Compra ya anulada' : 'Anular compra'}
-              aria-label={yaAnulada ? 'Compra ya anulada' : 'Anular compra'}
+              title={yaAnulada ? `Compra ${purchase.status.toLowerCase()}: no se puede anular` : 'Anular compra'}
+              aria-label={yaAnulada ? `Compra ${purchase.status.toLowerCase()}: no se puede anular` : 'Anular compra'}
               type="button"
               disabled={yaAnulada || savingCompras}
               onClick={() => openAnnulModal(purchase)}
@@ -2472,8 +2521,9 @@ export default function Compras() {
     },
   ];
 
-  const showingFrom = filtered.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
-  const showingTo = Math.min(safePage * pageSize, filtered.length);
+  const showingFrom = visible.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const showingTo = visible.length === 0 ? 0 : (safePage - 1) * pageSize + visible.length;
+  const totalMostrado = errorFechas ? 0 : totalRegistros;
 
   return (
     <div className="ru-root ru-list-view ru-compras-root compras-page" aria-busy={loadingCompras || savingCompras}>
@@ -2494,6 +2544,100 @@ export default function Compras() {
             setSearch(value);
             setPage(1);
           }}
+          filters={
+            <>
+              <div className="ru-filter-group">
+                <label htmlFor="compras-filtro-estado" className="ru-filter-label">
+                  Estado:
+                </label>
+                <select
+                  id="compras-filtro-estado"
+                  className="ru-filter-select"
+                  value={filtroEstado}
+                  onChange={(event) => {
+                    setFiltroEstado(event.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">Todos</option>
+                  {statuses.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="ru-filter-group">
+                <label htmlFor="compras-filtro-metodo" className="ru-filter-label">
+                  Método de pago:
+                </label>
+                <select
+                  id="compras-filtro-metodo"
+                  className="ru-filter-select"
+                  value={filtroMetodoPago}
+                  onChange={(event) => {
+                    setFiltroMetodoPago(event.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">Todos</option>
+                  {metodosPagoFiltro.map((metodo) => (
+                    <option key={metodo} value={metodo}>
+                      {metodo}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="ru-filter-group ru-filter-dates">
+                <label htmlFor="compras-fecha-desde" className="ru-filter-label">
+                  Desde:
+                </label>
+                <input
+                  id="compras-fecha-desde"
+                  type="date"
+                  className="ru-filter-date"
+                  value={fechaDesde}
+                  max={fechaHasta || undefined}
+                  onChange={(event) => {
+                    setFechaDesde(event.target.value);
+                    setPage(1);
+                  }}
+                />
+                <label htmlFor="compras-fecha-hasta" className="ru-filter-label">
+                  Hasta:
+                </label>
+                <input
+                  id="compras-fecha-hasta"
+                  type="date"
+                  className="ru-filter-date"
+                  value={fechaHasta}
+                  min={fechaDesde || undefined}
+                  onChange={(event) => {
+                    setFechaHasta(event.target.value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+
+              {hayFiltrosActivos && (
+                <button
+                  type="button"
+                  className="ru-clear-filters"
+                  onClick={limpiarFiltros}
+                >
+                  Limpiar filtros
+                </button>
+              )}
+
+              {errorFechas && (
+                <span className="ru-filter-error" role="alert">
+                  {errorFechas}
+                </span>
+              )}
+            </>
+          }
           action={
             <button
               className="btn btn-primary"
@@ -2513,11 +2657,11 @@ export default function Compras() {
         <div className="ru-v-table-slot" ref={tableSlotRef}>
           <TableGlobal
             title="Listado de Compras"
-            totalCount={filtered.length}
+            totalCount={totalMostrado}
             pageInfoTop={`Página ${safePage} de ${pageCount}`}
             columns={columns}
             data={visible}
-            paginationText={`Mostrando ${showingFrom}–${showingTo} de ${filtered.length} registros`}
+            paginationText={`Mostrando ${showingFrom}–${showingTo} de ${totalMostrado} registros`}
             currentPage={safePage}
             totalPages={pageCount}
             onPageChange={setPage}
@@ -2712,20 +2856,17 @@ export default function Compras() {
           disabledClose={savingCompras}
           className="status-modal"
         >
-          {selectedPurchase.status === 'Anulada' ? (
+          {esEstadoFinal(selectedPurchase.status) ? (
             <div className="status-terminal-notice">
               <p>
-                <strong>Estado terminal:</strong> Esta compra se encuentra <strong>Anulada</strong>.
+                <strong>Estado final:</strong> esta compra se encuentra <strong>{selectedPurchase.status}</strong>.
               </p>
               <p style={{ marginTop: '6px', fontSize: '13px', color: 'var(--muted)' }}>
-                Una compra anulada conserva su registro histórico y no puede volver a anularse, editarse ni cambiar a otro estado.
+                Una compra completada o anulada conserva su registro y ya no se puede editar ni cambiar de estado.
               </p>
             </div>
-          ) : selectedPurchase.status === 'Completada' ? (
-            <div className="status-completed-notice">
-              <p style={{ fontSize: '13px', color: 'var(--muted)', margin: '14px 24px 0' }}>
-                Esta compra está <strong>Completada</strong>. De acuerdo con las reglas del sistema, una compra completada únicamente puede ser anulada (revirtiendo el inventario).
-              </p>
+          ) : (
+            <>
               <div className="status-options">
                 {statuses.map((status) => {
                   const esActual = selectedPurchase.status === status;
@@ -2741,7 +2882,7 @@ export default function Compras() {
                         esActual
                           ? 'Estado actual'
                           : deshabilitada
-                          ? 'Una compra completada solo puede anularse'
+                          ? `No se permite cambiar de ${selectedPurchase.status} a ${status}`
                           : `Cambiar a ${status}`
                       }
                       className={`status-option ${
@@ -2758,40 +2899,12 @@ export default function Compras() {
                   );
                 })}
               </div>
-            </div>
-          ) : (
-            <div className="status-options">
-              {statuses.map((status) => {
-                const esActual = selectedPurchase.status === status;
-                const permitida = esTransicionPermitida(selectedPurchase.status, status);
-                const deshabilitada = !permitida && !esActual;
-
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    disabled={deshabilitada || esActual}
-                    title={
-                      esActual
-                        ? 'Estado actual'
-                        : deshabilitada
-                        ? `No se permite cambiar de ${selectedPurchase.status} a ${status}`
-                        : `Cambiar a ${status}`
-                    }
-                    className={`status-option ${
-                      pendingStatus === status ? 'selected' : ''
-                    } ${deshabilitada ? 'disabled' : ''} ${esActual ? 'is-current' : ''}`}
-                    onClick={() => !deshabilitada && !esActual && setPendingStatus(status)}
-                  >
-                    <span className={`status-dot ${statusClass(status)}`} />
-                    <span className="status-option-label">
-                      {status} {esActual && <small style={{ opacity: 0.7 }}>(Actual)</small>}
-                    </span>
-                    {pendingStatus === status && <CheckCircle2 size={17} />}
-                  </button>
-                );
-              })}
-            </div>
+              {pendingStatus && pendingStatus !== selectedPurchase.status && (
+                <p className="compras-estado-ayuda compras-estado-ayuda--modal">
+                  {mensajeCambioEstado(pendingStatus)}
+                </p>
+              )}
+            </>
           )}
 
           <div className="compras-modal-footer">
@@ -2804,7 +2917,7 @@ export default function Compras() {
               Cerrar
             </button>
 
-            {selectedPurchase.status !== 'Anulada' && (
+            {!esEstadoFinal(selectedPurchase.status) && (
               <button
                 className="primary-button"
                 type="button"
@@ -2814,12 +2927,25 @@ export default function Compras() {
                   pendingStatus === selectedPurchase.status ||
                   !esTransicionPermitida(selectedPurchase.status, pendingStatus)
                 }
-                onClick={applyStatus}
+                onClick={() => setConfirmandoEstado(true)}
               >
                 {savingCompras ? 'Aplicando...' : 'Aplicar'}
               </button>
             )}
           </div>
+
+          {confirmandoEstado && (
+            <ConfirmModal
+              title={`¿Cambiar el estado a "${pendingStatus}"?`}
+              message={mensajeCambioEstado(pendingStatus)}
+              confirmText={pendingStatus === 'Anulada' ? 'Sí, anular' : 'Sí, cambiar estado'}
+              cancelText="Volver"
+              confirmVariant={pendingStatus === 'Anulada' ? 'destructive' : 'primary'}
+              icon={pendingStatus === 'Anulada' ? <Icons.Ban width={22} height={22} /> : <CheckCircle2 size={24} />}
+              onClose={() => setConfirmandoEstado(false)}
+              onConfirm={applyStatus}
+            />
+          )}
         </Modal>
       )}
 
@@ -2845,9 +2971,7 @@ export default function Compras() {
               <strong>{money(totalPurchase(selectedPurchase))}</strong>?
             </p>
             <p style={{ marginTop: '10px', fontSize: '13px', color: 'var(--muted)' }}>
-              {selectedPurchase.status === 'Completada'
-                ? 'Su estado cambiará a "Anulada", se revertirá el inventario correspondiente y se conservará el historial del registro.'
-                : 'Su estado cambiará a "Anulada" sin modificar el inventario y se conservará toda su información para trazabilidad.'}
+              Su estado cambiará a "Anulada" sin modificar el inventario, se conservará toda su información y ya no se podrá editar ni cambiar de estado.
             </p>
           </div>
 
