@@ -6,11 +6,12 @@
 
 .comprar {
     /* Colores del acordeón (modo claro) */
+    /* Número, título e ícono +/− con el mismo azul noche */
     --comprar-texto: var(--ru-noche);
-    --comprar-numero: var(--ru-malva);
+    --comprar-numero: var(--ru-noche);
     --comprar-linea: color-mix(in srgb, var(--ru-malva) 30%, transparent);
     --comprar-signo: var(--ru-noche);
-    --comprar-descripcion: color-mix(in srgb, var(--ru-noche) 76%, transparent);
+    --comprar-descripcion: color-mix(in srgb, var(--ru-noche) 85%, transparent);
     --comprar-foco: var(--ru-malva);
 
     /* Columna del número y separación: la descripción se alinea con el título */
@@ -29,11 +30,12 @@
 }
 
 :root[data-theme="dark"] .comprar {
-    --comprar-texto: var(--ru-titulo);
-    --comprar-numero: color-mix(in srgb, var(--ru-malva-claro) 75%, transparent);
+    /* Modo oscuro: el mismo color claro (crema) para todos los elementos */
+    --comprar-texto: var(--ru-crema);
+    --comprar-numero: var(--ru-crema);
     --comprar-linea: color-mix(in srgb, var(--ru-malva-claro) 22%, transparent);
-    --comprar-signo: var(--ru-titulo);
-    --comprar-descripcion: var(--ru-texto-suave);
+    --comprar-signo: var(--ru-crema);
+    --comprar-descripcion: color-mix(in srgb, var(--ru-crema) 85%, transparent);
     --comprar-foco: var(--ru-malva-claro);
 
     --comprar-visual-desde: var(--ru-noche);
@@ -55,7 +57,7 @@
     bottom: 0;
     z-index: -1;
 
-    height: clamp(64px, 7vw, 136px);
+    height: var(--landing-fade-height);
 
     background: linear-gradient(to top, var(--ru-ondas-fondo), transparent);
 
@@ -77,7 +79,7 @@
     right: 0;
     z-index: -1;
 
-    height: clamp(60px, 8vw, 140px);
+    height: var(--landing-fade-height);
 
     background: linear-gradient(to bottom, var(--ru-ondas-fondo), transparent);
 
@@ -140,20 +142,17 @@
     transition: border-color 0.4s ease;
 }
 
-/* Cerrado: más tenue; un poco más visible en hover; abierto: opacidad completa */
-.comprar-item {
-    opacity: 0.45;
-
-    transition: opacity 0.4s ease;
+/* Todos los ítems con el mismo color y opacidad, abiertos o cerrados.
+   El abierto se distingue por su contenido desplegado y el ícono −. */
+.comprar-item-titulo {
+    transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.comprar-item:hover {
-    opacity: 0.7;
-}
-
-.comprar-item.is-open,
-.comprar-item:focus-within {
-    opacity: 1;
+/* Hover: solo un leve desplazamiento del título */
+@media (hover: hover) {
+    .comprar-item-boton:hover .comprar-item-titulo {
+        transform: translateX(4px);
+    }
 }
 
 .comprar-item-encabezado {

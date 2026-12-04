@@ -14,6 +14,9 @@
     /* ---------- Paleta nueva de la landing (modo claro) ---------- */
     --ru-nav-h: 72px;
 
+    /* Altura única de los degradados de transición entre secciones */
+    --landing-fade-height: clamp(48px, 5vw, 80px);
+
     --ru-noche: #1f2140;
     --ru-noche-hover: #2c2f57;
     --ru-malva: #94707a;
@@ -62,19 +65,20 @@
     --ru-hl-brillo: color-mix(in srgb, white 60%, transparent);
     --ru-hl-sombra: 0 26px 54px -30px color-mix(in srgb, var(--ru-noche) 45%, transparent);
 
-    /* ---------- Tokens del footer (se conservan del diseño anterior) ---------- */
+    /* ---------- Tokens del footer ---------- */
     --inicio-navy: #171a35;
     --inicio-text: #17213f;
     --inicio-muted: #66708d;
     --inicio-surface: #ffffff;
-    --inicio-link: #1c2948;
-    --inicio-foot-text: #526080;
-    --inicio-foot-title: #121c3a;
+    /* Textos, títulos, enlaces e íconos del footer: un solo color (azul noche) */
+    --inicio-link: var(--ru-noche);
+    --inicio-foot-text: var(--ru-noche);
+    --inicio-foot-title: var(--ru-noche);
     --inicio-line: #ddd8d8;
     --inicio-chip: #eeebee;
     --inicio-chip-hover: #e2dcdd;
-    --inicio-chip-ink: #20253e;
-    --inicio-chip-ink-hover: #121c3a;
+    --inicio-chip-ink: var(--ru-noche);
+    --inicio-chip-ink-hover: var(--ru-noche);
 
     --inicio-font-main: 'Montserrat', sans-serif;
     --inicio-font-title: 'Playfair Display', Georgia, serif;
@@ -139,14 +143,15 @@
     --inicio-text: #F2E9E4;
     --inicio-muted: #9A8C98;
     --inicio-surface: #1C1E2E;
-    --inicio-link: #F2E9E4;
-    --inicio-foot-text: #9A8C98;
-    --inicio-foot-title: #F2E9E4;
+    /* Modo oscuro: el mismo color claro (crema) para todo el footer */
+    --inicio-link: var(--ru-crema);
+    --inicio-foot-text: var(--ru-crema);
+    --inicio-foot-title: var(--ru-crema);
     --inicio-line: #2A2C40;
     --inicio-chip: #252839;
     --inicio-chip-hover: #2F3350;
-    --inicio-chip-ink: #F2E9E4;
-    --inicio-chip-ink-hover: #ffffff;
+    --inicio-chip-ink: var(--ru-crema);
+    --inicio-chip-ink-hover: var(--ru-crema);
 }
 
 :root[data-theme="dark"] .inicio-page ::selection {
@@ -378,7 +383,7 @@
     bottom: 0;
     z-index: 1;
 
-    height: clamp(120px, 17vh, 200px);
+    height: var(--landing-fade-height);
 
     background: linear-gradient(
         to bottom,
@@ -1200,7 +1205,7 @@
     right: 0;
     z-index: -1;
 
-    height: clamp(60px, 8vw, 140px);
+    height: var(--landing-fade-height);
 
     background: linear-gradient(to bottom, var(--ru-ondas-fondo), transparent);
 
@@ -1221,7 +1226,7 @@
     bottom: 0;
     z-index: -1;
 
-    height: clamp(64px, 7vw, 136px);
+    height: var(--landing-fade-height);
 
     background: linear-gradient(to top, var(--ru-ondas-fondo), transparent);
 
@@ -1482,7 +1487,7 @@
     right: 0;
     z-index: -1;
 
-    height: clamp(110px, 10vw, 190px);
+    height: var(--landing-fade-height);
 
     background: linear-gradient(to bottom, var(--ru-ondas-fondo), transparent);
 
@@ -1768,13 +1773,9 @@
 /*
  * Fundido con "Quiénes somos" (la sección de arriba): parte de su color de
  * fondo y se vuelve transparente, desvaneciendo también el inicio de las ondas.
- * Queda sobre las ondas (z-index -2) y detrás del contenido; el padding
- * superior extra deja ese espacio libre para que no toque el encabezado.
+ * Queda sobre las ondas (z-index -2) y detrás del contenido; ocupa solo
+ * el padding superior de la sección, sin tocar el encabezado.
  */
-.inicio-seccion.inicio-lineas {
-    padding-top: clamp(112px, 11vw, 200px);
-}
-
 .inicio-lineas::before {
     content: '';
 
@@ -1784,7 +1785,7 @@
     right: 0;
     z-index: -1;
 
-    height: clamp(120px, 12vw, 200px);
+    height: var(--landing-fade-height);
 
     background: linear-gradient(
         to bottom,
@@ -1811,7 +1812,7 @@
     bottom: 0;
     z-index: -1;
 
-    height: clamp(64px, 7vw, 136px);
+    height: var(--landing-fade-height);
 
     background: linear-gradient(to top, var(--ru-ondas-fondo), transparent);
 
@@ -2277,6 +2278,102 @@
     }
 }
 
+/* --- Foto de fondo en las tarjetas de líneas de producto --- */
+
+/* La foto cubre toda la tarjeta (el producto queda a la derecha) */
+.inicio-highlight-foto {
+    position: absolute;
+    inset: 0;
+    z-index: -4;
+
+    width: 100%;
+    height: 100%;
+
+    object-fit: cover;
+    object-position: right center;
+
+    transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Degradado de la paleta: zona clara a la izquierda para leer el texto */
+.inicio-highlight-foto-velo,
+.inicio-highlight-foto-velo::after {
+    position: absolute;
+    inset: 0;
+
+    pointer-events: none;
+}
+
+.inicio-highlight-foto-velo {
+    z-index: -3;
+
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--ru-crema) 94%, transparent) 0%,
+        color-mix(in srgb, var(--ru-crema) 86%, transparent) 42%,
+        color-mix(in srgb, var(--ru-crema) 35%, transparent) 70%,
+        color-mix(in srgb, var(--ru-malva-claro) 8%, transparent) 100%
+    );
+}
+
+/* Capa extra que intensifica el degradado en hover */
+.inicio-highlight-foto-velo::after {
+    content: '';
+
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--ru-crema) 40%, transparent) 0%,
+        transparent 75%
+    );
+
+    opacity: 0;
+
+    transition: opacity 0.5s ease;
+}
+
+/* Modo oscuro: velo azul noche translúcido; el texto ya es claro */
+:root[data-theme="dark"] .inicio-highlight-foto-velo {
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--ru-noche) 94%, transparent) 0%,
+        color-mix(in srgb, var(--ru-noche) 86%, transparent) 42%,
+        color-mix(in srgb, var(--ru-noche) 45%, transparent) 72%,
+        color-mix(in srgb, var(--ru-noche) 22%, transparent) 100%
+    );
+}
+
+:root[data-theme="dark"] .inicio-highlight-foto-velo::after {
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--ru-noche) 45%, transparent) 0%,
+        transparent 75%
+    );
+}
+
+/* El texto no invade la zona del producto */
+.inicio-highlight--foto .inicio-highlight-texto {
+    max-width: min(34ch, 62%);
+}
+
+/* Hover y foco: zoom suave de la foto y degradado un poco más intenso */
+.inicio-highlight--foto:focus-visible .inicio-highlight-foto {
+    transform: scale(1.06);
+}
+
+.inicio-highlight--foto:focus-visible .inicio-highlight-foto-velo::after {
+    opacity: 1;
+}
+
+@media (hover: hover) {
+    .inicio-highlight--foto:hover .inicio-highlight-foto {
+        transform: scale(1.06);
+    }
+
+    .inicio-highlight--foto:hover .inicio-highlight-foto-velo::after {
+        opacity: 1;
+    }
+}
+
 /* --- 3. Cómo comprar: estilos en inicio/ComoComprar.css --- */
 
 /* --- 5. Por qué elegirnos: estilos en inicio/PorQueElegirnos.css --- */
@@ -2370,7 +2467,8 @@
 }
 
 .inicio-footer-column > a:hover {
-    color: var(--inicio-link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
 
     transform: translateX(3px);
 }
@@ -2502,7 +2600,8 @@
 }
 
 .inicio-footer-bottom div a:hover {
-    color: var(--inicio-foot-title);
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 

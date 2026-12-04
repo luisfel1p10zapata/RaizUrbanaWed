@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { X, ArrowRightLeft, DollarSign, Package, ShieldCheck } from 'lucide-react';
+import { X, ArrowRightLeft, DollarSign, Lock, Package, ShieldCheck } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
 import AppAlert from '../../../components/ui/AppAlert';
 import ConfirmCancelModal from '../../../components/ui/ConfirmCancelModal';
 import ConfirmModal from '../../../components/ui/ConfirmModal';
+import TextareaAutoAjustable from '../../../components/ui/TextareaAutoAjustable';
 import {
   formatearMoneda,
   ESTADOS_DEVOLUCION,
@@ -79,10 +80,9 @@ export default function ModalResolucionDevolucion({
 
         const res = detData?.resolucion;
         const initialTipo = res?.id_tipo_resolucion ? String(res.id_tipo_resolucion) : '';
-        const initialMonto = res?.monto_reembolso !== null && res?.monto_reembolso !== undefined
-          ? String(res.monto_reembolso)
-          : detData?.producto?.precio_unitario && detData?.cantidad
-          ? String(detData.producto.precio_unitario * detData.cantidad)
+        // El monto del reembolso siempre se calcula: precio de VENTA (tb_det_ventas) × cantidad devuelta
+        const initialMonto = detData?.producto?.precio_unitario && detData?.cantidad
+          ? String(Number(detData.producto.precio_unitario) * Number(detData.cantidad))
           : '';
         const initialVari = res?.producto_cambio?.id_producto_vari
           ? String(res.producto_cambio.id_producto_vari)
@@ -296,7 +296,8 @@ export default function ModalResolucionDevolucion({
     try {
       const payload = {
         id_tipo_resolucion: Number(idTipoResolucion),
-        monto: selectedTipo?.categoria === 'Reembolso' ? Number(monto) : null,
+        // Reembolso: se envía el monto calculado (número sin formato); el backend vuelve a validarlo
+        monto: selectedTipo?.categoria === 'Reembolso' ? Number(maxReembolso) : null,
         id_producto_vari_cambio: selectedTipo?.categoria === 'Cambio' && selectedTipo?.requiere_producto ? Number(idProductoVariCambio) : null,
         detalle: observacionesResolucion.trim() || null,
       };
@@ -482,26 +483,24 @@ export default function ModalResolucionDevolucion({
                         <DollarSign size={15} />
                         Monto a reembolsar ($ COP) <span className="dev-res-required">*</span>
                       </label>
-                      <input
-                        id="monto-reembolso-input"
-                        type="number"
-                        min="1"
-                        max={maxReembolso}
-                        step="100"
-                        className={`dev-res-input ${touched.monto && errors.monto ? 'is-error' : ''}`}
-                        placeholder={`Máximo sugerido: ${maxReembolso}`}
-                        value={monto}
-                        onChange={(e) => setMonto(e.target.value)}
-                        onBlur={() => setTouched((prev) => ({ ...prev, monto: true }))}
-                        onKeyDown={(e) => {
-                          if (['e', 'E', '+', '-'].includes(e.key)) e.preventDefault();
-                        }}
-                      />
+                      {/* Solo lectura: precio de venta × cantidad devuelta (no se puede editar) */}
+                      <div className="dev-res-monto-wrap">
+                        <input
+                          id="monto-reembolso-input"
+                          type="text"
+                          className="dev-res-input dev-res-input--solo-lectura"
+                          value={formatearMoneda(maxReembolso)}
+                          readOnly
+                          aria-readonly="true"
+                          aria-describedby="monto-reembolso-ayuda"
+                        />
+                        <Lock size={15} className="dev-res-monto-candado" aria-hidden="true" />
+                      </div>
                       {touched.monto && errors.monto ? (
                         <span className="dev-res-error-text">{errors.monto}</span>
                       ) : (
-                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                          Monto total pagado por el ítem devuelto: {formatearMoneda(maxReembolso)}.
+                        <span id="monto-reembolso-ayuda" className="dev-res-ayuda">
+                          Calculado automáticamente: precio de venta ({formatearMoneda(detalle?.producto?.precio_unitario)}) × {detalle?.cantidad} un.
                         </span>
                       )}
                     </div>
@@ -629,7 +628,8 @@ export default function ModalResolucionDevolucion({
                     <label className="dev-res-label" htmlFor="detalle-resolucion-input">
                       Detalle / Notas de resolución (Opcional)
                     </label>
-                    <textarea
+                    {/* Altura automática según el texto, sin redimensionar con el mouse */}
+                    <TextareaAutoAjustable
                       id="detalle-resolucion-input"
                       rows={2}
                       maxLength={255}

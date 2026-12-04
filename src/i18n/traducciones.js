@@ -101,12 +101,14 @@ export const traducciones = {
         texto:
           'Ropa, tenis y bolsos escogidos uno a uno por su estilo, con variedad de tallas y colores.',
         etiquetas: ['Ropa', 'Tenis', 'Bolsos'],
+        altImagen: 'Sudaderas en tonos negro, beige y lila colgadas en un perchero',
       },
       hechoAMano: {
         titulo: 'Hecho a mano',
         texto:
           'Accesorios únicos elaborados artesanalmente. Cada pieza tiene su propio carácter.',
         etiquetas: ['Accesorios', 'Piezas únicas'],
+        altImagen: 'Pulseras artesanales de perlas y cuentas lila en un exhibidor',
       },
     },
 
@@ -350,11 +352,13 @@ export const traducciones = {
         texto:
           'Clothes, sneakers and bags chosen one by one for their style, in a variety of sizes and colors.',
         etiquetas: ['Clothes', 'Sneakers', 'Bags'],
+        altImagen: 'Black, beige and lilac hoodies hanging on a clothing rack',
       },
       hechoAMano: {
         titulo: 'Handmade',
         texto: 'Unique handcrafted accessories. Every piece has its own character.',
         etiquetas: ['Accessories', 'One-of-a-kind'],
+        altImagen: 'Handcrafted pearl and lilac bead bracelets on a display stand',
       },
     },
 

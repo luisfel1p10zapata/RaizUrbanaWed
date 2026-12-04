@@ -8,13 +8,12 @@ import {
 } from '../../features/usuarios/services/authService';
 
 import NotificacionesBell from '../notificaciones/NotificacionesBell';
-import InterruptorTema from '../ui/InterruptorTema';
 import MenuPerfil from '../ui/MenuPerfil';
 
 import './BarraSuperiorAdmin.css';
 
-// Ruta que usaba la opción "Inicio" del menú lateral
-const RUTA_INICIO = '/inicio';
+// La casita lleva al Dashboard del administrador (ruta existente)
+const RUTA_DASHBOARD = '/dashboard';
 
 const TEXTOS_PERFIL = {
     miPerfil: 'Mi perfil',
@@ -24,7 +23,8 @@ const TEXTOS_PERFIL = {
 };
 
 /**
- * Barra superior común a todos los módulos del panel administrativo.
+ * Barra superior común a todos los módulos del panel administrativo
+ * (casita al Dashboard, notificaciones y perfil; el panel siempre es claro).
  * Se renderiza una sola vez en AdminLayout.
  * En móvil (≤ 768px) se integra en la franja superior del menú lateral.
  */
@@ -84,10 +84,10 @@ const BarraSuperiorAdmin = () => {
         <header className="ru-barra-admin">
             <div className="ru-barra-admin-acciones">
                 <Link
-                    to={RUTA_INICIO}
+                    to={RUTA_DASHBOARD}
                     className="ru-barra-admin-icono"
-                    aria-label="Inicio"
-                    data-tooltip="Inicio"
+                    aria-label="Ir al dashboard"
+                    data-tooltip="Dashboard"
                 >
                     <Home size={19} aria-hidden="true" />
                 </Link>
@@ -98,8 +98,6 @@ const BarraSuperiorAdmin = () => {
                         currentUser={currentUser}
                     />
                 )}
-
-                <InterruptorTema className="ru-barra-admin-tema" />
 
                 <span className="ru-barra-admin-separador" aria-hidden="true" />
 

@@ -234,6 +234,8 @@ body:has(.main-navbar) {
 /* --- Selector de idioma --- */
 
 .main-navbar-lang {
+    position: relative;
+
     display: inline-flex;
     align-items: center;
 
@@ -242,37 +244,65 @@ body:has(.main-navbar) {
     border: 1px solid var(--nav-border);
     border-radius: 999px;
     background-color: var(--nav-hover);
+
+    font-family: inherit;
+
+    cursor: pointer;
 }
 
-.main-navbar-lang button {
+.main-navbar-lang:focus-visible {
+    outline: 2px solid var(--nav-focus);
+    outline-offset: 2px;
+}
+
+/* Cada opción conserva el tamaño de los botones anteriores */
+.main-navbar-lang-opcion {
+    position: relative;
+    z-index: 1;
+
     min-width: 34px;
     height: 26px;
 
-    padding: 0 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 
-    border: none;
-    border-radius: 999px;
-    background: transparent;
+    padding: 0 8px;
 
     color: var(--nav-muted);
 
-    font-family: inherit;
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.04em;
 
-    cursor: pointer;
-
-    transition: background-color 0.25s ease, color 0.25s ease;
+    transition: color 0.25s ease;
 }
 
-.main-navbar-lang button:hover {
+.main-navbar-lang:hover .main-navbar-lang-opcion:not(.is-activa) {
     color: var(--nav-ink);
 }
 
-.main-navbar-lang button[aria-pressed="true"] {
-    background-color: var(--nav-btn-bg);
+.main-navbar-lang-opcion.is-activa {
     color: var(--nav-btn-ink);
+}
+
+/* Píldora del idioma activo (mismo color que antes) que se desliza */
+.main-navbar-lang-pildora {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+
+    width: 34px;
+    height: 26px;
+
+    border-radius: 999px;
+    background-color: var(--nav-btn-bg);
+
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.main-navbar-lang--en .main-navbar-lang-pildora {
+    transform: translateX(34px);
 }
 
 /* --- Campana (componente existente) adaptada a la paleta --- */

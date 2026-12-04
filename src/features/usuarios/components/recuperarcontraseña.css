@@ -965,3 +965,115 @@
         transform: none;
     }
 }
+
+/* =========================================
+   INTERRUPTOR DE TEMA COMPACTO EN LA ESQUINA
+   Mismo componente (InterruptorTema); solo cambia tamaño y posición.
+   ========================================= */
+
+.ru-recovery__theme {
+    position: absolute;
+    z-index: 20;
+    top: 16px;
+    right: 18px;
+}
+
+.ru-recovery__theme .ru-interruptor-tema {
+    min-height: 32px;
+    gap: 6px;
+    padding: 3px 9px;
+}
+
+.ru-recovery__theme .ru-interruptor-tema > svg {
+    width: 14px;
+    height: 14px;
+}
+
+.ru-recovery__theme .ru-interruptor-tema-pista {
+    width: 34px;
+    height: 18px;
+}
+
+.ru-recovery__theme .ru-interruptor-tema-perilla {
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+}
+
+.ru-recovery__theme .ru-interruptor-tema[aria-checked='true'] .ru-interruptor-tema-perilla {
+    transform: translateX(16px);
+}
+
+@media (min-width: 861px) {
+    .ru-recovery__panel {
+        padding-top: 60px;
+    }
+}
+
+@media (min-width: 861px) and (max-height: 860px) {
+    .ru-recovery__panel {
+        padding-top: 56px;
+        padding-bottom: 14px;
+    }
+}
+
+@media (max-width: 860px) {
+    .ru-recovery__theme {
+        top: 12px;
+        right: 12px;
+    }
+
+    .ru-recovery__theme .ru-interruptor-tema {
+        min-height: 30px;
+        padding: 3px 8px;
+    }
+}
+
+/* =========================================
+   SUPERFICIE CLARA DETRÁS DEL TEXTO (MODO CLARO)
+   Mismo tratamiento que inicio de sesión: la foto sigue visible
+   y el mensaje se lee sobre una capa clara y semitransparente.
+   ========================================= */
+
+:root:not([data-theme='dark']) .ru-recovery__hero {
+    position: relative;
+    isolation: isolate;
+}
+
+:root:not([data-theme='dark']) .ru-recovery__hero::before {
+    position: absolute;
+    z-index: -1;
+    top: -22px;
+    right: -30px;
+    bottom: -14px;
+    left: -24px;
+    border-radius: 22px;
+    background: linear-gradient(90deg,
+            rgba(244, 238, 233, 0.9) 0%,
+            rgba(244, 238, 233, 0.78) 52%,
+            rgba(244, 238, 233, 0.25) 85%,
+            transparent 100%);
+    content: '';
+    pointer-events: none;
+}
+
+/* Con la superficie detrás ya no hace falta el halo del texto */
+:root:not([data-theme='dark']) .ru-recovery .ru-recovery__hero h1,
+:root:not([data-theme='dark']) .ru-recovery__hero p {
+    color: #1b1b28;
+    text-shadow: none;
+}
+
+:root:not([data-theme='dark']) .ru-recovery__hero h1 em {
+    color: #594238;
+}
+
+@media (max-width: 860px) {
+    :root:not([data-theme='dark']) .ru-recovery__hero::before {
+        top: 8px;
+        right: -12px;
+        bottom: -10px;
+        left: -12px;
+    }
+}

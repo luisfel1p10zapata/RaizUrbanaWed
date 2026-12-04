@@ -15,6 +15,7 @@ import {
   validateAccion,
   validateDetalleAccion,
 } from '../validations/produccionValidations';
+import TextareaAutoAjustable from '../../../components/ui/TextareaAutoAjustable';
 
 const EXPLICACION_ACCIONES = {
   reprocesar: 'Se repara y al resolverse cuenta como bueno, sin consumo extra de insumos.',
@@ -441,7 +442,8 @@ export default function ModalProductoNoConforme({
                       </span>
                     </div>
                     <div className="ru-form-input-wrap" style={{ marginTop: '4px' }}>
-                      <textarea
+                      {/* Altura automática según el texto, sin redimensionar con el mouse */}
+                      <TextareaAutoAjustable
                         id="nc_motivo"
                         name="nc_motivo"
                         rows={2}

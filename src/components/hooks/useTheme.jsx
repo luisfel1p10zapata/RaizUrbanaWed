@@ -6,7 +6,15 @@ const useTheme = () => {
     );
 
     useEffect(() => {
-        document.documentElement.setAttribute('data-theme', theme);
+        const raiz = document.documentElement;
+
+        // El panel administrativo fija el modo claro mientras está abierto
+        // (atributo data-tema-fijo): no se cambia el tema visible, pero la
+        // preferencia de la landing se sigue guardando.
+        if (!raiz.hasAttribute('data-tema-fijo')) {
+            raiz.setAttribute('data-theme', theme);
+        }
+
         localStorage.setItem('theme', theme);
     }, [theme]);
 

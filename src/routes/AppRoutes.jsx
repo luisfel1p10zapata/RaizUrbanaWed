@@ -6,6 +6,7 @@ import {
 } from 'react-router-dom';
 
 import MainNavbar from '../components/navegacion/MainNavbar';
+import ScrollToTop from '../components/navegacion/ScrollToTop';
 import AdminLayout from '../components/layout/AdminLayout';
 
 import TerminosCondiciones from '../features/usuarios/components/TerminosCondiciones';
@@ -57,6 +58,9 @@ import RutaProtegida from '../features/usuarios/components/RutaProtegida';
 const AppRoutes = () => {
   return (
     <BrowserRouter>
+      {/* Cada página nueva empieza arriba (excepto atrás/adelante y anclas #) */}
+      <ScrollToTop />
+
       <Routes>
 
         {/* ========================================= */}
