@@ -1,4 +1,3 @@
-
 /**
  * Servicio de Producto Variantes - Raíz Urbana.
  * Conexión con FastAPI (Sprint 1).
@@ -7,6 +6,8 @@
  * GET /api/producto-variantes
  */
 
+import { obtenerToken } from "../../usuarios/services/authService";
+
 const API_URL = "http://127.0.0.1:8000/api/producto-variantes";
 
 /**
@@ -14,6 +15,7 @@ const API_URL = "http://127.0.0.1:8000/api/producto-variantes";
  * los errores de conexión y las respuestas HTTP.
  */
 async function solicitar(ruta = "", opciones = {}) {
+  const token = obtenerToken();
   let respuesta;
 
   try {
@@ -21,6 +23,7 @@ async function solicitar(ruta = "", opciones = {}) {
       ...opciones,
       headers: {
         "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...opciones.headers,
       },
     });

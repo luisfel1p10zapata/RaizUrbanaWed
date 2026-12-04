@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import (  # type: ignore
@@ -25,6 +26,7 @@ from app.modules.uploads.service import (
     subir_imagen_supabase,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/uploads", tags=["Uploads"])
 
 
@@ -62,4 +64,10 @@ async def subir_imagen(
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=str(err),
+        ) from err
+    except Exception as err:
+        logger.exception("Error inesperado al procesar la subida de imagen.")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error inesperado al procesar la imagen: {err}",
         ) from err

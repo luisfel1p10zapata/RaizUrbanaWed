@@ -865,3 +865,57 @@
     grid-template-columns: 1fr;
   }
 }
+/* =========================================================
+   SELECTORES DE COLOR EN TARJETA DE COLECCIÓN
+========================================================= */
+
+@keyframes catalogoColorFade {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.catalogo-card-media img,
+.catalogo-modal-media img {
+  animation: catalogoColorFade 0.25s ease;
+}
+
+.catalogo-card-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.catalogo-card-top-row .catalogo-card-type {
+  margin-bottom: 0;
+}
+
+.catalogo-card-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.catalogo-card-swatch {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(30, 34, 56, 0.25);
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.catalogo-card-swatch:hover {
+  transform: scale(1.18);
+}
+
+.catalogo-card-swatch.selected {
+  transform: scale(1.18);
+  box-shadow: 0 0 0 2px var(--cat-bg), 0 0 0 3.5px var(--cat-ink);
+}
