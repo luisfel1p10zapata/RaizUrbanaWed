@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   CheckCircle2,
@@ -29,15 +29,18 @@ import "./Productos.css";
 
 import {
   listarProductosApi,
+  listarSubcategoriasProductoApi,
   registrarProductoApi,
   actualizarProductoApi,
   eliminarProductoApi,
+  registrarVarianteProductoApi,
+  descontarStockInsumoApi,
 } from "../services/productoService";
 import { listarProductoVariantesApi } from "../services/productoVarianteService";
 import { listarInsumosApi } from "../services/insumoService";
 import { subirImagen, CARPETAS_UPLOAD } from "../../../services/uploadService";
 
-const TIPOS = [
+const TIPOS_RESPALDO = [
   "Camiseta",
   "Chaqueta",
   "Pantalón",
@@ -50,6 +53,56 @@ const TIPOS = [
   "Zapato",
   "Accesorio",
 ];
+
+const SUBCATEGORIAS_ACCESORIOS = new Set([
+  "accesorio",
+  "accesorios",
+  "bolso",
+  "bolsos",
+  "bufanda",
+  "bufandas",
+  "cinturon",
+  "cinturones",
+  "collar",
+  "collares",
+  "pulsera",
+  "pulseras",
+  "anillo",
+  "anillos",
+  "gorra",
+  "gorras",
+  "sombrero",
+  "sombreros",
+  "gafas",
+  "reloj",
+  "relojes",
+  "cartera",
+  "carteras",
+  "billetera",
+  "billeteras",
+]);
+
+const normalizarTexto = (valor) =>
+  String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
+const inferirGrupoProducto = (tipoNombre, categoriaPadre = "") => {
+  const catNorm = normalizarTexto(categoriaPadre);
+  if (catNorm.includes("accesorio")) return "Accesorios";
+  if (catNorm.includes("ropa") || catNorm.includes("prenda")) return "Ropa";
+
+  const tipoNorm = normalizarTexto(tipoNombre);
+  if (
+    SUBCATEGORIAS_ACCESORIOS.has(tipoNorm) ||
+    tipoNorm.includes("accesorio")
+  ) {
+    return "Accesorios";
+  }
+  return "Ropa";
+};
 
 const PUBLICOS = [
   { nombre: "Hombre" },
@@ -88,7 +141,9 @@ const PRODUCTO_VACIO = {
   nombre: "",
   estado: "Activo",
   descripcion: "",
+  grupoTipo: "Ropa",
   tipo: "Camiseta",
+  id_subcategoria: null,
   publico: "Hombre",
   foto: "",
 };
@@ -221,11 +276,18 @@ function Modal({
 ========================================= */
 export default function Productos() {
   const [productos, setProductos] = useState([]);
+  const [subcategoriasApi, setSubcategoriasApi] = useState([]);
   const [cargandoProductos, setCargandoProductos] = useState(true);
   const [errorCarga, setErrorCarga] = useState("");
   const [guardandoProducto, setGuardandoProducto] = useState(false);
   const [urlFoto, setUrlFoto] = useState("");
   const [alerta, setAlerta] = useState(null);
+  const alertaIdRef = useRef(0);
+
+  const notificar = useCallback((type, message) => {
+    alertaIdRef.current += 1;
+    setAlerta({ type, message, id: alertaIdRef.current });
+  }, []);
 
   const [variantesApi, setVariantesApi] = useState([]);
   const [cargandoVariantes, setCargandoVariantes] = useState(true);
@@ -262,21 +324,24 @@ export default function Productos() {
     };
   }, []);
 
-  const variantesDeProducto = (producto) =>
-    variantesApi.filter(
-      (v) =>
-        String(v.producto || "")
-          .trim()
-          .toLocaleLowerCase("es") ===
-        String(producto?.nombre || "")
-          .trim()
-          .toLocaleLowerCase("es")
-    );
+  const variantesDeProducto = useCallback(
+    (producto) =>
+      variantesApi.filter(
+        (v) =>
+          String(v.producto || "")
+            .trim()
+            .toLocaleLowerCase("es") ===
+          String(producto?.nombre || "")
+            .trim()
+            .toLocaleLowerCase("es")
+      ),
+    [variantesApi]
+  );
 
   useEffect(() => {
     let activo = true;
-    listarProductosApi()
-      .then((datos) => {
+    Promise.all([listarProductosApi(), listarSubcategoriasProductoApi()])
+      .then(([datos, subs]) => {
         if (!Array.isArray(datos)) {
           throw new Error("La API no devolvió una lista válida de productos.");
         }
@@ -287,16 +352,26 @@ export default function Productos() {
               variantes: Array.isArray(p.variantes) ? p.variantes : [],
             }))
           );
+          if (Array.isArray(subs) && subs.length > 0) {
+            setSubcategoriasApi(
+              subs.filter(
+                (s) =>
+                  ![false, "Inactivo", "inactivo", "INACTIVO", 0].includes(
+                    s.estado
+                  )
+              )
+            );
+          }
           setErrorCarga("");
         }
       })
       .catch((err) => {
         if (activo) {
           setErrorCarga(err.message || "No se pudieron cargar los productos.");
-          setAlerta({
-            type: "error",
-            message: err.message || "No se pudieron cargar los productos.",
-          });
+          notificar(
+            "error",
+            err.message || "No se pudieron cargar los productos."
+          );
         }
       })
       .finally(() => {
@@ -305,7 +380,44 @@ export default function Productos() {
     return () => {
       activo = false;
     };
-  }, []);
+  }, [notificar]);
+
+  const catalogoSubcategorias = useMemo(() => {
+    const mapa = new Map();
+
+    subcategoriasApi.forEach((s) => {
+      const clave = normalizarTexto(s.nombre);
+      if (!clave) return;
+      mapa.set(clave, {
+        id: s.id,
+        nombre: s.nombre,
+        grupo: inferirGrupoProducto(s.nombre, s.categoria),
+      });
+    });
+
+    productos.forEach((p) => {
+      const nombre = String(p.tipo || "").trim();
+      const clave = normalizarTexto(nombre);
+      if (!clave || mapa.has(clave)) return;
+      mapa.set(clave, {
+        id: p.id_subcategoria ?? null,
+        nombre,
+        grupo: inferirGrupoProducto(nombre, p.categoria || ""),
+      });
+    });
+
+    if (mapa.size === 0) {
+      TIPOS_RESPALDO.forEach((nombre) => {
+        mapa.set(normalizarTexto(nombre), {
+          id: null,
+          nombre,
+          grupo: inferirGrupoProducto(nombre),
+        });
+      });
+    }
+
+    return Array.from(mapa.values());
+  }, [subcategoriasApi, productos]);
 
   const [busqueda, setBusqueda] = useState("");
   const [filtroPublico, setFiltroPublico] = useState("");
@@ -316,8 +428,9 @@ export default function Productos() {
   const [modal, setModal] = useState(null);
   const [productoId, setProductoId] = useState(null);
   const [formProducto, setFormProducto] = useState(PRODUCTO_VACIO);
-  const [registrarVarianteInicial, setRegistrarVarianteInicial] = useState(false);
+  const [registrarVarianteInicial, setRegistrarVarianteInicial] = useState(true);
   const [formVariante, setFormVariante] = useState(VARIANTE_VACIA);
+  const [variantesNuevas, setVariantesNuevas] = useState([]);
   const [pasoRegistro, setPasoRegistro] = useState(1);
 
   const [fotosProducto, setFotosProducto] = useState([]);
@@ -330,64 +443,87 @@ export default function Productos() {
   const [cargandoInsumos, setCargandoInsumos] = useState(false);
   const [errorCatalogoInsumos, setErrorCatalogoInsumos] = useState("");
 
+  // Determina si el producto actual es Accesorios o Ropa
+  const esAccesorioSeleccionado = useMemo(() => {
+    if (formProducto.grupoTipo === "Accesorios") return true;
+    const sub = catalogoSubcategorias.find(
+      (s) => normalizarTexto(s.nombre) === normalizarTexto(formProducto.tipo)
+    );
+    return sub
+      ? sub.grupo === "Accesorios"
+      : inferirGrupoProducto(formProducto.tipo) === "Accesorios";
+  }, [formProducto.grupoTipo, formProducto.tipo, catalogoSubcategorias]);
+
+  const subcategoriasFiltradas = useMemo(() => {
+    const porGrupo = catalogoSubcategorias.filter(
+      (s) => s.grupo === formProducto.grupoTipo
+    );
+    return porGrupo.length > 0 ? porGrupo : catalogoSubcategorias;
+  }, [catalogoSubcategorias, formProducto.grupoTipo]);
+
+  const cargarCatalogoInsumos = useCallback(async () => {
+    setCargandoInsumos(true);
+    setErrorCatalogoInsumos("");
+    try {
+      const respuesta = await listarInsumosApi();
+      const lista = Array.isArray(respuesta)
+        ? respuesta
+        : [
+            respuesta?.items,
+            respuesta?.insumos,
+            respuesta?.data,
+            respuesta?.resultados,
+            respuesta?.registros,
+          ].find(Array.isArray);
+      if (!Array.isArray(lista)) {
+        throw new Error("La API de insumos no devolvió un listado válido.");
+      }
+      const catalogo = lista
+        .map((item) => ({
+          id: Number(item.id_insumo ?? item.idInsumo ?? item.id),
+          nombre: String(
+            item.nombre ?? item.nombre_insumo ?? item.nombreInsumo ?? ""
+          ).trim(),
+          stock: Number(
+            item.stock ??
+              item.cantidad ??
+              item.cantidad_disponible ??
+              item.cantidadDisponible ??
+              item.existencias ??
+              0
+          ),
+          estado: item.estado ?? "Activo",
+          raw: item,
+        }))
+        .filter(
+          (item) =>
+            Number.isInteger(item.id) &&
+            item.id > 0 &&
+            item.nombre &&
+            ![false, "Inactivo", "inactivo", "INACTIVO", 0].includes(
+              item.estado
+            )
+        );
+      setCatalogoInsumos(catalogo);
+      return catalogo;
+    } catch (err) {
+      setCatalogoInsumos([]);
+      setErrorCatalogoInsumos(
+        err.message || "No se pudieron cargar los insumos."
+      );
+      return [];
+    } finally {
+      setCargandoInsumos(false);
+    }
+  }, []);
+
+  // Cargar insumos en el Paso 2 cuando el tipo es Accesorios
   useEffect(() => {
-    if (modal !== "producto" || pasoRegistro !== 2 || !registrarVarianteInicial) {
+    if (modal !== "producto" || pasoRegistro !== 2 || !esAccesorioSeleccionado) {
       return;
     }
-    let activo = true;
-    const cargar = async () => {
-      await Promise.resolve();
-      if (!activo) return;
-      setCargandoInsumos(true);
-      setErrorCatalogoInsumos("");
-      try {
-        const respuesta = await listarInsumosApi();
-        const lista = Array.isArray(respuesta)
-          ? respuesta
-          : [
-              respuesta?.items,
-              respuesta?.insumos,
-              respuesta?.data,
-              respuesta?.resultados,
-              respuesta?.registros,
-            ].find(Array.isArray);
-        if (!Array.isArray(lista)) {
-          throw new Error("La API de insumos no devolvió un listado válido.");
-        }
-        const catalogo = lista
-          .map((item) => ({
-            id: Number(item.id_insumo ?? item.idInsumo ?? item.id),
-            nombre: String(
-              item.nombre ?? item.nombre_insumo ?? item.nombreInsumo ?? ""
-            ).trim(),
-            estado: item.estado,
-          }))
-          .filter(
-            (item) =>
-              Number.isInteger(item.id) &&
-              item.id > 0 &&
-              item.nombre &&
-              ![false, "Inactivo", "inactivo", "INACTIVO", 0].includes(
-                item.estado
-              )
-          );
-        if (activo) setCatalogoInsumos(catalogo);
-      } catch (err) {
-        if (activo) {
-          setCatalogoInsumos([]);
-          setErrorCatalogoInsumos(
-            err.message || "No se pudieron cargar los insumos."
-          );
-        }
-      } finally {
-        if (activo) setCargandoInsumos(false);
-      }
-    };
-    cargar();
-    return () => {
-      activo = false;
-    };
-  }, [modal, pasoRegistro, registrarVarianteInicial]);
+    cargarCatalogoInsumos();
+  }, [modal, pasoRegistro, esAccesorioSeleccionado, cargarCatalogoInsumos]);
 
   const [nombreInsumo, setNombreInsumo] = useState("");
   const [cantidadInsumo, setCantidadInsumo] = useState(1);
@@ -529,38 +665,67 @@ export default function Productos() {
     setCamposTocados({});
     setPasoRegistro(1);
     setProductoId(null);
+    setVariantesNuevas([]);
     setError("");
     setFichaAbierta(null);
   };
 
-  const reiniciarVariante = () => {
+  const reiniciarFormularioVariante = () => {
     setFormVariante({ ...VARIANTE_VACIA });
     setInsumos([]);
     setNombreInsumo("");
     setCantidadInsumo(1);
+    setCamposTocados((prev) => ({
+      ...prev,
+      precio: false,
+      stock: false,
+      cantidad: false,
+    }));
     setError("");
   };
 
   const abrirCrear = () => {
     setCamposTocados({});
     setProductoId(null);
-    setFormProducto({ ...PRODUCTO_VACIO });
+    const primerasRopa = catalogoSubcategorias.filter((s) => s.grupo === "Ropa");
+    const inicial =
+      primerasRopa[0] ||
+      catalogoSubcategorias[0] || {
+        id: null,
+        nombre: "Camiseta",
+        grupo: "Ropa",
+      };
+
+    setFormProducto({
+      ...PRODUCTO_VACIO,
+      grupoTipo: inicial.grupo,
+      tipo: inicial.nombre,
+      id_subcategoria: inicial.id,
+    });
     setFotosProducto([]);
     setPasoRegistro(1);
     setRegistrarVarianteInicial(true);
+    setVariantesNuevas([]);
     setUrlFoto("");
-    reiniciarVariante();
+    reiniciarFormularioVariante();
     setModal("producto");
   };
 
   const abrirEditar = (p) => {
     setCamposTocados({});
     setProductoId(p.id);
+    const subMatch = catalogoSubcategorias.find(
+      (s) => normalizarTexto(s.nombre) === normalizarTexto(p.tipo)
+    );
+    const grupo = subMatch ? subMatch.grupo : inferirGrupoProducto(p.tipo);
+
     setFormProducto({
       nombre: p.nombre,
       estado: p.estado,
       descripcion: p.descripcion || "",
-      tipo: p.tipo,
+      grupoTipo: grupo,
+      tipo: subMatch ? subMatch.nombre : p.tipo,
+      id_subcategoria: subMatch?.id ?? p.id_subcategoria ?? null,
       publico: p.publico,
       foto: p.foto || "",
     });
@@ -574,8 +739,32 @@ export default function Productos() {
     setUrlFoto("");
     setPasoRegistro(1);
     setRegistrarVarianteInicial(false);
-    setError("");
+    setVariantesNuevas([]);
+    reiniciarFormularioVariante();
     setModal("producto");
+  };
+
+  const seleccionarGrupoProducto = (grupo) => {
+    const candidatos = catalogoSubcategorias.filter((s) => s.grupo === grupo);
+    const elegido = candidatos[0];
+
+    setFormProducto((prev) => ({
+      ...prev,
+      grupoTipo: grupo,
+      tipo: elegido ? elegido.nombre : prev.tipo,
+      id_subcategoria: elegido ? elegido.id : prev.id_subcategoria,
+    }));
+
+    // Si cambia a Ropa, se limpian inmediatamente las fichas técnicas de insumos
+    if (grupo !== "Accesorios") {
+      setInsumos([]);
+      setNombreInsumo("");
+      setCantidadInsumo(1);
+      setVariantesNuevas((prev) =>
+        prev.map((v) => ({ ...v, insumos: [] }))
+      );
+    }
+    setError("");
   };
 
   /* =========================================
@@ -628,6 +817,63 @@ export default function Productos() {
     setError("");
   };
 
+  /* =========================================
+     CÁLCULO Y VALIDACIÓN DE CONSUMO DE INSUMOS
+  ========================================= */
+  const calcularConsumoInsumos = useCallback(
+    (listaVariantes) => {
+      const mapaConsumo = new Map();
+      if (!esAccesorioSeleccionado) return mapaConsumo;
+
+      listaVariantes.forEach((v) => {
+        const stockVar = Number(v.stock);
+        const multiplicador =
+          Number.isInteger(stockVar) && stockVar > 0 ? stockVar : 1;
+        const fichaVar = Array.isArray(v.insumos) ? v.insumos : [];
+
+        fichaVar.forEach((item) => {
+          const id = Number(item.id);
+          const totalItem = Number(item.cantidad) * multiplicador;
+          const prev = mapaConsumo.get(id) || {
+            id,
+            nombre: item.nombre || `Insumo #${id}`,
+            cantidadTotal: 0,
+          };
+          prev.cantidadTotal += totalItem;
+          mapaConsumo.set(id, prev);
+        });
+      });
+
+      return mapaConsumo;
+    },
+    [esAccesorioSeleccionado]
+  );
+
+  const validarStockGlobalInsumos = useCallback(
+    (listaVariantes, catalogoActual = catalogoInsumos) => {
+      if (!esAccesorioSeleccionado) return "";
+      const consumoTotal = calcularConsumoInsumos(listaVariantes);
+
+      for (const [, req] of consumoTotal.entries()) {
+        const insumoCatalogo = catalogoActual.find(
+          (c) => Number(c.id) === Number(req.id)
+        );
+        if (!insumoCatalogo) {
+          return `El insumo "${req.nombre}" no existe o está inactivo en inventario.`;
+        }
+        const disponible = Number(insumoCatalogo.stock ?? 0);
+        if (disponible <= 0) {
+          return `Sin stock disponible para "${insumoCatalogo.nombre}" (disponible: 0). No se puede registrar el accesorio.`;
+        }
+        if (req.cantidadTotal > disponible) {
+          return `Stock insuficiente de "${insumoCatalogo.nombre}": se requieren ${req.cantidadTotal} unidad(es) en total y solo hay ${disponible} disponibles.`;
+        }
+      }
+      return "";
+    },
+    [esAccesorioSeleccionado, calcularConsumoInsumos, catalogoInsumos]
+  );
+
   const siguientePaso = (e) => {
     e.preventDefault();
     setCamposTocados((prev) => ({ ...prev, nombre: true, fotos: true }));
@@ -639,24 +885,91 @@ export default function Productos() {
       setError(errorFotos);
       return;
     }
+    if (!formProducto.tipo) {
+      setError("Debes seleccionar una subcategoría o tipo de producto.");
+      return;
+    }
     setError("");
     setPasoRegistro(2);
   };
 
   /* =========================================
-     GUARDAR PRODUCTO
+     AGREGAR VARIANTE A LA LISTA DEL PASO 2
+  ========================================= */
+  const construirVarianteActual = () => {
+    const fichaLimpia = esAccesorioSeleccionado
+      ? insumos.map((i) => ({
+          id: Number(i.id),
+          nombre: i.nombre,
+          cantidad: Number(i.cantidad),
+        }))
+      : [];
+
+    return {
+      tempId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      color: formVariante.color,
+      talla: formVariante.talle,
+      talle: formVariante.talle,
+      precio: Number(formVariante.precio),
+      stock: Number(formVariante.stock) || 0,
+      estado: formVariante.estado,
+      ...(formVariante.foto ? { foto: formVariante.foto } : {}),
+      insumos: fichaLimpia,
+    };
+  };
+
+  const agregarOtraVariante = () => {
+    setCamposTocados((prev) => ({
+      ...prev,
+      precio: true,
+      stock: true,
+    }));
+
+    if (errorPrecio || errorStock) {
+      setError(errorPrecio || errorStock);
+      return;
+    }
+
+    const duplicada = variantesNuevas.some(
+      (v) =>
+        v.color === formVariante.color &&
+        (v.talla || v.talle) === formVariante.talle
+    );
+    if (duplicada) {
+      setError(
+        `Ya agregaste una variante con color ${formVariante.color} y talla ${formVariante.talle}.`
+      );
+      return;
+    }
+
+    const nuevaVariante = construirVarianteActual();
+    const listaTentativa = [...variantesNuevas, nuevaVariante];
+
+    if (esAccesorioSeleccionado) {
+      const errStock = validarStockGlobalInsumos(listaTentativa);
+      if (errStock) {
+        setError(errStock);
+        notificar("error", errStock);
+        return;
+      }
+    }
+
+    setVariantesNuevas(listaTentativa);
+    reiniciarFormularioVariante();
+  };
+
+  /* =========================================
+     GUARDAR PRODUCTO (REGISTRAR Y EDITAR)
   ========================================= */
   const guardarProducto = async (e) => {
     e.preventDefault();
     if (guardandoProducto) return;
-    if (pasoRegistro !== 2 && productoId === null) return;
+    if (pasoRegistro !== 2) return;
 
     setCamposTocados((prev) => ({
       ...prev,
       nombre: true,
       fotos: true,
-      precio: true,
-      stock: true,
     }));
 
     if (errorFotos) {
@@ -683,74 +996,143 @@ export default function Productos() {
       return;
     }
 
-    if (
+    // Reunir todas las variantes nuevas a registrar (las ya añadidas + la que esté diligenciada en el form)
+    let variantesFinales = [...variantesNuevas];
+    const hayFormDiligenciado =
       registrarVarianteInicial &&
-      productoId === null &&
-      (errorPrecio || errorStock)
-    ) {
-      setError(errorPrecio || errorStock);
-      return;
-    }
+      (formVariante.precio !== "" ||
+        Number(formVariante.stock) > 0 ||
+        (esAccesorioSeleccionado && insumos.length > 0));
 
-    const ficha = insumos.map((i) => ({
-      id: Number(i.id),
-      cantidad: Number(i.cantidad),
-    }));
-
-    if (
-      registrarVarianteInicial &&
-      productoId === null &&
-      ficha.some(
-        (i) =>
-          !Number.isInteger(i.id) ||
-          i.id <= 0 ||
-          !Number.isInteger(i.cantidad) ||
-          i.cantidad <= 0
-      )
-    ) {
-      setError(
-        "Los insumos deben tener un ID real y una cantidad entera mayor que cero."
+    if (hayFormDiligenciado) {
+      setCamposTocados((prev) => ({ ...prev, precio: true, stock: true }));
+      if (errorPrecio || errorStock) {
+        setError(errorPrecio || errorStock);
+        return;
+      }
+      const actual = construirVarianteActual();
+      const yaExisteEnLista = variantesFinales.some(
+        (v) =>
+          v.color === actual.color &&
+          (v.talla || v.talle) === (actual.talla || actual.talle)
       );
-      return;
+      if (yaExisteEnLista) {
+        setError(
+          `Ya agregaste una variante con color ${actual.color} y talla ${actual.talla}.`
+        );
+        return;
+      }
+      variantesFinales.push(actual);
     }
+
+    // Validar stock total de insumos si es Accesorio
+    let catalogoFresco = catalogoInsumos;
+    const consumoTotal = calcularConsumoInsumos(variantesFinales);
+
+    if (esAccesorioSeleccionado && consumoTotal.size > 0) {
+      catalogoFresco = await cargarCatalogoInsumos();
+      const errStockInsumos = validarStockGlobalInsumos(
+        variantesFinales,
+        catalogoFresco
+      );
+      if (errStockInsumos) {
+        setError(errStockInsumos);
+        notificar("error", errStockInsumos);
+        return;
+      }
+    }
+
+    const subSeleccionada = catalogoSubcategorias.find(
+      (s) => normalizarTexto(s.nombre) === normalizarTexto(formProducto.tipo)
+    );
+    const idSubcategoriaValido =
+      formProducto.id_subcategoria ?? subSeleccionada?.id ?? null;
 
     const editando = productoId !== null;
+    const primeraVariante =
+      !editando && variantesFinales.length > 0 ? variantesFinales[0] : null;
+    const variantesExtra = editando
+      ? variantesFinales
+      : variantesFinales.slice(1);
+
+    const formatearVariantePayload = (v, incluirProductoRef = false) => {
+      const fichaPayload = esAccesorioSeleccionado
+        ? (v.insumos || []).map((i) => ({
+            id: Number(i.id),
+            cantidad: Number(i.cantidad),
+          }))
+        : [];
+      return {
+        ...(incluirProductoRef
+          ? { id_producto: Number(productoId), producto: nombre }
+          : {}),
+        color: v.color,
+        talla: v.talla || v.talle,
+        precio: Number(v.precio),
+        stock: Number(v.stock) || 0,
+        estado: v.estado,
+        ...(v.foto ? { foto: v.foto } : {}),
+        insumos: fichaPayload,
+      };
+    };
+
     const datos = {
       nombre,
-      tipo: formProducto.tipo,
+      tipo: subSeleccionada?.nombre || formProducto.tipo,
+      ...(idSubcategoriaValido
+        ? { id_subcategoria: idSubcategoriaValido }
+        : {}),
       publico: formProducto.publico,
       descripcion: formProducto.descripcion.trim(),
       estado: formProducto.estado,
       fotos: fotosProducto,
-      ...(registrarVarianteInicial && !editando
-        ? {
-            variante: {
-              color: formVariante.color,
-              talla: formVariante.talle,
-              precio: Number(formVariante.precio),
-              stock: Number(formVariante.stock) || 0,
-              estado: formVariante.estado,
-              ...(formVariante.foto ? { foto: formVariante.foto } : {}),
-              insumos: ficha,
-            },
-          }
+      ...(primeraVariante
+        ? { variante: formatearVariantePayload(primeraVariante, false) }
         : {}),
     };
 
     try {
       setGuardandoProducto(true);
       setError("");
-      const creado = editando
+      const guardado = editando
         ? await actualizarProductoApi(productoId, datos)
         : await registrarProductoApi(datos);
 
+      const idProductoFinal = guardado?.id ?? productoId;
+
+      // Registrar las variantes adicionales (o nuevas en edición)
+      if (variantesExtra.length > 0 && idProductoFinal) {
+        for (const vExtra of variantesExtra) {
+          const payloadVar = {
+            ...formatearVariantePayload(vExtra, false),
+            id_producto: Number(idProductoFinal),
+            producto: nombre,
+          };
+          await registrarVarianteProductoApi(payloadVar);
+        }
+      }
+
+      // Descontar en Insumos las cantidades usadas por todas las variantes de Accesorios
+      if (esAccesorioSeleccionado && consumoTotal.size > 0) {
+        for (const [idIns, req] of consumoTotal.entries()) {
+          const insumoCat = catalogoFresco.find(
+            (c) => Number(c.id) === Number(idIns)
+          );
+          if (insumoCat) {
+            await descontarStockInsumoApi(insumoCat, req.cantidadTotal);
+          }
+        }
+      }
+
       setProductos((prev) => {
-        const sinDuplicado = prev.filter((p) => p.id !== creado.id);
+        const sinDuplicado = prev.filter((p) => p.id !== guardado.id);
         return [
           ...sinDuplicado,
           {
-            ...creado,
-            variantes: Array.isArray(creado.variantes) ? creado.variantes : [],
+            ...guardado,
+            variantes: Array.isArray(guardado.variantes)
+              ? guardado.variantes
+              : [],
           },
         ];
       });
@@ -758,7 +1140,10 @@ export default function Productos() {
       cerrar();
 
       try {
-        const lista = await listarProductosApi();
+        const [lista, listaVar] = await Promise.all([
+          listarProductosApi(),
+          listarProductoVariantesApi().catch(() => null),
+        ]);
         if (!Array.isArray(lista)) {
           throw new Error("Respuesta de listado inválida.");
         }
@@ -768,21 +1153,36 @@ export default function Productos() {
             variantes: Array.isArray(p.variantes) ? p.variantes : [],
           }))
         );
+        if (Array.isArray(listaVar)) {
+          setVariantesApi(
+            listaVar.map((v) => ({
+              ...v,
+              talle: v.talle || v.talla || "",
+              insumos: Array.isArray(v.insumos) ? v.insumos : [],
+            }))
+          );
+        }
         setErrorCarga("");
-        setAlerta({
-          type: "success",
-          message: editando
-            ? "Producto actualizado correctamente."
-            : "Producto registrado correctamente.",
-        });
+        notificar(
+          "success",
+          editando
+            ? esAccesorioSeleccionado && consumoTotal.size > 0
+              ? "Producto actualizado e insumos descontados correctamente."
+              : "Producto actualizado correctamente."
+            : esAccesorioSeleccionado && consumoTotal.size > 0
+              ? "Accesorio registrado y stock de insumos descontado correctamente."
+              : "Producto registrado correctamente."
+        );
       } catch (err) {
-        setAlerta({
-          type: "error",
-          message: `Producto guardado, pero no se pudo actualizar el listado: ${err.message}`,
-        });
+        notificar(
+          "error",
+          `Producto guardado, pero no se pudo actualizar el listado: ${err.message}`
+        );
       }
     } catch (err) {
-      setError(err.message || "No se pudo registrar el producto.");
+      const msg = err.message || "No se pudo guardar el producto.";
+      setError(msg);
+      notificar("error", msg);
     } finally {
       setGuardandoProducto(false);
     }
@@ -813,15 +1213,12 @@ export default function Productos() {
             : p
         )
       );
-      setAlerta({
-        type: "success",
-        message: "Estado actualizado correctamente.",
-      });
+      notificar("success", "Estado actualizado correctamente.");
     } catch (err) {
-      setAlerta({
-        type: "error",
-        message: err.message || "No se pudo actualizar el estado del producto.",
-      });
+      notificar(
+        "error",
+        err.message || "No se pudo actualizar el estado del producto."
+      );
     } finally {
       setEstadosGuardando((prev) => prev.filter((id) => id !== producto.id));
     }
@@ -849,15 +1246,12 @@ export default function Productos() {
           }))
         );
         setErrorCarga("");
-        setAlerta({
-          type: "success",
-          message: "Producto eliminado correctamente.",
-        });
+        notificar("success", "Producto eliminado correctamente.");
       } catch (recargaError) {
-        setAlerta({
-          type: "error",
-          message: `Se eliminó el producto, pero no se pudo actualizar el listado: ${recargaError.message}`,
-        });
+        notificar(
+          "error",
+          `Se eliminó el producto, pero no se pudo actualizar el listado: ${recargaError.message}`
+        );
       }
     } catch (err) {
       setError(err.message || "No se pudo eliminar el producto.");
@@ -867,16 +1261,17 @@ export default function Productos() {
   };
 
   /* =========================================
-     VARIANTES
+     VARIANTES Y AGREGAR INSUMO A FICHA TÉCNICA
   ========================================= */
   const abrirVariantes = (p) => {
     setProductoId(p.id);
     setFichaAbierta(null);
-    reiniciarVariante();
+    reiniciarFormularioVariante();
     setModal("variantes");
   };
 
   const agregarInsumo = () => {
+    if (!esAccesorioSeleccionado) return;
     const idInsumo = Number(nombreInsumo);
     const cantidad = Number(cantidadInsumo);
     const seleccionado = catalogoInsumos.find((i) => i.id === idInsumo);
@@ -889,18 +1284,57 @@ export default function Productos() {
       setError("La cantidad debe ser un número entero mayor que cero.");
       return;
     }
+
+    const existente = insumos.find((i) => i.id === idInsumo);
+    const cantidadAcumulada =
+      (existente ? Number(existente.cantidad) : 0) + cantidad;
+
+    const stockVarActual = Number(formVariante.stock);
+    const multActual =
+      Number.isInteger(stockVarActual) && stockVarActual > 0
+        ? stockVarActual
+        : 1;
+
+    // Sumar lo que ya consumen las variantes agregadas previamente de ese mismo insumo
+    const consumoPrevio = calcularConsumoInsumos(variantesNuevas).get(idInsumo)
+      ?.cantidadTotal || 0;
+    const totalRequerido = consumoPrevio + cantidadAcumulada * multActual;
+    const stockDisponible = Number(seleccionado.stock ?? 0);
+
+    if (stockDisponible <= 0) {
+      const msg = `El insumo "${seleccionado.nombre}" no tiene stock disponible (0 unidades).`;
+      setError(msg);
+      notificar("error", msg);
+      return;
+    }
+
+    if (totalRequerido > stockDisponible) {
+      const msg = `Stock insuficiente para "${seleccionado.nombre}": se requieren ${totalRequerido} unidad(es) y solo hay ${stockDisponible} disponible(s).`;
+      setError(msg);
+      notificar("error", msg);
+      return;
+    }
+
     setInsumos((prev) => {
-      const existente = prev.find((i) => i.id === idInsumo);
       if (existente) {
         return prev.map((i) =>
           i.id === idInsumo
-            ? { ...i, cantidad: Number(i.cantidad) + cantidad }
+            ? {
+                ...i,
+                cantidad: cantidadAcumulada,
+                stockDisponible,
+              }
             : i
         );
       }
       return [
         ...prev,
-        { id: seleccionado.id, nombre: seleccionado.nombre, cantidad },
+        {
+          id: seleccionado.id,
+          nombre: seleccionado.nombre,
+          cantidad,
+          stockDisponible,
+        },
       ];
     });
     setNombreInsumo("");
@@ -944,7 +1378,7 @@ export default function Productos() {
         (!filtroEstado || p.estado === filtroEstado)
       );
     });
-  }, [productos, variantesApi, busqueda, filtroPublico, filtroEstado]);
+  }, [productos, variantesDeProducto, busqueda, filtroPublico, filtroEstado]);
 
   const indicadores = useMemo(
     () => [
@@ -975,10 +1409,9 @@ export default function Productos() {
         icon: <XCircle size={22} />,
       },
     ],
-    [productos, variantesApi]
+    [productos, variantesDeProducto]
   );
 
-  // Filas por página según el alto disponible (sin scroll en la tabla)
   const porPagina = useFilasPorPagina(tableSlotRef, {
     alCambiar: () => setPagina(1),
     recalcularCon: filtrados.length,
@@ -1230,17 +1663,11 @@ export default function Productos() {
           </button>
 
           {formVariante.foto && (
-            <div
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "8px",
-              }}
-            >
+            <div className="prod-variante-foto-preview">
               <ImagenProducto
                 src={formVariante.foto}
                 nombre="Vista previa variante"
-                className="prod-ref-avatar"
+                className="prod-variante-foto-thumb"
               />
               <button
                 type="button"
@@ -1261,127 +1688,172 @@ export default function Productos() {
   );
 
   /* =========================================
-     FICHA TÉCNICA
+     FICHA TÉCNICA (SOLO EN VARIANTES Y SOLO SI ES ACCESORIOS)
   ========================================= */
-  const renderInsumos = () => (
-    <>
-      <div className="prod-section-divider">FICHA TÉCNICA · INSUMOS</div>
-      <p className="prod-field-hint">
-        Selecciona los insumos registrados que se necesitan para fabricar esta
-        variante.
-      </p>
+  const renderInsumos = () => {
+    if (!esAccesorioSeleccionado) return null;
 
-      <div className="prod-insumos-row">
-        <div className="prod-field-group">
-          <label>INSUMO</label>
-          <select
-            value={nombreInsumo}
-            onChange={(e) => {
-              setNombreInsumo(e.target.value);
-              setError("");
-            }}
-            disabled={cargandoInsumos || catalogoInsumos.length === 0}
-          >
-            <option value="">
-              {cargandoInsumos
-                ? "Cargando insumos..."
-                : "Selecciona un insumo"}
-            </option>
-            {catalogoInsumos.map((item) => (
-              <option key={item.id} value={String(item.id)}>
-                {item.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
+    const stockVarActual = Number(formVariante.stock);
+    const unidadesFabricar =
+      Number.isInteger(stockVarActual) && stockVarActual > 0
+        ? stockVarActual
+        : 1;
 
-        <div className="prod-field-group">
-          <label>CANTIDAD</label>
-          <input
-            type="number"
-            min="1"
-            step="1"
-            value={cantidadInsumo}
-            onChange={(e) => {
-              tocarCampo("cantidad");
-              setCantidadInsumo(e.target.value);
-            }}
-          />
-          {camposTocados.cantidad && errorCantidad && (
-            <small className="prod-field-error" role="alert">
-              {errorCantidad}
-            </small>
-          )}
-        </div>
-
-        <button
-          type="button"
-          className="btn-submit-custom"
-          onClick={agregarInsumo}
-          disabled={cargandoInsumos || catalogoInsumos.length === 0}
-          style={{ height: "44px" }}
-        >
-          <Plus size={15} />
-          <span>Agregar</span>
-        </button>
-      </div>
-
-      {errorCatalogoInsumos && (
-        <p className="prod-form-error" role="alert">
-          {errorCatalogoInsumos}
+    return (
+      <>
+        <div className="prod-section-divider">FICHA TÉCNICA · INSUMOS</div>
+        <p className="prod-field-hint">
+          Selecciona los insumos registrados que se necesitan para fabricar esta
+          variante de accesorio. Se descontarán automáticamente del inventario de
+          insumos
+          {unidadesFabricar > 1
+            ? ` (calculado para ${unidadesFabricar} unidades en stock).`
+            : "."}
         </p>
-      )}
 
-      {!cargandoInsumos &&
-        !errorCatalogoInsumos &&
-        catalogoInsumos.length === 0 && (
-          <p className="prod-field-hint">
-            No hay insumos disponibles. Registra primero los insumos en su
-            módulo.
+        <div className="prod-insumos-row">
+          <div className="prod-field-group">
+            <label>INSUMO</label>
+            <select
+              value={nombreInsumo}
+              onChange={(e) => {
+                setNombreInsumo(e.target.value);
+                setError("");
+              }}
+              disabled={cargandoInsumos || catalogoInsumos.length === 0}
+            >
+              <option value="">
+                {cargandoInsumos
+                  ? "Cargando insumos..."
+                  : "Selecciona un insumo"}
+              </option>
+              {catalogoInsumos.map((item) => (
+                <option
+                  key={item.id}
+                  value={String(item.id)}
+                  disabled={Number(item.stock ?? 0) <= 0}
+                >
+                  {item.nombre} (Stock: {item.stock})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="prod-field-group">
+            <label>CANTIDAD</label>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value={cantidadInsumo}
+              onChange={(e) => {
+                tocarCampo("cantidad");
+                setCantidadInsumo(e.target.value);
+              }}
+            />
+            {camposTocados.cantidad && errorCantidad && (
+              <small className="prod-field-error" role="alert">
+                {errorCantidad}
+              </small>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="btn-submit-custom"
+            onClick={agregarInsumo}
+            disabled={cargandoInsumos || catalogoInsumos.length === 0}
+            style={{ height: "44px" }}
+          >
+            <Plus size={15} />
+            <span>Agregar</span>
+          </button>
+        </div>
+
+        {errorCatalogoInsumos && (
+          <p className="prod-form-error" role="alert">
+            {errorCatalogoInsumos}
           </p>
         )}
 
-      <div className="prod-subtable-wrap">
-        <table className="prod-subtable">
-          <thead>
-            <tr>
-              <th>INSUMO</th>
-              <th>CANTIDAD</th>
-              <th style={{ width: "80px", textAlign: "center" }}>ACCIÓN</th>
-            </tr>
-          </thead>
-          <tbody>
-            {insumos.map((i) => (
-              <tr key={i.id}>
-                <td>{i.nombre}</td>
-                <td>{i.cantidad}</td>
-                <td style={{ textAlign: "center" }}>
-                  <button
-                    type="button"
-                    className="prod-close-button"
-                    style={{ color: "var(--prod-red-text)" }}
-                    onClick={() =>
-                      setInsumos((prev) => prev.filter((x) => x.id !== i.id))
-                    }
-                    aria-label={`Quitar ${i.nombre}`}
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {!insumos.length && (
+        {!cargandoInsumos &&
+          !errorCatalogoInsumos &&
+          catalogoInsumos.length === 0 && (
+            <p className="prod-field-hint">
+              No hay insumos disponibles. Registra primero los insumos en su
+              módulo.
+            </p>
+          )}
+
+        <div className="prod-subtable-wrap">
+          <table className="prod-subtable">
+            <thead>
               <tr>
-                <td colSpan={3} className="prod-subtable-empty">
-                  No hay insumos agregados.
-                </td>
+                <th>INSUMO</th>
+                <th>CANT. / UNIDAD</th>
+                <th>TOTAL A DESCONTAR</th>
+                <th>STOCK DISP.</th>
+                <th style={{ width: "80px", textAlign: "center" }}>ACCIÓN</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </>
-  );
+            </thead>
+            <tbody>
+              {insumos.map((i) => {
+                const catItem = catalogoInsumos.find(
+                  (c) => Number(c.id) === Number(i.id)
+                );
+                const stockActual = Number(
+                  catItem?.stock ?? i.stockDisponible ?? 0
+                );
+                const totalDescontar = Number(i.cantidad) * unidadesFabricar;
+                const sinSuficiente = totalDescontar > stockActual;
+
+                return (
+                  <tr key={i.id}>
+                    <td>{i.nombre}</td>
+                    <td>{i.cantidad}</td>
+                    <td>
+                      <strong
+                        style={
+                          sinSuficiente
+                            ? { color: "var(--prod-red-text)" }
+                            : undefined
+                        }
+                      >
+                        {totalDescontar}
+                      </strong>
+                    </td>
+                    <td>{stockActual}</td>
+                    <td style={{ textAlign: "center" }}>
+                      <button
+                        type="button"
+                        className="prod-close-button"
+                        style={{ color: "var(--prod-red-text)" }}
+                        onClick={() =>
+                          setInsumos((prev) =>
+                            prev.filter((x) => x.id !== i.id)
+                          )
+                        }
+                        aria-label={`Quitar ${i.nombre}`}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {!insumos.length && (
+                <tr>
+                  <td colSpan={5} className="prod-subtable-empty">
+                    No hay insumos agregados.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </>
+    );
+  };
 
   /* =========================================
      INTERFAZ PRINCIPAL (ESTRUCTURA INSUMOS)
@@ -1390,10 +1862,10 @@ export default function Productos() {
     <div className="ru-root ru-list-view ru-list-page productos-page">
       {alerta && (
         <AppAlert
-          key={`${alerta.type}-${alerta.message}`}
+          key={alerta.id || `${alerta.type}-${alerta.message}`}
           type={alerta.type}
           message={alerta.message}
-          duration={3000}
+          duration={3500}
           onClose={() => setAlerta(null)}
         />
       )}
@@ -1509,7 +1981,7 @@ export default function Productos() {
       </div>
 
       {/* =====================================
-          REGISTRAR / EDITAR PRODUCTO
+          REGISTRAR / EDITAR PRODUCTO (MISMO FLUJO EN AMBOS)
       ===================================== */}
       {modal === "producto" && (
         <Modal
@@ -1521,15 +1993,13 @@ export default function Productos() {
               : "NUEVO PRODUCTO"
           }
           titulo={
-            productoId !== null
-              ? "Editar Producto"
-              : pasoRegistro === 1
-                ? "Registrar Producto"
-                : "Variantes del Producto"
+            pasoRegistro === 1
+              ? productoId !== null
+                ? "Editar Producto"
+                : "Registrar Producto"
+              : "Variantes del Producto"
           }
-          descripcion={
-            productoId === null ? `Paso ${pasoRegistro} de 2` : undefined
-          }
+          descripcion={`Paso ${pasoRegistro} de 2`}
           onClose={cerrar}
           footer={
             <>
@@ -1537,7 +2007,7 @@ export default function Productos() {
                 type="button"
                 className="btn-cancel-custom"
                 onClick={
-                  pasoRegistro === 2 && productoId === null
+                  pasoRegistro === 2
                     ? () => {
                         setPasoRegistro(1);
                         setError("");
@@ -1545,39 +2015,27 @@ export default function Productos() {
                     : cerrar
                 }
               >
-                {pasoRegistro === 2 && productoId === null
-                  ? "Volver"
-                  : "Cancelar"}
+                {pasoRegistro === 2 ? "Volver" : "Cancelar"}
               </button>
               <button
-                type={
-                  pasoRegistro === 1 && productoId === null
-                    ? "button"
-                    : "submit"
-                }
-                form={
-                  pasoRegistro === 2 || productoId !== null
-                    ? "form-producto"
-                    : undefined
-                }
+                type={pasoRegistro === 1 ? "button" : "submit"}
+                form={pasoRegistro === 2 ? "form-producto" : undefined}
                 className="btn-submit-custom"
                 disabled={
                   guardandoProducto || subiendoFotos || subiendoFotoVariante
                 }
-                onClick={
-                  pasoRegistro === 1 && productoId === null
-                    ? siguientePaso
-                    : undefined
-                }
+                onClick={pasoRegistro === 1 ? siguientePaso : undefined}
               >
                 {subiendoFotos || subiendoFotoVariante
                   ? "Subiendo imagen..."
-                  : productoId !== null
-                    ? "Guardar cambios"
-                    : pasoRegistro === 1
-                      ? "Siguiente: variantes"
-                      : guardandoProducto
-                        ? "Registrando..."
+                  : pasoRegistro === 1
+                    ? "Siguiente: variantes"
+                    : guardandoProducto
+                      ? productoId !== null
+                        ? "Guardando cambios..."
+                        : "Registrando..."
+                      : productoId !== null
+                        ? "Guardar cambios"
                         : "Registrar producto"}
               </button>
             </>
@@ -1665,23 +2123,46 @@ export default function Productos() {
 
                   <div className="prod-section-divider">Tipo de producto</div>
                   <div className="prod-tipos-grid">
-                    {TIPOS.map((tipo) => (
+                    {["Ropa", "Accesorios"].map((grupo) => (
                       <button
                         type="button"
-                        key={tipo}
+                        key={grupo}
                         className={`prod-tipo-btn ${
-                          formProducto.tipo === tipo ? "seleccionado" : ""
+                          formProducto.grupoTipo === grupo ? "seleccionado" : ""
                         }`}
-                        onClick={() =>
-                          setFormProducto((prev) => ({
-                            ...prev,
-                            tipo,
-                          }))
-                        }
+                        onClick={() => seleccionarGrupoProducto(grupo)}
                       >
-                        {tipo}
+                        {grupo}
                       </button>
                     ))}
+                  </div>
+
+                  <div className="prod-field-group full">
+                    <label>Subcategoría registrada *</label>
+                    <div className="prod-tipos-grid">
+                      {subcategoriasFiltradas.map((sub) => (
+                        <button
+                          type="button"
+                          key={sub.id ?? sub.nombre}
+                          className={`prod-tipo-btn ${
+                            normalizarTexto(formProducto.tipo) ===
+                            normalizarTexto(sub.nombre)
+                              ? "seleccionado"
+                              : ""
+                          }`}
+                          onClick={() => {
+                            setFormProducto((prev) => ({
+                              ...prev,
+                              tipo: sub.nombre,
+                              id_subcategoria: sub.id,
+                            }));
+                            setError("");
+                          }}
+                        >
+                          {sub.nombre}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="prod-section-divider">Público objetivo</div>
@@ -1846,32 +2327,174 @@ export default function Productos() {
                     Variantes del producto
                   </div>
                   <p className="prod-field-hint">
-                    Configura color, talla, precio, estado e insumos de la
-                    primera variante.
+                    {esAccesorioSeleccionado
+                      ? "Configura color, talla, precio, estado y la ficha técnica de insumos por cada variante de accesorio."
+                      : "Configura color, talla, precio, stock y estado de las variantes de ropa."}
                   </p>
 
-                  {productoId === null && (
-                    <>
-                      <label className="prod-variante-checkbox">
-                        <input
-                          type="checkbox"
-                          checked={registrarVarianteInicial}
-                          onChange={(e) => {
-                            setRegistrarVarianteInicial(e.target.checked);
-                            setError("");
-                          }}
-                        />
-                        <span>
-                          Registrar primera variante con este producto
-                        </span>
-                      </label>
-
-                      {registrarVarianteInicial && (
-                        <div className="prod-variante-inicial">
-                          {renderCamposVariante()}
-                          {renderInsumos()}
+                  {/* Variantes ya registradas en BD si estamos editando */}
+                  {productoId !== null &&
+                    productoActual &&
+                    (productoActual.variantes || []).length > 0 && (
+                      <>
+                        <div className="prod-section-divider">
+                          Variantes ya registradas
                         </div>
-                      )}
+                        <div className="prod-subtable-wrap">
+                          <table className="prod-subtable">
+                            <thead>
+                              <tr>
+                                <th>COLOR</th>
+                                <th>TALLA</th>
+                                <th>PRECIO</th>
+                                <th>STOCK</th>
+                                <th>ESTADO</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {productoActual.variantes.map((v) => (
+                                <tr key={v.id}>
+                                  <td>{v.color}</td>
+                                  <td>{v.talle}</td>
+                                  <td>
+                                    <strong>{formatoPrecio(v.precio)}</strong>
+                                  </td>
+                                  <td>{v.stock ?? 0}</td>
+                                  <td>
+                                    <span
+                                      className={`prod-status-pill ${
+                                        v.estado === "Activo"
+                                          ? "active"
+                                          : "inactive"
+                                      }`}
+                                    >
+                                      <span className="prod-status-dot" />
+                                      {v.estado}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    )}
+
+                  <label className="prod-variante-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={registrarVarianteInicial}
+                      onChange={(e) => {
+                        setRegistrarVarianteInicial(e.target.checked);
+                        setError("");
+                      }}
+                    />
+                    <span>
+                      {productoId !== null
+                        ? "Agregar nuevas variantes a este producto"
+                        : "Registrar variantes con este producto"}
+                    </span>
+                  </label>
+
+                  {registrarVarianteInicial && (
+                    <div className="prod-variante-inicial">
+                      {renderCamposVariante()}
+                      {esAccesorioSeleccionado && renderInsumos()}
+
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "flex-end",
+                          marginTop: "4px",
+                        }}
+                      >
+                        <button
+                          type="button"
+                          className="btn-submit-custom"
+                          onClick={agregarOtraVariante}
+                        >
+                          <Plus size={16} />
+                          <span>Registrar otra variante</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Tabla de variantes acumuladas para guardar */}
+                  {variantesNuevas.length > 0 && (
+                    <>
+                      <div className="prod-section-divider">
+                        Variantes listas para registrar ({variantesNuevas.length})
+                      </div>
+                      <div className="prod-subtable-wrap">
+                        <table className="prod-subtable">
+                          <thead>
+                            <tr>
+                              <th>COLOR</th>
+                              <th>TALLA</th>
+                              <th>PRECIO</th>
+                              <th>STOCK</th>
+                              <th>ESTADO</th>
+                              {esAccesorioSeleccionado && <th>INSUMOS</th>}
+                              <th style={{ width: "80px", textAlign: "center" }}>
+                                ACCIÓN
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {variantesNuevas.map((v) => (
+                              <tr key={v.tempId}>
+                                <td>{v.color}</td>
+                                <td>{v.talla}</td>
+                                <td>
+                                  <strong>{formatoPrecio(v.precio)}</strong>
+                                </td>
+                                <td>{v.stock}</td>
+                                <td>
+                                  <span
+                                    className={`prod-status-pill ${
+                                      v.estado === "Activo"
+                                        ? "active"
+                                        : "inactive"
+                                    }`}
+                                  >
+                                    <span className="prod-status-dot" />
+                                    {v.estado}
+                                  </span>
+                                </td>
+                                {esAccesorioSeleccionado && (
+                                  <td>
+                                    {(v.insumos || []).length > 0
+                                      ? v.insumos
+                                          .map(
+                                            (i) => `${i.nombre} (x${i.cantidad})`
+                                          )
+                                          .join(", ")
+                                      : "Sin insumos"}
+                                  </td>
+                                )}
+                                <td style={{ textAlign: "center" }}>
+                                  <button
+                                    type="button"
+                                    className="prod-close-button"
+                                    style={{ color: "var(--prod-red-text)" }}
+                                    onClick={() =>
+                                      setVariantesNuevas((prev) =>
+                                        prev.filter(
+                                          (item) => item.tempId !== v.tempId
+                                        )
+                                      )
+                                    }
+                                    aria-label="Quitar variante"
+                                  >
+                                    <Trash2 size={16} />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     </>
                   )}
                 </>
