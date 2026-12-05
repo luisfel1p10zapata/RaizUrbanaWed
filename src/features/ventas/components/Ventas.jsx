@@ -56,11 +56,9 @@ export default function Ventas() {
     facturaActiva,
     search,
     estadoFilter,
-    metodoPagoFilter,
     fechaDesde,
     fechaHasta,
     filtroFechasError,
-    metodosPago,
     safePage,
     totalPages,
     pageItems,
@@ -78,7 +76,6 @@ export default function Ventas() {
     closeAlert,
     setSearch,
     setEstadoFilter,
-    setMetodoPagoFilter,
     setFechaDesde,
     setFechaHasta,
     limpiarFiltros,
@@ -100,7 +97,6 @@ export default function Ventas() {
 
   const hayFiltrosActivos = Boolean(
     (estadoFilter && estadoFilter !== "Todos los estados") ||
-    (metodoPagoFilter && metodoPagoFilter !== "Todos los métodos") ||
     fechaDesde ||
     fechaHasta
   );
@@ -114,6 +110,13 @@ export default function Ventas() {
     if (window.innerWidth <= 768) {
       slot.style.removeProperty("--ru-row-h");
       setPageSize((prev) => (prev === 6 ? prev : 6));
+      return;
+    }
+
+    if (window.innerWidth <= 1024 || window.innerHeight < 620) {
+      slot.style.removeProperty("--ru-row-h");
+      const filasCompacto = Math.min(MAX_PAGE_SIZE, 8);
+      setPageSize((prev) => (prev === filasCompacto ? prev : filasCompacto));
       return;
     }
 
@@ -172,6 +175,8 @@ export default function Ventas() {
 
     const observer = new ResizeObserver(() => schedule(80));
     observer.observe(slot);
+    const onResize = () => schedule(80);
+    window.addEventListener("resize", onResize);
     schedule(40);
 
     if (document.fonts && document.fonts.ready) {
@@ -181,6 +186,7 @@ export default function Ventas() {
     return () => {
       clearTimeout(timeoutId);
       observer.disconnect();
+      window.removeEventListener("resize", onResize);
     };
   }, [recalcularFilas]);
 
@@ -405,7 +411,7 @@ export default function Ventas() {
 
         {/* Barra global de búsqueda + filtros en línea + botón crear */}
         <FiltrarBuscarGlobal
-          searchPlaceholder="Buscar por código, cliente, correo, fecha, total, estado, método u observación..."
+          searchPlaceholder="Buscar por código, cliente, correo, fecha, método de pago, total, estado, producto u observación..."
           searchValue={search}
           onSearchChange={setSearch}
           filters={
@@ -424,25 +430,6 @@ export default function Ventas() {
                   {Object.keys(ESTADO_VENTA_META).map((est) => (
                     <option key={est} value={est}>
                       {est}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="ru-filter-group">
-                <label htmlFor="ventas-filtro-metodo" className="ru-filter-label">
-                  Método de pago:
-                </label>
-                <select
-                  id="ventas-filtro-metodo"
-                  className="ru-filter-select"
-                  value={metodoPagoFilter}
-                  onChange={(e) => setMetodoPagoFilter(e.target.value)}
-                >
-                  <option value="Todos los métodos">Todos los métodos</option>
-                  {metodosPago.map((mp) => (
-                    <option key={mp} value={mp}>
-                      {mp}
                     </option>
                   ))}
                 </select>

@@ -40,10 +40,8 @@ export function useVentas(pageSize = PAGE_SIZE) {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [estadoFilter, setEstadoFilter] = useState("Todos los estados");
-  const [metodoPagoFilter, setMetodoPagoFilter] = useState("Todos los métodos");
   const [fechaDesde, setFechaDesde] = useState("");
   const [fechaHasta, setFechaHasta] = useState("");
-  const [metodosPago, setMetodosPago] = useState(["Efectivo", "Mercado Pago"]);
   const [mpSandbox, setMpSandbox] = useState(false);
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState(null); // { type: "create" | "view" | "edit" | "devolucion", ventaId? }
@@ -98,15 +96,6 @@ export function useVentas(pageSize = PAGE_SIZE) {
     obtenerAuxiliaresVenta()
       .then((aux) => {
         if (!activo || !aux) return;
-        const lista = aux.metodosPago || aux.metodos_pago || [];
-        if (Array.isArray(lista) && lista.length > 0) {
-          const nombres = lista
-            .map((m) => (typeof m === "string" ? m : m?.nombre))
-            .filter(Boolean);
-          if (nombres.length > 0) {
-            setMetodosPago(Array.from(new Set(nombres)));
-          }
-        }
         if (typeof aux.mpSandbox === "boolean") {
           setMpSandbox(aux.mpSandbox);
         } else if (typeof aux.mp_sandbox === "boolean") {
@@ -154,11 +143,10 @@ export function useVentas(pageSize = PAGE_SIZE) {
     () => ({
       search: debouncedSearch,
       estadoVenta: estadoFilter,
-      metodoPago: metodoPagoFilter,
       fechaDesde: filtroFechasError ? "" : fechaDesde,
       fechaHasta: filtroFechasError ? "" : fechaHasta,
     }),
-    [debouncedSearch, estadoFilter, metodoPagoFilter, fechaDesde, fechaHasta, filtroFechasError]
+    [debouncedSearch, estadoFilter, fechaDesde, fechaHasta, filtroFechasError]
   );
 
   /* ---------------- Cargar datos del Backend ---------------- */
@@ -344,11 +332,6 @@ export function useVentas(pageSize = PAGE_SIZE) {
     setPage(1);
   }, []);
 
-  const handleMetodoPagoChange = useCallback((value) => {
-    setMetodoPagoFilter(value);
-    setPage(1);
-  }, []);
-
   const handleFechaDesdeChange = useCallback((value) => {
     setFechaDesde(value);
     setPage(1);
@@ -361,7 +344,6 @@ export function useVentas(pageSize = PAGE_SIZE) {
 
   const limpiarFiltros = useCallback(() => {
     setEstadoFilter("Todos los estados");
-    setMetodoPagoFilter("Todos los métodos");
     setFechaDesde("");
     setFechaHasta("");
     setPage(1);
@@ -685,11 +667,9 @@ export function useVentas(pageSize = PAGE_SIZE) {
     metricas,
     search,
     estadoFilter,
-    metodoPagoFilter,
     fechaDesde,
     fechaHasta,
     filtroFechasError,
-    metodosPago,
     safePage,
     totalPages,
     pageItems: ventas,
@@ -706,7 +686,6 @@ export function useVentas(pageSize = PAGE_SIZE) {
     closeAlert,
     setSearch: handleSearchChange,
     setEstadoFilter: handleEstadoChange,
-    setMetodoPagoFilter: handleMetodoPagoChange,
     setFechaDesde: handleFechaDesdeChange,
     setFechaHasta: handleFechaHastaChange,
     limpiarFiltros,

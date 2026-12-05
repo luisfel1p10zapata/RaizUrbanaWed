@@ -74,6 +74,13 @@ export default function Roles() {
       return;
     }
 
+    if (window.innerWidth <= 1024 || window.innerHeight < 620) {
+      slot.style.removeProperty("--ru-row-h");
+      const filasCompacto = Math.min(MAX_PAGE_SIZE, 8);
+      setPageSize((prev) => (prev === filasCompacto ? prev : filasCompacto));
+      return;
+    }
+
     const slotHeight = Math.floor(slot.getBoundingClientRect().height);
     if (!slotHeight || slotHeight < 180) return;
 
@@ -129,6 +136,8 @@ export default function Roles() {
 
     const observer = new ResizeObserver(() => schedule(80));
     observer.observe(slot);
+    const onResize = () => schedule(80);
+    window.addEventListener("resize", onResize);
     schedule(40);
 
     if (document.fonts && document.fonts.ready) {
@@ -138,6 +147,7 @@ export default function Roles() {
     return () => {
       clearTimeout(timeoutId);
       observer.disconnect();
+      window.removeEventListener("resize", onResize);
     };
   }, [recalcularFilas]);
 

@@ -816,18 +816,23 @@ html, body {
 
 @media (max-width: 1024px) {
   .ru-charts-grid { grid-template-columns: 1fr; }
-  .ru-chart-card { height: auto; min-height: 460px; }
+  .ru-chart-card { height: auto; min-height: 440px; }
+  .ru-dashboard-root .ru-page { padding: 14px 4px 40px; }
 }
 
 @media (max-width: 880px) {
   .ru-dash-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ru-charts-grid { grid-template-columns: 1fr; }
-  .ru-page { padding: 28px 16px 60px; }
-  .ru-chart-card { height: auto; min-height: 480px; }
+  .ru-page { padding: 14px 4px 44px; }
+  .ru-chart-card { height: auto; min-height: 440px; }
   .ru-modal { max-width: 92vw; }
   .ru-modal-header { padding: 22px 20px 16px; }
   .ru-modal-body { padding: 20px 20px 8px; }
   .ru-modal-footer { padding: 16px 20px 22px; }
+}
+
+@media (max-width: 768px) {
+  .ru-dashboard-root .ru-page { padding: 8px 0 36px; }
 }
 
 @media (max-width: 640px) {

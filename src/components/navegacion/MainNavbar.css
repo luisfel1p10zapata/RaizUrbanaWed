@@ -519,9 +519,18 @@ body:has(.main-navbar) {
    LAPTOP PEQUEÑA
 ========================================================= */
 
-@media (max-width: 1180px) {
+@media (max-width: 1180px) and (min-width: 961px) {
+    .main-navbar-links {
+        position: static;
+        transform: none;
+        margin-left: 16px;
+        margin-right: auto;
+        gap: 4px;
+    }
+
     .main-navbar-links a {
-        padding: 9px 16px;
+        padding: 8px 14px;
+        font-size: 14px;
     }
 
     .main-navbar-actions {

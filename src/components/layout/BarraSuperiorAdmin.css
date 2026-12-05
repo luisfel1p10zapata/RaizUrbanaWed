@@ -145,6 +145,20 @@
     box-shadow: 0 12px 30px -16px rgba(0, 0, 0, 0.45);
 }
 
+@media (max-height: 780px) and (min-width: 769px) {
+    .ru-barra-admin {
+        min-height: 44px;
+        margin-bottom: 6px;
+        padding-bottom: 4px;
+    }
+
+    .ru-barra-admin-icono,
+    .ru-barra-admin .ru-notif-trigger-navbar {
+        width: 36px;
+        height: 36px;
+    }
+}
+
 /* =========================================================
    MÓVIL: dentro de la franja superior del menú lateral
 ========================================================= */

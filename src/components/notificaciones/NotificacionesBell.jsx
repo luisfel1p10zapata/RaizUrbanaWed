@@ -44,7 +44,24 @@ const TIPO_META = {
     icon: AlertTriangle,
     tone: 'danger',
   },
+  stockminimo: {
+    label: 'Stock bajo',
+    icon: AlertTriangle,
+    tone: 'danger',
+  },
 };
+
+function normalizarTexto(valor) {
+  return String(valor || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function esRolCliente(currentUser) {
+  return normalizarTexto(currentUser?.rol) === 'cliente';
+}
 
 function formatearTiempoRelativo(fechaIso) {
   if (!fechaIso) return '';
@@ -71,30 +88,125 @@ function formatearTiempoRelativo(fechaIso) {
 
 function tienePermiso(permisos, objetivo) {
   if (!Array.isArray(permisos)) return false;
-  const objNorm = objetivo.toLowerCase();
+  const objNorm = normalizarTexto(objetivo);
   return permisos.some((p) => {
-    const pNorm = String(p || '').trim().toLowerCase();
+    const pNorm = normalizarTexto(p);
     return pNorm === objNorm || pNorm === 'acceso total';
   });
 }
 
-function resolverRutaDestino(notif, currentUser, pathname) {
+function notificacionPermitidaParaUsuario(notif, currentUser) {
+  const tipo = normalizarTexto(notif?.tipo);
+  if (!tipo) return false;
+
+  if (tipo === 'estado_pedido') {
+    return true;
+  }
+
+  if (esRolCliente(currentUser)) {
+    return false;
+  }
+
   const permisos = currentUser?.permisos || [];
-  const tipo = String(notif?.tipo || '').toLowerCase();
-  const mensaje = String(notif?.mensaje || '').toLowerCase();
+  const mensaje = normalizarTexto(notif?.mensaje);
 
   if (tipo === 'pago_pendiente') {
-    return tienePermiso(permisos, 'Ventas') ? '/ventas' : '/cuenta/perfil';
+    return tienePermiso(permisos, 'Ventas');
   }
 
   if (tipo === 'asignacion_produccion') {
-    return tienePermiso(permisos, 'Orden de Produccion')
-      ? '/procesos/produccion'
-      : '/cuenta/perfil';
+    return (
+      tienePermiso(permisos, 'Orden de Produccion') ||
+      tienePermiso(permisos, 'Produccion')
+    );
   }
 
-  if (tipo === 'stock_bajo') {
-    if (mensaje.includes('insumo') && tienePermiso(permisos, 'Insumos')) {
+  if (tipo === 'stock_bajo' || tipo === 'stockminimo') {
+    if (tipo === 'stockminimo' || mensaje.includes('insumo')) {
+      return (
+        tienePermiso(permisos, 'Insumos') ||
+        tienePermiso(permisos, 'Control de Existencias') ||
+        tienePermiso(permisos, 'Inventario')
+      );
+    }
+    if (mensaje.includes('producto')) {
+      return (
+        tienePermiso(permisos, 'Productos') ||
+        tienePermiso(permisos, 'Producto Variante') ||
+        tienePermiso(permisos, 'Control de Existencias') ||
+        tienePermiso(permisos, 'Inventario')
+      );
+    }
+    return (
+      tienePermiso(permisos, 'Productos') ||
+      tienePermiso(permisos, 'Insumos') ||
+      tienePermiso(permisos, 'Control de Existencias') ||
+      tienePermiso(permisos, 'Inventario')
+    );
+  }
+
+  return tienePermiso(permisos, 'Notificaciones');
+}
+
+function obtenerSubtituloNotificaciones(currentUser) {
+  if (esRolCliente(currentUser)) {
+    return 'Revisa las actualizaciones recientes de tus pedidos';
+  }
+
+  const permisos = currentUser?.permisos || [];
+  const areas = [];
+
+  if (tienePermiso(permisos, 'Ventas')) areas.push('ventas');
+  if (
+    tienePermiso(permisos, 'Orden de Produccion') ||
+    tienePermiso(permisos, 'Produccion')
+  ) {
+    areas.push('producción');
+  }
+  areas.push('pedidos');
+  if (
+    tienePermiso(permisos, 'Productos') ||
+    tienePermiso(permisos, 'Insumos') ||
+    tienePermiso(permisos, 'Control de Existencias') ||
+    tienePermiso(permisos, 'Inventario')
+  ) {
+    areas.push('inventario');
+  }
+
+  if (areas.length <= 1) {
+    return 'Revisa tus alertas y actualizaciones recientes';
+  }
+
+  const ultima = areas.pop();
+  const conector = ultima.startsWith('i') ? ' e ' : ' y ';
+  return `Revisa alertas recientes de ${areas.join(', ')}${conector}${ultima}`;
+}
+
+function resolverRutaDestino(notif, currentUser, pathname) {
+  if (!notificacionPermitidaParaUsuario(notif, currentUser)) {
+    return null;
+  }
+
+  const permisos = currentUser?.permisos || [];
+  const tipo = normalizarTexto(notif?.tipo);
+  const mensaje = normalizarTexto(notif?.mensaje);
+
+  if (tipo === 'pago_pendiente') {
+    return tienePermiso(permisos, 'Ventas') ? '/ventas' : null;
+  }
+
+  if (tipo === 'asignacion_produccion') {
+    return tienePermiso(permisos, 'Orden de Produccion') ||
+      tienePermiso(permisos, 'Produccion')
+      ? '/procesos/produccion'
+      : null;
+  }
+
+  if (tipo === 'stock_bajo' || tipo === 'stockminimo') {
+    if (
+      (tipo === 'stockminimo' || mensaje.includes('insumo')) &&
+      tienePermiso(permisos, 'Insumos')
+    ) {
       return '/inventario/insumos';
     }
     if (tienePermiso(permisos, 'Productos')) {
@@ -107,6 +219,9 @@ function resolverRutaDestino(notif, currentUser, pathname) {
   }
 
   if (tipo === 'estado_pedido') {
+    if (esRolCliente(currentUser)) {
+      return '/cuenta/perfil';
+    }
     const enPortalCliente = pathname === '/inicio' || pathname.startsWith('/cuenta');
     if (!enPortalCliente && tienePermiso(permisos, 'Ventas')) {
       return '/ventas';
@@ -187,6 +302,28 @@ export default function NotificacionesBell({
     ultimoTotalRef.current = noLeidas;
   }, []);
 
+  const filtrarRespuesta = useCallback(
+    (res) => {
+      const listaOriginal = Array.isArray(res?.items) ? res.items : [];
+      const filtradas = listaOriginal.filter((item) =>
+        notificacionPermitidaParaUsuario(item, currentUser)
+      );
+      const descartadasNoLeidas = listaOriginal.filter(
+        (item) => !item.leida && !notificacionPermitidaParaUsuario(item, currentUser)
+      ).length;
+      const totalSeguro =
+        filtradas.length === listaOriginal.length
+          ? Number(res?.totalNoLeidas || 0)
+          : Math.max(0, Number(res?.totalNoLeidas || 0) - descartadasNoLeidas);
+
+      return {
+        items: filtradas,
+        totalNoLeidas: totalSeguro,
+      };
+    },
+    [currentUser]
+  );
+
   const cargarNotificaciones = useCallback(
     async ({ silencioso = true } = {}) => {
       if (!autenticado || inFlightRef.current) return;
@@ -194,7 +331,9 @@ export default function NotificacionesBell({
       if (!silencioso) setCargando(true);
 
       try {
-        const res = await obtenerNotificaciones({ limite: 30, offset: 0 });
+        const res = filtrarRespuesta(
+          await obtenerNotificaciones({ limite: 30, offset: 0 })
+        );
         setItems(res.items);
         setTotalNoLeidas(res.totalNoLeidas);
         setError('');
@@ -213,7 +352,7 @@ export default function NotificacionesBell({
         if (!silencioso) setCargando(false);
       }
     },
-    [autenticado, evaluarAlertaPendiente]
+    [autenticado, evaluarAlertaPendiente, filtrarRespuesta]
   );
 
   // Carga inicial + polling cada 20 segundos (pausado cuando la pestaña está oculta)
@@ -232,7 +371,9 @@ export default function NotificacionesBell({
       inFlightRef.current = true;
 
       try {
-        const res = await obtenerNotificaciones({ limite: 30, offset: 0 });
+        const res = filtrarRespuesta(
+          await obtenerNotificaciones({ limite: 30, offset: 0 })
+        );
         if (!activo) return;
         setItems(res.items);
         setTotalNoLeidas(res.totalNoLeidas);
@@ -266,7 +407,7 @@ export default function NotificacionesBell({
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [autenticado, userId, evaluarAlertaPendiente]);
+  }, [autenticado, userId, evaluarAlertaPendiente, filtrarRespuesta]);
 
   // Cierre con Escape y bloqueo de scroll del fondo mientras el modal esté abierto
   useEffect(() => {
@@ -451,7 +592,7 @@ export default function NotificacionesBell({
                       )}
                     </div>
                     <p className="ru-notif-header-subtitle">
-                      Revisa alertas recientes de ventas, producción, pedidos e inventario
+                      {obtenerSubtituloNotificaciones(currentUser)}
                     </p>
                   </div>
                 </div>
@@ -503,7 +644,7 @@ export default function NotificacionesBell({
                 ) : (
                   <ul className="ru-notif-list">
                     {items.map((notif) => {
-                      const meta = TIPO_META[notif.tipo] || {
+                      const meta = TIPO_META[normalizarTexto(notif.tipo)] || {
                         label: 'Aviso',
                         icon: Bell,
                         tone: 'neutral',

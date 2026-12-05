@@ -89,8 +89,8 @@
 
 .ru-root * { box-sizing: border-box; }
 
-/* ============ 3. CONTENCIÓN 100dvh SIN SCROLL (ESCRITORIO / PORTÁTILES) ============ */
-@media (min-width: 769px) and (min-height: 520px) {
+/* ============ 3. CONTENCIÓN 100dvh SIN SCROLL (ESCRITORIO >= 1025px y >= 620px) ============ */
+@media (min-width: 1025px) and (min-height: 620px) {
   html:has(.ru-usuarios-root),
   body:has(.ru-usuarios-root),
   #root:has(.ru-usuarios-root),
@@ -402,10 +402,22 @@
   .ru-usuarios-root .produccion-table .ru-col-doc {
     display: none !important;
   }
-  .ru-usuarios-root .produccion-table .ru-col-user     { padding-left: 16px !important; }
+  .ru-usuarios-root .produccion-table .ru-col-user     { padding-left: 16px !important; min-width: 195px; }
   .ru-usuarios-root .produccion-table .ru-col-rol      { width: 132px; }
   .ru-usuarios-root .produccion-table .ru-col-estado   { width: 108px; }
   .ru-usuarios-root .produccion-table .ru-col-acciones { width: 126px; }
+}
+
+@media (max-width: 1024px) and (min-width: 769px) {
+  .ru-usuarios-root .produccion-table-card .produccion-table-wrapper {
+    overflow-x: auto !important;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ru-usuarios-root .produccion-table-card .produccion-table {
+    min-width: 620px;
+    table-layout: auto;
+  }
 }
 
 /* Móvil (<= 480px): avatar y textos compactos dentro de la tarjeta */

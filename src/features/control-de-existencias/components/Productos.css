@@ -1423,6 +1423,42 @@ html[data-theme="dark"] .prod-delete-overlay,
   white-space: nowrap;
 }
 
+/* =========================================================
+   TABLA Y FILTROS EN PANTALLAS COMPACTAS (769px - 1280px)
+   ========================================================= */
+@media (max-width: 1280px) and (min-width: 769px) {
+  .productos-page .produccion-table-card .produccion-table-wrapper {
+    overflow-x: auto !important;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .productos-page .produccion-table-card .produccion-table {
+    min-width: 820px;
+    table-layout: auto;
+  }
+}
+
+@media (max-width: 768px) {
+  .productos-page .prod-filtros-barra {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .productos-page .prod-filtro-grupo {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 150px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .productos-page .prod-filtro-grupo select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
 /* Móvil: filtros apilados a lo ancho, sin desbordarse */
 @media (max-width: 480px) {
   .productos-page .prod-filtros-barra {
@@ -1432,6 +1468,9 @@ html[data-theme="dark"] .prod-delete-overlay,
   }
 
   .productos-page .prod-filtro-grupo {
+    flex: none;
+    width: 100%;
+    min-width: 0;
     justify-content: space-between;
   }
 

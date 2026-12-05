@@ -47,6 +47,9 @@ from app.modules.ventas.domain.reglas import (
 )
 
 
+CORREO_CLIENTE_GENERAL = "cliente.general@raizurbana.local"
+
+
 def _tz_bogota():
     try:
         return ZoneInfo("America/Bogota")
@@ -719,6 +722,8 @@ class VentaPostgresRepository:
                         v.motivo_cancelacion,
                         v.origen_creacion,
                         v.mp_payment_id,
+                        v.mp_preference_id,
+                        v.mp_status,
                         COALESCE(STRING_AGG(DISTINCT p.nombre, ' '), '') AS productos_txt,
                         COALESCE(STRING_AGG(DISTINCT c.nombre, ' '), '') AS colores_txt,
                         COALESCE(STRING_AGG(DISTINCT t.nombre, ' '), '') AS tallas_txt
@@ -735,7 +740,7 @@ class VentaPostgresRepository:
                     GROUP BY
                         v.id_venta, u.correo, u.numerodoc, u.telefono, u.direccion,
                         r.nombre, mp.nro_cuenta, v.observaciones, v.motivo_cancelacion,
-                        v.origen_creacion, v.mp_payment_id;
+                        v.origen_creacion, v.mp_payment_id, v.mp_preference_id, v.mp_status;
                     """,
                     (ids_candidatos,),
                 )
@@ -773,7 +778,7 @@ class VentaPostgresRepository:
                 extras = {int(row["id_venta"]): row for row in cursor.fetchall()}
 
             q_norm = self._normalizar_texto(buscar_param)
-            raw_tokens = re.split(r"[\s\u00a0·|;]+", q_norm)
+            raw_tokens = re.split(r"(?:[\s\u00a0·|;]+|,(?=\s))", q_norm)
             tokens = [t for t in raw_tokens if t and re.search(r"[a-z0-9#]", t)]
             if not tokens and q_norm:
                 tokens = [q_norm]
@@ -792,7 +797,16 @@ class VentaPostgresRepository:
                 tel_dig = re.sub(r"\D+", "", tel_val)
                 doc_val = str(ext.get("numerodoc") or "")
                 doc_dig = re.sub(r"\D+", "", doc_val)
+                doc_fmt = f"{int(doc_dig):,}".replace(",", ".") if doc_dig.isdigit() else ""
                 comprobante_txt = "comprobante con comprobante" if row.get("foto_comprobante") else "sin comprobante"
+                origen_raw = str(ext.get("origen_creacion") or "")
+                origen_norm = normalizar_nombre(origen_raw)
+                origen_alias = (
+                    "checkout tienda web cliente"
+                    if "cliente" in origen_norm or "checkout" in origen_norm or "carrito" in origen_norm
+                    else "panel administrativo admin"
+                )
+                total_items_num = int(row.get("total_items") or 0)
 
                 fechas_venta = self._formatos_fecha(row.get("fecha"))
                 fechas_entrega = self._formatos_fecha(row.get("fecha_entrega"))
@@ -808,6 +822,7 @@ class VentaPostgresRepository:
                     str(ext.get("correo") or ""),
                     doc_val,
                     doc_dig,
+                    doc_fmt,
                     tel_val,
                     tel_dig,
                     str(ext.get("direccion") or ""),
@@ -829,9 +844,13 @@ class VentaPostgresRepository:
                     str(ext.get("tallas_txt") or ""),
                     str(ext.get("observaciones") or ""),
                     str(ext.get("motivo_cancelacion") or ""),
-                    str(ext.get("origen_creacion") or ""),
+                    origen_raw,
+                    origen_alias,
                     str(ext.get("mp_payment_id") or ""),
-                    str(row.get("total_items") or ""),
+                    str(ext.get("mp_preference_id") or ""),
+                    str(ext.get("mp_status") or ""),
+                    str(total_items_num),
+                    f"{total_items_num} items {total_items_num} unidades",
                     comprobante_txt,
                 ]
                 haystack = self._normalizar_texto(" ".join(p for p in partes if p))
@@ -1090,7 +1109,17 @@ class VentaPostgresRepository:
 
                 if id_usuario is not None:
                     cursor.execute(
-                        "SELECT id_usuario, estado, correo FROM tb_usuario WHERE id_usuario = %s;",
+                        """
+                        SELECT
+                            u.id_usuario,
+                            u.estado,
+                            u.correo,
+                            r.nombre AS rol_nombre,
+                            r.estado AS rol_estado
+                        FROM tb_usuario u
+                        JOIN tb_roles r ON r.id_rol = u.id_rol
+                        WHERE u.id_usuario = %s;
+                        """,
                         (int(id_usuario),),
                     )
                     fila_usr = cursor.fetchone()
@@ -1098,14 +1127,36 @@ class VentaPostgresRepository:
                         raise ValueError("El cliente seleccionado no existe en la base de datos.")
                     es_cliente_general = (
                         str(fila_usr.get("correo") or "").strip().lower()
-                        == "cliente.general@raizurbana.local"
+                        == CORREO_CLIENTE_GENERAL
                     )
-                    if not es_cliente_general and normalizar_nombre(fila_usr.get("estado")) != "activo":
-                        raise ValueError("El cliente seleccionado debe estar en estado Activo para registrar una venta.")
+                    es_rol_cliente = (
+                        normalizar_nombre(fila_usr.get("rol_nombre")) == "cliente"
+                        and bool(fila_usr.get("rol_estado"))
+                    )
+                    estado_usr = normalizar_nombre(fila_usr.get("estado"))
+
+                    if es_cliente_general:
+                        if estado_usr == "inactivo":
+                            raise ValueError("El usuario Cliente General se encuentra inactivo.")
+                    else:
+                        if origen_creacion == ORIGEN_PANEL_ADMIN and not es_rol_cliente:
+                            raise ValueError(
+                                "Solo se pueden registrar ventas para usuarios con rol Cliente o para Cliente General."
+                            )
+                        if estado_usr != "activo":
+                            raise ValueError(
+                                "El cliente seleccionado debe estar en estado Activo para registrar una venta."
+                            )
                     id_usuario = int(fila_usr["id_usuario"])
                 else:
                     cursor.execute(
-                        "SELECT id_usuario, estado, correo FROM tb_usuario WHERE LOWER(BTRIM(correo)) = 'cliente.general@raizurbana.local' LIMIT 1;"
+                        """
+                        SELECT id_usuario, estado, correo
+                        FROM tb_usuario
+                        WHERE LOWER(BTRIM(correo)) = %s
+                        LIMIT 1;
+                        """,
+                        (CORREO_CLIENTE_GENERAL,),
                     )
                     fila_gen = cursor.fetchone()
                     if not fila_gen or normalizar_nombre(fila_gen.get("estado")) == "inactivo":
@@ -1522,30 +1573,58 @@ class VentaPostgresRepository:
         """Obtiene listas maestras para Ventas + bandera mp_sandbox real del entorno del backend."""
         with self._get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
-                cursor.execute(
-                    """
-                    SELECT
-                        u.id_usuario AS id,
-                        concat_ws(' ', u.nombres, u.apellidos) AS nombre,
-                        u.correo AS email,
-                        u.numerodoc AS documento,
-                        u.telefono,
-                        r.nombre AS rol,
-                        (LOWER(BTRIM(u.correo)) = 'cliente.general@raizurbana.local') AS es_cliente_general
-                    FROM tb_usuario u
-                    JOIN tb_roles r ON r.id_rol = u.id_rol
-                    WHERE u.estado = 'Activo'
-                       OR (
-                           LOWER(BTRIM(u.correo)) = 'cliente.general@raizurbana.local'
-                           AND u.estado <> 'Inactivo'
-                       )
-                    ORDER BY
-                        (LOWER(BTRIM(u.correo)) = 'cliente.general@raizurbana.local') DESC,
-                        u.nombres,
-                        u.apellidos;
-                    """
-                )
-                clientes = cursor.fetchall()
+                cursor.execute("SAVEPOINT sp_clientes_venta;")
+                try:
+                    cursor.execute(
+                        """
+                        SELECT
+                            id,
+                            nombre,
+                            email,
+                            documento,
+                            telefono,
+                            rol,
+                            es_cliente_general
+                        FROM public.sp_listar_clientes_venta();
+                        """
+                    )
+                    clientes = cursor.fetchall()
+                    cursor.execute("RELEASE SAVEPOINT sp_clientes_venta;")
+                except psycopg.errors.UndefinedFunction:
+                    cursor.execute("ROLLBACK TO SAVEPOINT sp_clientes_venta;")
+                    cursor.execute(
+                        """
+                        SELECT
+                            u.id_usuario AS id,
+                            BTRIM(concat_ws(' ', u.nombres, u.apellidos)) AS nombre,
+                            u.correo AS email,
+                            u.numerodoc AS documento,
+                            u.telefono,
+                            r.nombre AS rol,
+                            (LOWER(BTRIM(u.correo)) = %s) AS es_cliente_general
+                        FROM public.tb_usuario u
+                        JOIN public.tb_roles r ON r.id_rol = u.id_rol
+                        WHERE (
+                            LOWER(BTRIM(r.nombre)) = 'cliente'
+                            AND r.estado = TRUE
+                            AND LOWER(BTRIM(u.estado)) = 'activo'
+                        )
+                        OR (
+                            LOWER(BTRIM(u.correo)) = %s
+                            AND LOWER(BTRIM(u.estado)) <> 'inactivo'
+                        )
+                        ORDER BY
+                            (LOWER(BTRIM(u.correo)) = %s) DESC,
+                            u.nombres ASC,
+                            u.apellidos ASC;
+                        """,
+                        (
+                            CORREO_CLIENTE_GENERAL,
+                            CORREO_CLIENTE_GENERAL,
+                            CORREO_CLIENTE_GENERAL,
+                        ),
+                    )
+                    clientes = cursor.fetchall()
 
                 cursor.execute(
                     """

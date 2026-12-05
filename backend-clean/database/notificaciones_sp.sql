@@ -39,8 +39,91 @@ CREATE INDEX IF NOT EXISTS idx_tb_notificacion_usuario_no_leidas
 
 
 -- ==============================================================================
+-- 0. fn_usuario_puede_ver_notificacion
+-- Verifica si el usuario activo y su rol activo tienen acceso al tipo de
+-- notificación indicado según los permisos reales en tb_roles_permiso.
+-- Regla clave: el rol Cliente NUNCA puede recibir ni ver alertas internas
+-- (producción, ventas/pagos pendientes, stock bajo/mínimo), únicamente sus
+-- propias actualizaciones de estado_pedido.
+-- ==============================================================================
+CREATE OR REPLACE FUNCTION public.fn_usuario_puede_ver_notificacion(
+    p_id_usuario INT,
+    p_tipo       VARCHAR,
+    p_mensaje    VARCHAR DEFAULT ''
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+AS $$
+DECLARE
+    v_id_rol     INT;
+    v_rol_norm   TEXT;
+    v_tipo_norm  TEXT := translate(LOWER(BTRIM(COALESCE(p_tipo, ''))), 'áéíóúüñ', 'aeiouun');
+    v_msg_norm   TEXT := translate(LOWER(BTRIM(COALESCE(p_mensaje, ''))), 'áéíóúüñ', 'aeiouun');
+    v_req        TEXT[];
+BEGIN
+    IF p_id_usuario IS NULL OR p_id_usuario <= 0 OR v_tipo_norm = '' THEN
+        RETURN FALSE;
+    END IF;
+
+    SELECT
+        r.id_rol,
+        translate(LOWER(BTRIM(COALESCE(r.nombre, ''))), 'áéíóúüñ', 'aeiouun')
+    INTO v_id_rol, v_rol_norm
+    FROM public.tb_usuario u
+    JOIN public.tb_roles r
+      ON r.id_rol = u.id_rol
+    WHERE u.id_usuario = p_id_usuario
+      AND LOWER(BTRIM(COALESCE(u.estado::TEXT, ''))) IN ('activo', 'true', 't', '1')
+      AND LOWER(BTRIM(COALESCE(r.estado::TEXT, ''))) IN ('activo', 'true', 't', '1');
+
+    IF v_id_rol IS NULL THEN
+        RETURN FALSE;
+    END IF;
+
+    -- Las notificaciones de estado de pedido pertenecen al titular del pedido
+    IF v_tipo_norm = 'estado_pedido' THEN
+        RETURN TRUE;
+    END IF;
+
+    -- El rol Cliente no tiene acceso a alertas internas/operativas
+    IF v_rol_norm = 'cliente' THEN
+        RETURN FALSE;
+    END IF;
+
+    IF v_tipo_norm = 'pago_pendiente' THEN
+        v_req := ARRAY['ventas', 'acceso total'];
+    ELSIF v_tipo_norm = 'asignacion_produccion' THEN
+        v_req := ARRAY['orden de produccion', 'produccion', 'acceso total'];
+    ELSIF v_tipo_norm IN ('stock_bajo', 'stockminimo') THEN
+        IF v_tipo_norm = 'stockminimo' OR v_msg_norm LIKE '%insumo%' THEN
+            v_req := ARRAY['insumos', 'control de existencias', 'inventario', 'acceso total'];
+        ELSIF v_msg_norm LIKE '%producto%' THEN
+            v_req := ARRAY['productos', 'producto variante', 'control de existencias', 'inventario', 'acceso total'];
+        ELSE
+            v_req := ARRAY['productos', 'insumos', 'control de existencias', 'inventario', 'acceso total'];
+        END IF;
+    ELSE
+        v_req := ARRAY['notificaciones', 'acceso total'];
+    END IF;
+
+    RETURN EXISTS (
+        SELECT 1
+        FROM public.tb_roles_permiso rp
+        JOIN public.tb_permisos p
+          ON p.id_permiso = rp.id_permiso
+        WHERE rp.id_rol = v_id_rol
+          AND translate(LOWER(BTRIM(COALESCE(p.nombre, ''))), 'áéíóúüñ', 'aeiouun') = ANY (v_req)
+    );
+END;
+$$;
+
+
+-- ==============================================================================
 -- 1. sp_crear_notificacion_usuario
--- Inserta una notificación individual para un usuario activo.
+-- Inserta una notificación individual para un usuario activo si tiene permiso
+-- para recibir ese tipo de notificación.
 -- ==============================================================================
 CREATE OR REPLACE FUNCTION public.sp_crear_notificacion_usuario(
     p_id_usuario INT,
@@ -74,13 +157,8 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    -- Validar que el usuario exista y se encuentre activo
-    IF NOT EXISTS (
-        SELECT 1
-        FROM public.tb_usuario u
-        WHERE u.id_usuario = p_id_usuario
-          AND LOWER(BTRIM(COALESCE(u.estado::TEXT, ''))) IN ('activo', 'true', 't', '1')
-    ) THEN
+    -- Validar que el usuario exista, esté activo y tenga acceso a este tipo de notificación
+    IF NOT public.fn_usuario_puede_ver_notificacion(p_id_usuario, v_tipo_limpio, v_mensaje_limpio) THEN
         RETURN NULL;
     END IF;
 
@@ -122,7 +200,7 @@ LANGUAGE plpgsql
 SECURITY INVOKER
 AS $$
 DECLARE
-    v_modulo_norm    TEXT := LOWER(BTRIM(COALESCE(p_modulo, '')));
+    v_modulo_norm    TEXT := translate(LOWER(BTRIM(COALESCE(p_modulo, ''))), 'áéíóúüñ', 'aeiouun');
     v_tipo_limpio    VARCHAR(30) := LEFT(BTRIM(COALESCE(p_tipo, '')), 30);
     v_mensaje_limpio VARCHAR(255) := LEFT(BTRIM(COALESCE(p_mensaje, '')), 255);
     v_permisos_obj   TEXT[];
@@ -135,10 +213,12 @@ BEGIN
     -- Mapeo dinámico a los permisos reales de tb_permisos (siempre incluye 'acceso total')
     IF v_modulo_norm IN ('ventas', 'venta') THEN
         v_permisos_obj := ARRAY['ventas', 'acceso total'];
+    ELSIF v_modulo_norm IN ('orden de produccion', 'orden_produccion', 'produccion') THEN
+        v_permisos_obj := ARRAY['orden de produccion', 'produccion', 'acceso total'];
     ELSIF v_modulo_norm IN ('control de existencias', 'control_existencias', 'inventario') THEN
         v_permisos_obj := ARRAY['productos', 'insumos', 'control de existencias', 'inventario', 'acceso total'];
     ELSIF v_modulo_norm IN ('productos', 'producto') THEN
-        v_permisos_obj := ARRAY['productos', 'control de existencias', 'inventario', 'acceso total'];
+        v_permisos_obj := ARRAY['productos', 'producto variante', 'control de existencias', 'inventario', 'acceso total'];
     ELSIF v_modulo_norm IN ('insumos', 'insumo') THEN
         v_permisos_obj := ARRAY['insumos', 'control de existencias', 'inventario', 'acceso total'];
     ELSE
@@ -156,7 +236,8 @@ BEGIN
             ON p.id_permiso = rp.id_permiso
         WHERE LOWER(BTRIM(COALESCE(u.estado::TEXT, ''))) IN ('activo', 'true', 't', '1')
           AND LOWER(BTRIM(COALESCE(r.estado::TEXT, ''))) IN ('activo', 'true', 't', '1')
-          AND LOWER(BTRIM(COALESCE(p.nombre, ''))) = ANY (v_permisos_obj)
+          AND translate(LOWER(BTRIM(COALESCE(r.nombre, ''))), 'áéíóúüñ', 'aeiouun') <> 'cliente'
+          AND translate(LOWER(BTRIM(COALESCE(p.nombre, ''))), 'áéíóúüñ', 'aeiouun') = ANY (v_permisos_obj)
     ),
     filtrados AS (
         SELECT d.id_usuario
@@ -219,24 +300,34 @@ LANGUAGE sql
 STABLE
 SECURITY INVOKER
 AS $$
-    WITH conteo AS (
+    WITH autorizadas AS (
+        SELECT
+            n.id_notificacion,
+            n.id_usuario,
+            n.tipo,
+            n.mensaje,
+            n.leida,
+            n.fecha
+        FROM public.tb_notificacion n
+        WHERE n.id_usuario = p_id_usuario
+          AND public.fn_usuario_puede_ver_notificacion(n.id_usuario, n.tipo, n.mensaje)
+    ),
+    conteo AS (
         SELECT COUNT(*)::BIGINT AS no_leidas
-        FROM public.tb_notificacion
-        WHERE id_usuario = p_id_usuario
-          AND leida = FALSE
+        FROM autorizadas
+        WHERE leida = FALSE
     )
     SELECT
-        n.id_notificacion,
-        n.id_usuario,
-        n.tipo,
-        n.mensaje,
-        n.leida,
-        n.fecha,
+        a.id_notificacion,
+        a.id_usuario,
+        a.tipo,
+        a.mensaje,
+        a.leida,
+        a.fecha,
         c.no_leidas AS total_no_leidas
-    FROM public.tb_notificacion n
+    FROM autorizadas a
     CROSS JOIN conteo c
-    WHERE n.id_usuario = p_id_usuario
-    ORDER BY n.fecha DESC, n.id_notificacion DESC
+    ORDER BY a.fecha DESC, a.id_notificacion DESC
     LIMIT GREATEST(1, LEAST(COALESCE(p_limite, 20), 100))
     OFFSET GREATEST(0, COALESCE(p_offset, 0));
 $$;
@@ -267,6 +358,7 @@ BEGIN
     SET leida = TRUE
     WHERE n.id_notificacion = p_id_notificacion
       AND n.id_usuario = p_id_usuario
+      AND public.fn_usuario_puede_ver_notificacion(n.id_usuario, n.tipo, n.mensaje)
     RETURNING
         n.id_notificacion,
         n.id_usuario,
@@ -292,10 +384,11 @@ AS $$
 DECLARE
     v_actualizadas INT := 0;
 BEGIN
-    UPDATE public.tb_notificacion
+    UPDATE public.tb_notificacion AS n
     SET leida = TRUE
-    WHERE id_usuario = p_id_usuario
-      AND leida = FALSE;
+    WHERE n.id_usuario = p_id_usuario
+      AND n.leida = FALSE
+      AND public.fn_usuario_puede_ver_notificacion(n.id_usuario, n.tipo, n.mensaje);
 
     GET DIAGNOSTICS v_actualizadas = ROW_COUNT;
     RETURN COALESCE(v_actualizadas, 0);
@@ -504,6 +597,45 @@ BEGIN
     END IF;
 
     RETURN NEW;
+END;
+$$;
+
+
+-- EVENTO 4C (compatibilidad legado): fn_notificar_stock_minimo
+-- Mantiene la firma existente pero respeta permisos reales de Insumos y excluye Cliente.
+CREATE OR REPLACE FUNCTION public.fn_notificar_stock_minimo(p_id_insumo INT)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY INVOKER
+AS $$
+DECLARE
+    v_nombre  VARCHAR;
+    v_stock   INTEGER;
+    v_min     INTEGER;
+    v_prefijo TEXT;
+    v_msg     TEXT;
+BEGIN
+    SELECT i.nombre, i.stock, i.stock_minimo
+      INTO v_nombre, v_stock, v_min
+      FROM public.tb_insumos i
+     WHERE i.id_insumo = p_id_insumo;
+
+    IF NOT FOUND OR v_stock > v_min THEN
+        RETURN;
+    END IF;
+
+    v_prefijo := 'El insumo "' || v_nombre || '" ';
+    v_msg := LEFT(
+        v_prefijo || 'está en stock mínimo (stock: ' || v_stock || ', mínimo: ' || v_min || ').',
+        255
+    );
+
+    PERFORM public.sp_notificar_por_permiso_modulo(
+        'Insumos',
+        'stock_bajo',
+        v_msg,
+        v_prefijo
+    );
 END;
 $$;
 

@@ -301,27 +301,49 @@ body {
 
 
 /* =========================================================
-   RESPONSIVE
+   RESPONSIVE — Sincronizado con AdminSidebar (1200 / 768 / 480)
    ========================================================= */
 
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
   .admin-content {
-    margin-left: 76px;
-    padding: 24px;
+    margin-left: 226px;
+    padding: 24px 20px;
   }
 
   .admin-layout.sidebar-collapsed .admin-content {
-    margin-left: 76px;
+    margin-left: 72px;
   }
 }
 
-@media (max-width: 650px) {
+@media (max-width: 768px) {
   .admin-content {
     margin-left: 0;
-    padding: 18px;
+    padding: 76px 16px 20px;
   }
 
   .admin-layout.sidebar-collapsed .admin-content {
     margin-left: 0;
+  }
+
+  .admin-page-title {
+    font-size: 23px;
+  }
+
+  .admin-card {
+    padding: 18px 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-content {
+    padding: 72px 10px 16px;
+  }
+
+  .admin-page-title {
+    font-size: 20px;
+  }
+
+  .admin-card {
+    padding: 14px 12px;
   }
 }

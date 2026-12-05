@@ -1,5 +1,8 @@
 """Capa de servicios del módulo de Notificaciones."""
 
+import unicodedata
+from typing import Iterable
+
 from app.modules.notificaciones.repository import (
     NotificacionNoEncontradaError,
     NotificacionRepository,
@@ -9,6 +12,75 @@ from app.modules.notificaciones.schemas import (
     NotificacionResponse,
     NotificacionesListadoResponse,
 )
+
+
+def _normalizar_texto(valor: str | None) -> str:
+    texto = str(valor or "").strip().lower()
+    if not texto:
+        return ""
+    descompuesto = unicodedata.normalize("NFD", texto)
+    return "".join(ch for ch in descompuesto if unicodedata.category(ch) != "Mn")
+
+
+def notificacion_permitida_para_usuario(
+    tipo: str | None,
+    mensaje: str | None,
+    rol: str | None = None,
+    permisos: Iterable[str] | None = None,
+) -> bool:
+    """Valida si un usuario puede ver una notificación según su rol y permisos."""
+    tipo_norm = _normalizar_texto(tipo)
+    if not tipo_norm:
+        return False
+
+    if tipo_norm == "estado_pedido":
+        return True
+
+    rol_norm = _normalizar_texto(rol)
+    if rol_norm == "cliente":
+        return False
+
+    if permisos is None:
+        return True
+
+    permisos_norm = {_normalizar_texto(p) for p in permisos if p}
+    if "acceso total" in permisos_norm:
+        return True
+
+    msg_norm = _normalizar_texto(mensaje)
+
+    if tipo_norm == "pago_pendiente":
+        return "ventas" in permisos_norm
+
+    if tipo_norm == "asignacion_produccion":
+        return bool({"orden de produccion", "produccion"} & permisos_norm)
+
+    if tipo_norm in {"stock_bajo", "stockminimo"}:
+        if tipo_norm == "stockminimo" or "insumo" in msg_norm:
+            return bool(
+                {"insumos", "control de existencias", "inventario"} & permisos_norm
+            )
+        if "producto" in msg_norm:
+            return bool(
+                {
+                    "productos",
+                    "producto variante",
+                    "control de existencias",
+                    "inventario",
+                }
+                & permisos_norm
+            )
+        return bool(
+            {
+                "productos",
+                "insumos",
+                "control de existencias",
+                "inventario",
+            }
+            & permisos_norm
+        )
+
+    return "notificaciones" in permisos_norm
 
 
 class NotificacionService:
@@ -24,6 +96,8 @@ class NotificacionService:
         id_usuario: int,
         limite: int = 20,
         offset: int = 0,
+        rol: str | None = None,
+        permisos: Iterable[str] | None = None,
     ) -> NotificacionesListadoResponse:
         if id_usuario <= 0:
             raise ValueError("El identificador de usuario no es válido.")
@@ -36,6 +110,23 @@ class NotificacionService:
             limite=limite_seguro,
             offset=offset_seguro,
         )
+
+        if rol is not None or permisos is not None:
+            filtrados = [
+                registro
+                for registro in registros
+                if notificacion_permitida_para_usuario(
+                    registro.get("tipo"),
+                    registro.get("mensaje"),
+                    rol=rol,
+                    permisos=permisos,
+                )
+            ]
+            if len(filtrados) != len(registros):
+                total_no_leidas = sum(
+                    1 for registro in filtrados if not registro.get("leida")
+                )
+            registros = filtrados
 
         items = [
             NotificacionResponse.model_validate(registro)
@@ -50,6 +141,8 @@ class NotificacionService:
         self,
         id_notificacion: int,
         id_usuario: int,
+        rol: str | None = None,
+        permisos: Iterable[str] | None = None,
     ) -> NotificacionResponse:
         if id_notificacion <= 0:
             raise ValueError("El identificador de la notificación debe ser mayor que cero.")
@@ -61,7 +154,15 @@ class NotificacionService:
             id_usuario=id_usuario,
         )
 
-        if actualizada is None:
+        if actualizada is None or (
+            (rol is not None or permisos is not None)
+            and not notificacion_permitida_para_usuario(
+                actualizada.get("tipo"),
+                actualizada.get("mensaje"),
+                rol=rol,
+                permisos=permisos,
+            )
+        ):
             raise NotificacionNoEncontradaError(id_notificacion)
 
         return NotificacionResponse.model_validate(actualizada)

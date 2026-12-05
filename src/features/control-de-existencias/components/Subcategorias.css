@@ -757,6 +757,19 @@ html[data-theme="dark"] .sub-modal-overlay,
    RESPONSIVE
    ========================================================= */
 
+@media (max-width: 1200px) and (min-width: 769px) {
+  .subcategorias-page .produccion-table-card .produccion-table-wrapper {
+    overflow-x: auto !important;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .subcategorias-page .produccion-table-card .produccion-table {
+    min-width: 700px;
+    table-layout: auto;
+  }
+}
+
 @media (max-width: 780px) {
   .sub-modal-overlay {
     align-items: flex-end;

@@ -2171,7 +2171,7 @@
   --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.3);
 }
 
-@media (min-width: 769px) and (min-height: 520px) {
+@media (min-width: 1025px) and (min-height: 620px) {
   html:has(.ru-categorias-root),
   body:has(.ru-categorias-root),
   #root:has(.ru-categorias-root),
@@ -2531,8 +2531,20 @@
   .ru-categorias-root .produccion-table-card button.produccion-pagination-button { min-width: 28px; height: 28px; font-size: 12.5px; }
 }
 
-@media (max-height: 519px) {
-  .ru-categorias-root .produccion-table-wrapper { overflow-y: auto; }
+@media (max-height: 619px) {
+  .ru-categorias-root .produccion-table-wrapper { overflow-x: auto; overflow-y: auto; }
+}
+
+@media (max-width: 1024px) and (min-width: 769px) {
+  .ru-categorias-root .produccion-table-card .produccion-table-wrapper {
+    overflow-x: auto !important;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ru-categorias-root .produccion-table-card .produccion-table {
+    min-width: 620px;
+    table-layout: auto;
+  }
 }
 
 /* Tablet y móvil (<= 768px): la tabla pasa a tarjetas con todas las columnas
