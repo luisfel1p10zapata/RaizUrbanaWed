@@ -145,6 +145,123 @@ const DESTACADOS_RESPALDO = [
   },
 ];
 
+/**
+ * Resuelve la imagen de un producto según el color seleccionado.
+ * Prioriza la foto específica de la variante de ese color; si no existe, usa la foto principal del producto.
+ */
+function obtenerImagenPorColor(producto, colorSeleccionado) {
+  if (!producto) return '';
+
+  if (colorSeleccionado && Array.isArray(producto.variantes)) {
+    const variantesDelColor = producto.variantes.filter(
+      (v) =>
+        String(v.color || '').trim().toLowerCase() ===
+        String(colorSeleccionado).trim().toLowerCase()
+    );
+    const conFotoValida = variantesDelColor.find((v) => esUrlImagenValida(v.foto));
+    if (conFotoValida) {
+      return conFotoValida.foto;
+    }
+  }
+
+  return obtenerImagen(producto);
+}
+
+/**
+ * Tarjeta individual de producto con selector de color interactivo en la galería.
+ */
+function TarjetaCatalogo({ prod, onAbrirDetalle }) {
+  const coloresDisponibles = useMemo(
+    () => (Array.isArray(prod.colores) ? prod.colores.filter(Boolean) : []),
+    [prod.colores]
+  );
+
+  const [colorActivo, setColorActivo] = useState(
+    () => coloresDisponibles[0] || ''
+  );
+
+  const varianteColor = useMemo(() => {
+    if (!colorActivo) return null;
+    return resolverVariante(prod, colorActivo, prod.tallas?.[0]);
+  }, [prod, colorActivo]);
+
+  const imagenTarjeta = useMemo(
+    () => obtenerImagenPorColor(prod, colorActivo),
+    [prod, colorActivo]
+  );
+
+  const precioTarjeta = varianteColor?.precio ?? prod.precio;
+
+  return (
+    <article
+      className="catalogo-card"
+      onClick={() => onAbrirDetalle(prod, colorActivo)}
+    >
+      <div className="catalogo-card-media">
+        <img
+          key={`${prod.id}-${colorActivo || 'base'}`}
+          src={imagenTarjeta}
+          alt={`${prod.nombre}${colorActivo ? ` - ${colorActivo}` : ''}`}
+          loading="lazy"
+          onError={(e) => {
+            const respaldo =
+              IMAGENES_RESPALDO[prod.publicoNorm] || IMAGENES_RESPALDO.Unisex;
+            if (e.currentTarget.src !== respaldo) {
+              e.currentTarget.src = respaldo;
+            }
+          }}
+        />
+        <span className="catalogo-card-badge">
+          {prod.publicoNorm.toUpperCase()} · {prod.grupoCategoria}
+        </span>
+      </div>
+
+      <div className="catalogo-card-meta">
+        <div className="catalogo-card-top-row">
+          <span className="catalogo-card-type">{prod.tipo}</span>
+
+          {coloresDisponibles.length > 1 && (
+            <div
+              className="catalogo-card-swatches"
+              role="group"
+              aria-label={`Colores disponibles para ${prod.nombre}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {coloresDisponibles.map((color) => {
+                const seleccionado = colorActivo === color;
+                return (
+                  <button
+                    key={color}
+                    type="button"
+                    title={color}
+                    aria-label={`Ver en color ${color}`}
+                    aria-pressed={seleccionado}
+                    className={`catalogo-card-swatch ${
+                      seleccionado ? 'selected' : ''
+                    }`}
+                    style={{
+                      backgroundColor: COLOR_PALETTE[color] || '#495057',
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setColorActivo(color);
+                    }}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <h3>{prod.nombre}</h3>
+        <p className="catalogo-card-price">
+          {precioTarjeta > 0 ? formatoPrecio(precioTarjeta) : 'Consultar precio'}
+        </p>
+      </div>
+    </article>
+  );
+}
+
 const Catalogo = () => {
   const { agregarProducto, abrirDrawer } = useCarrito();
 
@@ -295,11 +412,11 @@ const Catalogo = () => {
     }));
   }, [productosBase]);
 
-
-  const abrirDetalle = (producto) => {
+  const abrirDetalle = (producto, colorInicial = null) => {
     setProductoModal(producto);
-    const vari = resolverVariante(producto, producto.colores?.[0], producto.tallas?.[0]);
-    setModalColor(vari?.color || producto.colores?.[0] || 'Único');
+    const colorElegido = colorInicial || producto.colores?.[0];
+    const vari = resolverVariante(producto, colorElegido, producto.tallas?.[0]);
+    setModalColor(vari?.color || colorElegido || 'Único');
     setModalTalla(vari?.talla || producto.tallas?.[0] || 'Única');
     setModalCantidad(1);
     setAgregadoOk(false);
@@ -310,6 +427,15 @@ const Catalogo = () => {
     return resolverVariante(productoModal, modalColor, modalTalla);
   }, [productoModal, modalColor, modalTalla]);
 
+  // Al cambiar de color en el modal, cambia también la imagen a la de esa variante/color
+  const imagenPrincipalModal = useMemo(() => {
+    if (!productoModal) return '';
+    if (esUrlImagenValida(varianteModal?.foto)) {
+      return varianteModal.foto;
+    }
+    return obtenerImagenPorColor(productoModal, modalColor);
+  }, [productoModal, varianteModal, modalColor]);
+
   const handleAgregarCarrito = async () => {
     if (!productoModal) return;
 
@@ -318,9 +444,7 @@ const Catalogo = () => {
     const precioUnitario = varianteModal?.precio ?? productoModal.precio;
     const colorSel = varianteModal?.color || modalColor || 'Único';
     const tallaSel = varianteModal?.talla || modalTalla || 'Única';
-    const fotoSel = esUrlImagenValida(varianteModal?.foto)
-      ? varianteModal.foto
-      : obtenerImagen(productoModal);
+    const fotoSel = imagenPrincipalModal || obtenerImagen(productoModal);
 
     if (varianteModal && varianteModal.stock <= 0) return;
 
@@ -357,7 +481,6 @@ const Catalogo = () => {
 
   const esFavoritoModal = productoModal ? favoritos.includes(productoModal.id) : false;
   const sinStockModal = Boolean(varianteModal && varianteModal.stock <= 0);
-  const imagenPrincipalModal = productoModal ? obtenerImagen(productoModal) : '';
 
   return (
     <main className="catalogo-page">
@@ -426,37 +549,11 @@ const Catalogo = () => {
           ) : productosFiltrados.length > 0 ? (
             <div className="catalogo-grid">
               {productosFiltrados.map((prod) => (
-                <article
+                <TarjetaCatalogo
                   key={prod.id}
-                  className="catalogo-card"
-                  onClick={() => abrirDetalle(prod)}
-                >
-                  <div className="catalogo-card-media">
-                    <img
-                      src={obtenerImagen(prod)}
-                      alt={prod.nombre}
-                      loading="lazy"
-                      onError={(e) => {
-                        const respaldo =
-                          IMAGENES_RESPALDO[prod.publicoNorm] || IMAGENES_RESPALDO.Unisex;
-                        if (e.currentTarget.src !== respaldo) {
-                          e.currentTarget.src = respaldo;
-                        }
-                      }}
-                    />
-                    <span className="catalogo-card-badge">
-                      {prod.publicoNorm.toUpperCase()} · {prod.grupoCategoria}
-                    </span>
-                  </div>
-
-                  <div className="catalogo-card-meta">
-                    <span className="catalogo-card-type">{prod.tipo}</span>
-                    <h3>{prod.nombre}</h3>
-                    <p className="catalogo-card-price">
-                      {prod.precio > 0 ? formatoPrecio(prod.precio) : 'Consultar precio'}
-                    </p>
-                  </div>
-                </article>
+                  prod={prod}
+                  onAbrirDetalle={abrirDetalle}
+                />
               ))}
             </div>
           ) : (
@@ -524,9 +621,9 @@ const Catalogo = () => {
 
             <div className="catalogo-modal-media">
               <img
-                key={`${productoModal.id}-${varianteModal?.id || 'base'}`}
+                key={`${productoModal.id}-${modalColor || 'base'}`}
                 src={imagenPrincipalModal}
-                alt={productoModal.nombre}
+                alt={`${productoModal.nombre}${modalColor ? ` - ${modalColor}` : ''}`}
                 onError={(e) => {
                   const respaldo =
                     IMAGENES_RESPALDO[productoModal.publicoNorm] || IMAGENES_RESPALDO.Unisex;
@@ -579,7 +676,10 @@ const Catalogo = () => {
                         key={color}
                         type="button"
                         className={`catalogo-chip ${modalColor === color ? 'selected' : ''}`}
-                        onClick={() => setModalColor(color)}
+                        onClick={() => {
+                          setModalColor(color);
+                          setModalCantidad(1);
+                        }}
                       >
                         <span
                           className="catalogo-dot"
@@ -602,7 +702,10 @@ const Catalogo = () => {
                         key={talla}
                         type="button"
                         className={`catalogo-size ${modalTalla === talla ? 'selected' : ''}`}
-                        onClick={() => setModalTalla(talla)}
+                        onClick={() => {
+                          setModalTalla(talla);
+                          setModalCantidad(1);
+                        }}
                       >
                         {talla}
                       </button>

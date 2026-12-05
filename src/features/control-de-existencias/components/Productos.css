@@ -123,11 +123,6 @@ html[data-theme="dark"] .prod-delete-overlay,
 }
 
 /* =========================================================
-   ENCABEZADO (IGUAL A INSUMOS)
-   ========================================================= */
-
-
-/* =========================================================
    BOTONES
    ========================================================= */
 
@@ -224,7 +219,6 @@ html[data-theme="dark"] .prod-delete-overlay,
    FILTROS SECUNDARIOS (IGUAL A INSUMOS)
    ========================================================= */
 
-
 .productos-page .prod-filtro-grupo {
   display: flex;
   align-items: center;
@@ -260,11 +254,6 @@ html[data-theme="dark"] .prod-delete-overlay,
 }
 
 /* =========================================================
-   TABLA GLOBAL (SLOT IDÉNTICO A INSUMOS)
-   ========================================================= */
-
-
-/* =========================================================
    CELDAS DE LA TABLA DE PRODUCTOS
    ========================================================= */
 
@@ -285,13 +274,16 @@ html[data-theme="dark"] .prod-delete-overlay,
   overflow: hidden;
   color: var(--prod-text);
   background-color: var(--prod-soft-bg);
+  border: 1px solid var(--prod-border);
   border-radius: 10px;
 }
 
 .productos-page .prod-ref-avatar img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
 }
 
 .productos-page .prod-ref-item-info {
@@ -811,18 +803,19 @@ html[data-theme="dark"] .prod-delete-overlay,
 }
 
 /* =========================================================
-   FOTOGRAFÍAS Y GALERÍA
+   FOTOGRAFÍAS Y GALERÍA (REGISTRAR Y EDITAR COMPACTOS)
    ========================================================= */
 
 .prod-modal-overlay .prod-foto-upload {
   width: 100%;
-  min-height: 118px;
+  min-height: 112px;
+  max-height: 136px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 18px;
+  padding: 16px;
   border: 1.5px dashed var(--prod-border);
   border-radius: 12px;
   background-color: var(--prod-soft-bg);
@@ -832,33 +825,30 @@ html[data-theme="dark"] .prod-delete-overlay,
   font-weight: 500;
   cursor: pointer;
   text-align: center;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .prod-modal-overlay .prod-foto-upload:hover:not(:disabled) {
   background-color: var(--prod-hover);
+  border-color: var(--prod-primary);
 }
 
 .prod-modal-overlay .prod-galeria-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
+  width: 100%;
 }
 
 .prod-modal-overlay .prod-galeria-item {
   position: relative;
+  width: 150px;
+  height: 112px;
+  flex: 0 0 150px;
   overflow: hidden;
-  aspect-ratio: 4 / 3;
   border: 1px solid var(--prod-border);
   border-radius: 10px;
   background-color: var(--prod-soft-bg);
-}
-
-.prod-modal-overlay .prod-galeria-item img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 .prod-modal-overlay .prod-galeria-principal {
@@ -871,6 +861,7 @@ html[data-theme="dark"] .prod-delete-overlay,
   color: #ffffff;
   font-size: 10.5px;
   font-weight: 700;
+  line-height: 1.2;
 }
 
 .prod-modal-overlay .prod-galeria-quitar {
@@ -898,6 +889,43 @@ html[data-theme="dark"] .prod-delete-overlay,
 .prod-modal-overlay .prod-url-row input {
   flex: 1;
   min-width: 0;
+}
+
+.prod-modal-overlay .prod-variante-foto-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px;
+  overflow: hidden;
+  border: 1px solid var(--prod-border);
+  border-radius: 10px;
+  background-color: var(--prod-soft-bg);
+}
+
+.prod-modal-overlay .prod-variante-foto-thumb {
+  display: block;
+  position: relative;
+  width: 96px;
+  height: 72px;
+  min-width: 96px;
+  flex: 0 0 96px;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid var(--prod-border);
+  background-color: var(--prod-panel);
+}
+
+.prod-modal-overlay .prod-galeria-item img,
+.prod-modal-overlay .prod-variante-foto-thumb img {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: cover;
+  object-position: center;
 }
 
 /* =========================================================
@@ -1007,12 +1035,12 @@ html[data-theme="dark"] .prod-delete-overlay,
 }
 
 /* =========================================================
-   CONSULTAR PRODUCTO (ALINEADO CON DETALLE DE INSUMO)
+   CONSULTAR PRODUCTO (MISMA PROPORCIÓN DE FOTO QUE REGISTRO)
    ========================================================= */
 
 .prod-modal-overlay .prod-vista-producto {
   display: grid;
-  grid-template-columns: 270px minmax(0, 1fr);
+  grid-template-columns: 280px minmax(0, 1fr);
   gap: 20px;
   width: 100%;
   align-items: start;
@@ -1029,18 +1057,15 @@ html[data-theme="dark"] .prod-delete-overlay,
   justify-content: center;
   align-items: center;
   width: 100%;
-  height: 270px;
+  aspect-ratio: 4 / 3;
+  height: auto;
   overflow: hidden;
   border: 1px solid var(--prod-border);
-  border-radius: 12px;
+  border-radius: 10px;
   background-color: var(--prod-soft-bg);
-  cursor: grab;
+  cursor: pointer;
   touch-action: pan-y;
   user-select: none;
-}
-
-.prod-modal-overlay .prod-vista-imagen:active {
-  cursor: grabbing;
 }
 
 .prod-modal-overlay .prod-vista-imagen > img {
@@ -1048,13 +1073,14 @@ html[data-theme="dark"] .prod-delete-overlay,
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
   pointer-events: none;
   user-select: none;
-  transition: transform 0.2s ease;
+  transition: transform 0.22s ease;
 }
 
 .prod-modal-overlay .prod-vista-imagen-zoom > img {
-  transform: scale(1.6);
+  transform: scale(1.35);
 }
 
 .prod-modal-overlay .prod-vista-flecha {
@@ -1064,8 +1090,8 @@ html[data-theme="dark"] .prod-delete-overlay,
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   transform: translateY(-50%);
   border: 1px solid var(--prod-border);
   border-radius: 50%;
@@ -1075,23 +1101,23 @@ html[data-theme="dark"] .prod-delete-overlay,
 }
 
 .prod-modal-overlay .prod-vista-flecha-izq {
-  left: 10px;
+  left: 8px;
 }
 
 .prod-modal-overlay .prod-vista-flecha-der {
-  right: 10px;
+  right: 8px;
 }
 
 .prod-modal-overlay .prod-vista-zoom-btn {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
+  right: 8px;
+  bottom: 8px;
   z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   border: 1px solid var(--prod-border);
   border-radius: 8px;
   background-color: var(--prod-panel);
@@ -1101,44 +1127,46 @@ html[data-theme="dark"] .prod-delete-overlay,
 
 .prod-modal-overlay .prod-vista-contador {
   position: absolute;
-  bottom: 10px;
-  left: 10px;
-  padding: 5px 10px;
-  border-radius: 20px;
-  background: rgba(28, 29, 54, 0.82);
+  bottom: 8px;
+  left: 8px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background-color: var(--prod-primary);
   color: #ffffff;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 10.5px;
+  font-weight: 700;
 }
 
 .prod-modal-overlay .prod-vista-miniaturas {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-top: 10px;
-  overflow-x: auto;
 }
 
 .prod-modal-overlay .prod-vista-miniatura {
-  flex: 0 0 54px;
-  width: 54px;
-  height: 54px;
-  padding: 2px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  height: auto;
+  padding: 0;
   overflow: hidden;
-  border: 2px solid var(--prod-border);
+  border: 1px solid var(--prod-border);
   border-radius: 8px;
-  background-color: var(--prod-panel);
+  background-color: var(--prod-soft-bg);
   cursor: pointer;
+  transition: border-color 0.15s ease;
 }
 
 .prod-modal-overlay .prod-vista-miniatura.seleccionada {
-  border-color: var(--prod-primary);
+  border: 2px solid var(--prod-primary);
 }
 
 .prod-modal-overlay .prod-vista-miniatura img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 5px;
+  object-position: center;
 }
 
 .prod-modal-overlay .prod-vista-ayuda {
@@ -1153,7 +1181,8 @@ html[data-theme="dark"] .prod-delete-overlay,
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  width: 100%;
   height: 100%;
   padding: 18px;
   text-align: center;
@@ -1387,7 +1416,13 @@ html[data-theme="dark"] .prod-delete-overlay,
   }
 
   .prod-modal-overlay .prod-galeria-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-content: flex-start;
+  }
+
+  .prod-modal-overlay .prod-galeria-item {
+    width: 132px;
+    height: 99px;
+    flex: 0 0 132px;
   }
 }
 
@@ -1406,11 +1441,7 @@ html[data-theme="dark"] .prod-delete-overlay,
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-/* Encabezado, contenedor de tabla y responsive: patrón compartido
-   de vistas de listado (src/styles/listview.css). */
 
-/* Filtros dentro de la barra de búsqueda (FiltrarBuscarGlobal, prop filters):
-   búsqueda + filtros + botón Registrar en una sola línea. */
 .productos-page .prod-filtros-barra {
   display: flex;
   align-items: center;
@@ -1423,43 +1454,6 @@ html[data-theme="dark"] .prod-delete-overlay,
   white-space: nowrap;
 }
 
-/* =========================================================
-   TABLA Y FILTROS EN PANTALLAS COMPACTAS (769px - 1280px)
-   ========================================================= */
-@media (max-width: 1280px) and (min-width: 769px) {
-  .productos-page .produccion-table-card .produccion-table-wrapper {
-    overflow-x: auto !important;
-    overflow-y: visible;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .productos-page .produccion-table-card .produccion-table {
-    min-width: 820px;
-    table-layout: auto;
-  }
-}
-
-@media (max-width: 768px) {
-  .productos-page .prod-filtros-barra {
-    width: 100%;
-    gap: 8px;
-  }
-
-  .productos-page .prod-filtro-grupo {
-    flex: 1 1 calc(50% - 4px);
-    min-width: 150px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .productos-page .prod-filtro-grupo select {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-}
-
-/* Móvil: filtros apilados a lo ancho, sin desbordarse */
 @media (max-width: 480px) {
   .productos-page .prod-filtros-barra {
     flex-direction: column;
@@ -1468,9 +1462,6 @@ html[data-theme="dark"] .prod-delete-overlay,
   }
 
   .productos-page .prod-filtro-grupo {
-    flex: none;
-    width: 100%;
-    min-width: 0;
     justify-content: space-between;
   }
 
@@ -1480,10 +1471,6 @@ html[data-theme="dark"] .prod-delete-overlay,
   }
 }
 
-/* ==================================================================
-   TÍTULO "Gestión de ..." — valores originales del módulo.
-   La tipografía (font-family) es común: src/styles/listview.css.
-   ================================================================== */
 .productos-page .ru-v-title {
   margin: 0 0 4px;
   color: var(--prod-text);

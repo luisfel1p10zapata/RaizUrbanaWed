@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import uuid
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 from fastapi import UploadFile
@@ -27,6 +28,12 @@ MIME_A_EXTENSION: dict[str, str] = {
     "image/jpeg": "jpg",
     "image/png": "png",
     "image/webp": "webp",
+}
+
+ALIASES_MIME: dict[str, str] = {
+    "image/jpg": "image/jpeg",
+    "image/pjpeg": "image/jpeg",
+    "image/x-png": "image/png",
 }
 
 MAX_TAMANO_BYTES: int = 5 * 1024 * 1024  # 5 MB
@@ -54,9 +61,21 @@ def detectar_mime_real(contenido: bytes) -> str | None:
     return None
 
 
+def normalizar_content_type(content_type: str | None) -> str:
+    """Normaliza el Content-Type declarado eliminando parámetros y alias comunes."""
+    base = (content_type or "").split(";", 1)[0].strip().lower()
+    return ALIASES_MIME.get(base, base)
+
+
+def generar_nombre_seguro(extension: str) -> str:
+    """Genera un nombre de archivo único y seguro (ASCII, sin espacios ni rutas)."""
+    ext_limpia = extension.strip().lstrip(".").lower()
+    return f"{uuid.uuid4().hex}.{ext_limpia}"
+
+
 def validar_carpeta(carpeta: str) -> str:
     """Valida que la carpeta destino sea una de las permitidas."""
-    carpeta_limpia = (carpeta or "").strip().lower()
+    carpeta_limpia = (carpeta or "").strip().strip("/").lower()
     if carpeta_limpia not in CARPETAS_PERMITIDAS:
         permitidas = ", ".join(sorted(CARPETAS_PERMITIDAS))
         raise UploadValidacionError(
@@ -76,6 +95,41 @@ def _obtener_config_storage() -> tuple[str, str, str]:
             "(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_STORAGE_BUCKET)."
         )
     return supabase_url, service_key, bucket
+
+
+def _extraer_detalle_supabase(respuesta: httpx.Response, bucket: str) -> str:
+    """Extrae el motivo legible devuelto por la API de Supabase Storage."""
+    texto_crudo = (respuesta.text or "").strip()
+    try:
+        datos = respuesta.json()
+    except ValueError:
+        datos = None
+
+    if isinstance(datos, dict):
+        codigo = str(datos.get("code") or datos.get("statusCode") or "").strip()
+        error = str(datos.get("error") or "").strip()
+        mensaje = str(datos.get("message") or "").strip()
+
+        if codigo == "NoSuchBucket" or "bucket not found" in mensaje.lower():
+            return (
+                f"El bucket '{bucket}' no existe en Supabase Storage "
+                f"(code={codigo or '404'}, message={mensaje or 'Bucket not found'}). "
+                "Verifica SUPABASE_STORAGE_BUCKET o créalo como bucket público en Supabase."
+            )
+
+        partes = [
+            p
+            for p in (
+                mensaje,
+                error if error and error != mensaje else "",
+                f"code={codigo}" if codigo else "",
+            )
+            if p
+        ]
+        if partes:
+            return " | ".join(partes)[:300]
+
+    return (texto_crudo or "Sin detalle de respuesta")[:300]
 
 
 async def subir_imagen_supabase(
@@ -104,26 +158,26 @@ async def subir_imagen_supabase(
         )
 
     # Si el cliente declaró un Content-Type diferente a imagen permitida (salvo genérico)
-    declared_mime = (file.content_type or "").strip().lower()
-    if declared_mime == "image/jpg":
-        declared_mime = "image/jpeg"
+    declared_mime = normalizar_content_type(file.content_type)
     if (
         declared_mime
         and declared_mime != "application/octet-stream"
         and declared_mime not in MIME_A_EXTENSION
     ):
         raise UploadValidacionError(
-            "Tipo de archivo no permitido. Usa JPG, PNG o WEBP."
+            f"Tipo de archivo no permitido ({declared_mime}). Usa JPG, PNG o WEBP."
         )
 
     extension = MIME_A_EXTENSION[mime_real]
-    nombre_archivo = f"{uuid.uuid4().hex}.{extension}"
+    nombre_archivo = generar_nombre_seguro(extension)
     ruta_objeto = f"{carpeta_segura}/{nombre_archivo}"
 
     supabase_url, service_key, bucket = _obtener_config_storage()
-    upload_url = f"{supabase_url}/storage/v1/object/{bucket}/{ruta_objeto}"
+    bucket_codificado = quote(bucket, safe="")
+    ruta_codificada = quote(ruta_objeto, safe="/")
+    upload_url = f"{supabase_url}/storage/v1/object/{bucket_codificado}/{ruta_codificada}"
     public_url = (
-        f"{supabase_url}/storage/v1/object/public/{bucket}/{ruta_objeto}"
+        f"{supabase_url}/storage/v1/object/public/{bucket_codificado}/{ruta_codificada}"
     )
 
     if len(public_url) > MAX_LONGITUD_URL:
@@ -135,6 +189,7 @@ async def subir_imagen_supabase(
         "apikey": service_key,
         "Authorization": f"Bearer {service_key}",
         "Content-Type": mime_real,
+        "Cache-Control": "3600",
         "x-upsert": "true",
     }
 
@@ -148,19 +203,20 @@ async def subir_imagen_supabase(
     except httpx.HTTPError as err:
         logger.exception("Error de red al subir imagen a Supabase Storage.")
         raise UploadStorageError(
-            "No fue posible conectar con Supabase Storage para subir la imagen."
+            f"No fue posible conectar con Supabase Storage para subir la imagen: {err}"
         ) from err
 
     if respuesta.status_code not in (200, 201):
-        detalle = respuesta.text[:250]
+        detalle_supabase = _extraer_detalle_supabase(respuesta, bucket)
         logger.error(
-            "Supabase Storage respondió %s al subir %s: %s",
+            "Supabase Storage respondió HTTP %s al subir '%s' en bucket '%s': %s",
             respuesta.status_code,
             ruta_objeto,
-            detalle,
+            bucket,
+            respuesta.text[:500],
         )
         raise UploadStorageError(
-            f"Error al almacenar la imagen en Supabase Storage (HTTP {respuesta.status_code})."
+            f"Error al almacenar la imagen en Supabase Storage (HTTP {respuesta.status_code}): {detalle_supabase}"
         )
 
     return {
@@ -175,7 +231,9 @@ async def subir_imagen_supabase(
 async def eliminar_objeto_supabase(ruta_objeto: str) -> bool:
     """Elimina un objeto del bucket de Supabase Storage (útil para limpieza/pruebas)."""
     supabase_url, service_key, bucket = _obtener_config_storage()
-    delete_url = f"{supabase_url}/storage/v1/object/{bucket}/{ruta_objeto.lstrip('/')}"
+    bucket_codificado = quote(bucket, safe="")
+    ruta_codificada = quote(ruta_objeto.lstrip("/"), safe="/")
+    delete_url = f"{supabase_url}/storage/v1/object/{bucket_codificado}/{ruta_codificada}"
     headers = {
         "apikey": service_key,
         "Authorization": f"Bearer {service_key}",
