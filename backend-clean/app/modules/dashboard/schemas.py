@@ -285,16 +285,18 @@ class SellThroughProductoItem(CamelModel):
     id: int
     producto: str
     categoria: str
-    unidades_compradas: int = 0
     unidades_vendidas: int = 0
-    sell_through_pct: float | None = None
-    estado_dato: str = "Con compras"
+    stock_actual: int = 0
+    total_disponible: int = 0
+    sell_through_pct: float = 0.0
 
 
 class SellThroughResumen(CamelModel):
-    total_compradas: int = 0
-    total_vendidas_con_compra: int = 0
-    sell_through_total_pct: float | None = None
+    total_vendidas: int = 0
+    total_stock: int = 0
+    total_disponible: int = 0
+    sell_through_total_pct: float = 0.0
+    nota_formula: str = "Porcentaje vendido del total disponible (vendido + stock actual)."
     productos: list[SellThroughProductoItem] = Field(default_factory=list)
     todos_productos: list[SellThroughProductoItem] = Field(default_factory=list)
 
@@ -412,3 +414,107 @@ class DashboardAccesoriosResponse(CamelModel):
     ordenes_resumen: OrdenesProduccionResumen
     insumos_criticos: list[InsumoCriticoItem] = Field(default_factory=list)
     todos_insumos: list[InsumoCriticoItem] = Field(default_factory=list)
+
+
+# =========================================================================
+# FASE 2 - BLOQUE 2: PESTAÑAS E (COMPRAS Y PROVEEDORES) Y F (CLIENTES)
+# =========================================================================
+
+class EgresoMesLineaItem(CamelModel):
+    ym: str
+    mes: str
+    mes_largo: str
+    egresos_ropa: float = 0.0
+    egresos_insumos: float = 0.0
+    total_egresos: float = 0.0
+    compras: int = 0
+
+
+class ProveedorConcentracionItem(CamelModel):
+    id: int | None = None
+    proveedor: str
+    compras: int = 0
+    monto: float | None = None
+    participacion_pct: float = 0.0
+
+
+class VariacionPrecioInsumoItem(CamelModel):
+    id: int
+    insumo: str
+    compras_count: int = 0
+    unidades_compradas: int = 0
+    precio_inicial: float | None = None
+    precio_reciente: float | None = None
+    variacion_pct: float | None = None
+    fecha_inicial: str = ""
+    fecha_reciente: str = ""
+
+
+class InsumoReposicionItem(CamelModel):
+    id: int
+    insumo: str
+    stock: int = 0
+    stock_minimo: int = 0
+    faltante: int = 0
+    precio_unitario: float | None = None
+    costo_reposicion: float | None = None
+
+
+class DashboardComprasResponse(CamelModel):
+    periodo_label: str
+    puede_ver_rentabilidad: bool = False
+    nota_estados_compra: str = ""
+    kpis: list[SimpleKpiItem] = Field(default_factory=list)
+    egresos_por_mes: list[EgresoMesLineaItem] = Field(default_factory=list)
+    concentracion_proveedores: list[ProveedorConcentracionItem] = Field(default_factory=list)
+    todos_proveedores: list[ProveedorConcentracionItem] = Field(default_factory=list)
+    variacion_precios_insumos: list[VariacionPrecioInsumoItem] = Field(default_factory=list)
+    insumos_reposicion: list[InsumoReposicionItem] = Field(default_factory=list)
+    todos_insumos_reposicion: list[InsumoReposicionItem] = Field(default_factory=list)
+
+
+class ClienteValorItem(CamelModel):
+    id: int
+    cliente: str
+    correo: str = ""
+    pedidos: int = 0
+    unidades: int = 0
+    ingreso_real: float = 0.0
+    ticket_promedio: float = 0.0
+    ultima_compra: str = ""
+    tipo: str = "Nuevo"
+
+
+class ClienteInactivoItem(CamelModel):
+    id: int
+    cliente: str
+    correo: str = ""
+    telefono: str = ""
+    pedidos_historicos: int = 0
+    total_historico: float = 0.0
+    ultima_compra: str = ""
+    dias_sin_comprar: int = 0
+
+
+class ClienteSinComprasItem(CamelModel):
+    id: int
+    cliente: str
+    correo: str = ""
+    telefono: str = ""
+
+
+class DashboardClientesResponse(CamelModel):
+    periodo_label: str
+    nota_clientes_nuevos: str = ""
+    ventas_usuarios_internos: int = 0
+    total_clientes_registrados: int = 0
+    kpis: list[SimpleKpiItem] = Field(default_factory=list)
+    clientes_nuevos: int = 0
+    clientes_recurrentes: int = 0
+    tasa_recompra_pct: float = 0.0
+    top_clientes: list[ClienteValorItem] = Field(default_factory=list)
+    todos_clientes: list[ClienteValorItem] = Field(default_factory=list)
+    clientes_inactivos: list[ClienteInactivoItem] = Field(default_factory=list)
+    todos_inactivos: list[ClienteInactivoItem] = Field(default_factory=list)
+    clientes_sin_compras: list[ClienteSinComprasItem] = Field(default_factory=list)
+    todos_sin_compras: list[ClienteSinComprasItem] = Field(default_factory=list)

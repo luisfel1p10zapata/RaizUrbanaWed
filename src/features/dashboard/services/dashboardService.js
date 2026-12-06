@@ -53,11 +53,27 @@ export async function obtenerAccesoriosDashboard(filtros = {}) {
   });
 }
 
+export async function obtenerComprasDashboard(filtros = {}) {
+  return apiRequest('dashboard', construirEndpoint('/compras', filtros), {
+    method: 'GET',
+    headers: getAuthHeaders(),
+  });
+}
+
+export async function obtenerClientesDashboard(filtros = {}) {
+  return apiRequest('dashboard', construirEndpoint('/clientes', filtros), {
+    method: 'GET',
+    headers: getAuthHeaders(),
+  });
+}
+
 const dashboardService = {
   obtenerResumenDashboard,
   obtenerVentasDashboard,
   obtenerRopaDashboard,
   obtenerAccesoriosDashboard,
+  obtenerComprasDashboard,
+  obtenerClientesDashboard,
 };
 
 export default dashboardService;

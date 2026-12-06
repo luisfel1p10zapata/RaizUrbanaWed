@@ -9,6 +9,8 @@ from app.modules.accesos.presentation.dependencies import exigir_permiso
 from app.modules.dashboard.controller import DashboardController
 from app.modules.dashboard.schemas import (
     DashboardAccesoriosResponse,
+    DashboardClientesResponse,
+    DashboardComprasResponse,
     DashboardResumenResponse,
     DashboardRopaResponse,
     DashboardVentasResponse,
@@ -106,6 +108,50 @@ def obtener_accesorios_dashboard(
 ):
     """Pestaña D: Accesorios (fabricación) (solo lectura)."""
     return DashboardController().obtener_accesorios(
+        usuario_actual=usuario_actual,
+        fecha_desde=fecha_desde,
+        fecha_hasta=fecha_hasta,
+        linea=linea,
+        categoria_id=categoria_id,
+        canal=canal,
+    )
+
+
+@router.get(
+    "/compras",
+    response_model=DashboardComprasResponse,
+)
+def obtener_compras_dashboard(
+    fecha_desde: date | None = Query(default=None, alias="fechaDesde"),
+    fecha_hasta: date | None = Query(default=None, alias="fechaHasta"),
+    linea: str = Query(default="todo", description="todo | ropa | accesorios"),
+    categoria_id: int | None = Query(default=None, alias="categoriaId"),
+    usuario_actual: dict[str, Any] = Depends(permiso_dashboard),
+):
+    """Pestaña E: Compras y proveedores (solo lectura)."""
+    return DashboardController().obtener_compras(
+        usuario_actual=usuario_actual,
+        fecha_desde=fecha_desde,
+        fecha_hasta=fecha_hasta,
+        linea=linea,
+        categoria_id=categoria_id,
+    )
+
+
+@router.get(
+    "/clientes",
+    response_model=DashboardClientesResponse,
+)
+def obtener_clientes_dashboard(
+    fecha_desde: date | None = Query(default=None, alias="fechaDesde"),
+    fecha_hasta: date | None = Query(default=None, alias="fechaHasta"),
+    linea: str = Query(default="todo", description="todo | ropa | accesorios"),
+    categoria_id: int | None = Query(default=None, alias="categoriaId"),
+    canal: str = Query(default="todos", description="todos | web | fisico"),
+    usuario_actual: dict[str, Any] = Depends(permiso_dashboard),
+):
+    """Pestaña F: Clientes (solo lectura)."""
+    return DashboardController().obtener_clientes(
         usuario_actual=usuario_actual,
         fecha_desde=fecha_desde,
         fecha_hasta=fecha_hasta,

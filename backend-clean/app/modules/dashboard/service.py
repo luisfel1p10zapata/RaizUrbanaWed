@@ -8,6 +8,8 @@ from app.modules.dashboard.repository import DashboardRepository
 from app.modules.dashboard.repository_tabs import DashboardTabsRepository
 from app.modules.dashboard.schemas import (
     DashboardAccesoriosResponse,
+    DashboardClientesResponse,
+    DashboardComprasResponse,
     DashboardResumenResponse,
     DashboardRopaResponse,
     DashboardVentasResponse,
@@ -154,3 +156,42 @@ class DashboardService:
             puede_ver_rentabilidad=permisos_info["puede_ver_rentabilidad"],
         )
         return DashboardAccesoriosResponse.model_validate(datos)
+
+    def obtener_compras(
+        self,
+        *,
+        usuario_actual: dict[str, Any] | None = None,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        linea: str = "todo",
+        categoria_id: int | None = None,
+    ) -> DashboardComprasResponse:
+        permisos_info, _ = _resolver_permisos_dashboard(usuario_actual)
+        datos = self.repositorio_tabs.obtener_tab_compras(
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
+            linea=linea,
+            categoria_id=categoria_id,
+            puede_ver_rentabilidad=permisos_info["puede_ver_rentabilidad"],
+        )
+        return DashboardComprasResponse.model_validate(datos)
+
+    def obtener_clientes(
+        self,
+        *,
+        usuario_actual: dict[str, Any] | None = None,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        linea: str = "todo",
+        categoria_id: int | None = None,
+        canal: str = "todos",
+    ) -> DashboardClientesResponse:
+        _resolver_permisos_dashboard(usuario_actual)
+        datos = self.repositorio_tabs.obtener_tab_clientes(
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
+            linea=linea,
+            categoria_id=categoria_id,
+            canal=canal,
+        )
+        return DashboardClientesResponse.model_validate(datos)

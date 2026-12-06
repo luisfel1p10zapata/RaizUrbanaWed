@@ -647,9 +647,11 @@ class DashboardTabsRepository:
                 "margen_productos": [],
                 "todos_margen_productos": [],
                 "sell_through": {
-                    "total_compradas": 0,
-                    "total_vendidas_con_compra": 0,
-                    "sell_through_total_pct": None,
+                    "total_vendidas": 0,
+                    "total_stock": 0,
+                    "total_disponible": 0,
+                    "sell_through_total_pct": 0.0,
+                    "nota_formula": "Porcentaje vendido del total disponible (vendido + stock actual).",
                     "productos": [],
                     "todos_productos": [],
                 },
@@ -862,19 +864,23 @@ class DashboardTabsRepository:
         hace_60 = hoy - timedelta(days=60)
         hace_90 = hoy - timedelta(days=90)
 
-        # Catálogo de productos de ropa para sell-through
-        prods_ropa_info: dict[int, dict[str, str]] = {}
+        # Catálogo de productos de ropa para sell-through (vendidas / (vendidas + stock actual))
+        prods_ropa_info: dict[int, dict[str, Any]] = {}
 
         for vid, vinfo in variantes.items():
             if vinfo["linea"] != "ropa" or not vinfo["activa"]:
                 continue
             if categoria_id is not None and vinfo["id_categoria"] != categoria_id:
                 continue
-            prods_ropa_info[vinfo["id_producto"]] = {
-                "producto": vinfo["producto_nombre"],
-                "categoria": vinfo["categoria_nombre"],
-            }
+            pid_r = vinfo["id_producto"]
+            if pid_r not in prods_ropa_info:
+                prods_ropa_info[pid_r] = {
+                    "producto": vinfo["producto_nombre"],
+                    "categoria": vinfo["categoria_nombre"],
+                    "stock_actual": 0,
+                }
             stk = int(vinfo["stock"] or 0)
+            prods_ropa_info[pid_r]["stock_actual"] += stk
             stock_total += stk
             cu = vinfo.get("costo_unitario")
             tiene_c = cu is not None
@@ -909,42 +915,34 @@ class DashboardTabsRepository:
         inmov_60.sort(key=lambda x: x["valor_inmovilizado"], reverse=True)
         inmov_90.sort(key=lambda x: x["valor_inmovilizado"], reverse=True)
 
-        # Sell-through (% vendido de lo comprado) por producto y total
+        # Sell-through = unidades vendidas en el periodo / (unidades vendidas en el periodo + stock actual)
+        # Aplicado a TODAS las prendas de Ropa, ordenado de menor a mayor (las que más cuesta vender primero)
         sell_through_all: list[dict[str, Any]] = []
-        total_comp_st = 0
+        pids_st = set(prods_ropa_info.keys()) | set(prod_acc.keys())
         total_vend_st = 0
-        pids_st = set(compradas_por_prod.keys()) | set(prod_acc.keys())
+        total_stock_st = 0
         for pid in pids_st:
-            uds_comp = compradas_por_prod.get(pid, 0)
+            info_p = prods_ropa_info.get(pid)
             uds_vend = prod_acc[pid]["unidades"] if pid in prod_acc else 0
-            info_p = prods_ropa_info.get(pid) or (
-                {"producto": prod_acc[pid]["producto"], "categoria": prod_acc[pid]["categoria"]}
-                if pid in prod_acc
-                else {"producto": f"Producto #{pid}", "categoria": "Ropa"}
-            )
-            if uds_comp > 0:
-                st_pct = round((uds_vend / uds_comp) * 100.0, 1)
-                total_comp_st += uds_comp
-                total_vend_st += uds_vend
-                estado_d = "Con compras"
-            else:
-                st_pct = None
-                estado_d = "Sin compras registradas"
+            stk_act = int(info_p["stock_actual"]) if info_p else 0
+            total_disp = uds_vend + stk_act
+            st_pct = min(100.0, round((uds_vend / total_disp) * 100.0, 1)) if total_disp > 0 else 0.0
+            total_vend_st += uds_vend
+            total_stock_st += stk_act
             sell_through_all.append(
                 {
                     "id": pid,
-                    "producto": info_p["producto"],
-                    "categoria": info_p["categoria"],
-                    "unidades_compradas": uds_comp,
+                    "producto": info_p["producto"] if info_p else prod_acc[pid]["producto"],
+                    "categoria": info_p["categoria"] if info_p else prod_acc[pid]["categoria"],
                     "unidades_vendidas": uds_vend,
+                    "stock_actual": stk_act,
+                    "total_disponible": total_disp,
                     "sell_through_pct": st_pct,
-                    "estado_dato": estado_d,
                 }
             )
-        sell_through_all.sort(
-            key=lambda x: (0 if x["unidades_compradas"] > 0 else 1, -(x["sell_through_pct"] or 0), -x["unidades_vendidas"])
-        )
-        st_total_pct = round((total_vend_st / total_comp_st) * 100.0, 1) if total_comp_st > 0 else None
+        sell_through_all.sort(key=lambda x: (x["sell_through_pct"], -x["stock_actual"], x["producto"]))
+        total_disp_st = total_vend_st + total_stock_st
+        st_total_pct = min(100.0, round((total_vend_st / total_disp_st) * 100.0, 1)) if total_disp_st > 0 else 0.0
 
         sub_cob = (
             f"Calculado sobre {_formato_cop(ingreso_cc_neto)} de ventas con costo registrado ({cobertura:.1f} % del ingreso real)"
@@ -1071,9 +1069,11 @@ class DashboardTabsRepository:
             "margen_productos": todos_margen_productos[:10],
             "todos_margen_productos": todos_margen_productos,
             "sell_through": {
-                "total_compradas": total_comp_st,
-                "total_vendidas_con_compra": total_vend_st,
+                "total_vendidas": total_vend_st,
+                "total_stock": total_stock_st,
+                "total_disponible": total_disp_st,
                 "sell_through_total_pct": st_total_pct,
+                "nota_formula": "Porcentaje vendido del total disponible (vendido + stock actual).",
                 "productos": sell_through_all[:10],
                 "todos_productos": sell_through_all,
             },
@@ -1668,4 +1668,563 @@ class DashboardTabsRepository:
             },
             "insumos_criticos": todos_insumos[:10],
             "todos_insumos": todos_insumos,
+        }
+
+    # =========================================================================
+    # PESTAÑA E: COMPRAS Y PROVEEDORES
+    # =========================================================================
+
+    def obtener_tab_compras(
+        self,
+        *,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        linea: str = "todo",
+        categoria_id: int | None = None,
+        puede_ver_rentabilidad: bool = False,
+    ) -> dict[str, Any]:
+        hoy, f_desde, f_hasta = _resolver_fechas(fecha_desde, fecha_hasta)
+        linea_norm = linea if linea in ("todo", "ropa", "accesorios") else "todo"
+
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                variantes = self.base_repo._cargar_catalogo_variantes(cursor)
+
+                # 1. Compras en ESTADOS_COMPRA_EGRESO dentro del periodo con detalle
+                cursor.execute(
+                    """
+                    SELECT
+                        c.id_compra,
+                        c.fecha,
+                        c.id_proveedor,
+                        COALESCE(pr.nombre, 'Sin proveedor') AS proveedor,
+                        dc.id_producto_vari,
+                        dc.id_insumo,
+                        COALESCE(dc.cantidad, 0)::int AS cantidad,
+                        COALESCE(dc.precio_unitario, 0)::float8 AS precio_unitario
+                    FROM public.tb_compras c
+                    JOIN public.tb_estado_comp ec ON ec.id_estado_comp = c.id_estado_comp
+                    LEFT JOIN public.tb_proveedores pr ON pr.id_proveedor = c.id_proveedor
+                    LEFT JOIN public.tb_det_compras dc ON dc.id_compra = c.id_compra
+                    WHERE c.fecha >= %s
+                      AND c.fecha <= %s
+                      AND LOWER(BTRIM(COALESCE(ec.nombre, ''))) = ANY(%s);
+                    """,
+                    (f_desde, f_hasta, list(ESTADOS_COMPRA_EGRESO)),
+                )
+                filas_compras = cursor.fetchall()
+
+                # 2. Histórico de precios de compra de insumos (en ESTADOS_COMPRA_EGRESO)
+                cursor.execute(
+                    """
+                    SELECT
+                        dc.id_insumo,
+                        i.nombre AS insumo,
+                        c.fecha,
+                        c.id_compra,
+                        COALESCE(dc.cantidad, 0)::int AS cantidad,
+                        COALESCE(dc.precio_unitario, 0)::float8 AS precio_unitario
+                    FROM public.tb_det_compras dc
+                    JOIN public.tb_compras c ON c.id_compra = dc.id_compra
+                    JOIN public.tb_estado_comp ec ON ec.id_estado_comp = c.id_estado_comp
+                    JOIN public.tb_insumos i ON i.id_insumo = dc.id_insumo
+                    WHERE dc.id_insumo IS NOT NULL
+                      AND LOWER(BTRIM(COALESCE(ec.nombre, ''))) = ANY(%s)
+                      AND c.fecha >= %s
+                      AND c.fecha <= %s
+                    ORDER BY dc.id_insumo, c.fecha ASC, c.id_compra ASC;
+                    """,
+                    (list(ESTADOS_COMPRA_EGRESO), f_desde, f_hasta),
+                )
+                filas_precios_insumo = cursor.fetchall()
+
+                # 3. Insumos bajo el stock mínimo con costo estimado de reposición
+                cursor.execute(
+                    """
+                    SELECT
+                        id_insumo,
+                        nombre,
+                        COALESCE(stock, 0)::int AS stock,
+                        COALESCE(stock_minimo, 0)::int AS stock_minimo,
+                        COALESCE(precio_unitario, 0)::float8 AS precio_unitario
+                    FROM public.tb_insumos
+                    WHERE LOWER(BTRIM(COALESCE(estado::text, 'activo'))) IN ('activo', 'true', 't', '1')
+                      AND COALESCE(stock_minimo, 0) > 0
+                      AND COALESCE(stock, 0) <= COALESCE(stock_minimo, 0)
+                    ORDER BY (COALESCE(stock_minimo, 0) - COALESCE(stock, 0)) * COALESCE(precio_unitario, 0) DESC;
+                    """
+                )
+                filas_reposicion = cursor.fetchall()
+
+        meses_acc: dict[str, dict[str, Any]] = {}
+        prov_acc: dict[str, dict[str, Any]] = {}
+        compras_ids: set[int] = set()
+        total_egresos = 0.0
+        total_ropa = 0.0
+        total_insumos = 0.0
+
+        for r in filas_compras:
+            es_insumo = r["id_insumo"] is not None
+            vid = r["id_producto_vari"]
+            # Aplicar filtros globales de línea y categoría
+            if linea_norm == "ropa" and es_insumo:
+                continue
+            if linea_norm == "accesorios" and not es_insumo:
+                vinfo = variantes.get(int(vid)) if vid is not None else None
+                if not vinfo or vinfo["linea"] != "accesorios":
+                    continue
+            if categoria_id is not None and not es_insumo:
+                vinfo = variantes.get(int(vid)) if vid is not None else None
+                if not vinfo or vinfo["id_categoria"] != categoria_id:
+                    continue
+
+            id_c = int(r["id_compra"])
+            sub = int(r["cantidad"] or 0) * float(r["precio_unitario"] or 0.0)
+            compras_ids.add(id_c)
+            total_egresos += sub
+            if es_insumo:
+                total_insumos += sub
+            else:
+                total_ropa += sub
+
+            fc = r["fecha"]
+            if fc:
+                ym = f"{fc.year:04d}-{fc.month:02d}"
+                if ym not in meses_acc:
+                    meses_acc[ym] = {
+                        "ym": ym,
+                        "mes": f"{MESES_ES[fc.month - 1]} {str(fc.year)[2:]}",
+                        "mes_largo": f"{MESES_ES[fc.month - 1]} {fc.year}",
+                        "egresos_ropa": 0.0,
+                        "egresos_insumos": 0.0,
+                        "compras_ids": set(),
+                    }
+                meses_acc[ym]["compras_ids"].add(id_c)
+                if es_insumo:
+                    meses_acc[ym]["egresos_insumos"] += sub
+                else:
+                    meses_acc[ym]["egresos_ropa"] += sub
+
+            p_nom = str(r["proveedor"])
+            if p_nom not in prov_acc:
+                prov_acc[p_nom] = {
+                    "id": int(r["id_proveedor"]) if r["id_proveedor"] is not None else None,
+                    "proveedor": p_nom,
+                    "compras_ids": set(),
+                    "monto": 0.0,
+                }
+            prov_acc[p_nom]["compras_ids"].add(id_c)
+            prov_acc[p_nom]["monto"] += sub
+
+        egresos_por_mes = [
+            {
+                "ym": ym,
+                "mes": meses_acc[ym]["mes"],
+                "mes_largo": meses_acc[ym]["mes_largo"],
+                "egresos_ropa": round(meses_acc[ym]["egresos_ropa"], 2) if puede_ver_rentabilidad else 0.0,
+                "egresos_insumos": round(meses_acc[ym]["egresos_insumos"], 2) if puede_ver_rentabilidad else 0.0,
+                "total_egresos": round(meses_acc[ym]["egresos_ropa"] + meses_acc[ym]["egresos_insumos"], 2) if puede_ver_rentabilidad else 0.0,
+                "compras": len(meses_acc[ym]["compras_ids"]),
+            }
+            for ym in sorted(meses_acc.keys())
+        ]
+
+        todos_proveedores = sorted(
+            [
+                {
+                    "id": v["id"],
+                    "proveedor": v["proveedor"],
+                    "compras": len(v["compras_ids"]),
+                    "monto": round(v["monto"], 2) if puede_ver_rentabilidad else None,
+                    "participacion_pct": round((v["monto"] / total_egresos) * 100.0, 1) if total_egresos > 0 else 0.0,
+                }
+                for v in prov_acc.values()
+            ],
+            key=lambda x: x["participacion_pct"],
+            reverse=True,
+        )
+
+        # Variación de precios de insumos
+        ins_hist: dict[int, list[dict[str, Any]]] = {}
+        for r in filas_precios_insumo:
+            ins_hist.setdefault(int(r["id_insumo"]), []).append(r)
+
+        variacion_precios: list[dict[str, Any]] = []
+        for iid, hist in ins_hist.items():
+            p_ini = float(hist[0]["precio_unitario"] or 0.0)
+            p_fin = float(hist[-1]["precio_unitario"] or 0.0)
+            var_pct = round(((p_fin - p_ini) / p_ini) * 100.0, 1) if len(hist) >= 2 and p_ini > 0 else None
+            variacion_precios.append(
+                {
+                    "id": iid,
+                    "insumo": str(hist[0]["insumo"]),
+                    "compras_count": len(hist),
+                    "unidades_compradas": sum(int(h["cantidad"] or 0) for h in hist),
+                    "precio_inicial": round(p_ini, 2) if puede_ver_rentabilidad else None,
+                    "precio_reciente": round(p_fin, 2) if puede_ver_rentabilidad else None,
+                    "variacion_pct": var_pct if puede_ver_rentabilidad else None,
+                    "fecha_inicial": _formato_fecha_corta(hist[0]["fecha"]),
+                    "fecha_reciente": _formato_fecha_corta(hist[-1]["fecha"]),
+                }
+            )
+        variacion_precios.sort(key=lambda x: (-x["compras_count"], -x["unidades_compradas"]))
+
+        # Insumos bajo mínimo con costo de reposición
+        todos_reposicion: list[dict[str, Any]] = []
+        costo_total_reposicion = 0.0
+        for r in filas_reposicion:
+            stk = int(r["stock"] or 0)
+            smin = int(r["stock_minimo"] or 0)
+            falt = max(0, smin - stk)
+            pu = float(r["precio_unitario"] or 0.0)
+            c_rep = round(falt * pu, 2)
+            costo_total_reposicion += c_rep
+            todos_reposicion.append(
+                {
+                    "id": int(r["id_insumo"]),
+                    "insumo": str(r["nombre"]),
+                    "stock": stk,
+                    "stock_minimo": smin,
+                    "faltante": falt,
+                    "precio_unitario": round(pu, 2) if puede_ver_rentabilidad else None,
+                    "costo_reposicion": c_rep if puede_ver_rentabilidad else None,
+                }
+            )
+
+        kpis: list[dict[str, Any]] = []
+        if puede_ver_rentabilidad:
+            kpis.append(
+                {
+                    "clave": "comp_egresos",
+                    "nombre": "Egresos totales (compras)",
+                    "valor": round(total_egresos, 2),
+                    "valor_formateado": _formato_cop(total_egresos),
+                    "unidad": "COP",
+                    "subtexto": f"Productos terminados: {_formato_cop(total_ropa)} · Insumos: {_formato_cop(total_insumos)}",
+                }
+            )
+        kpis.extend(
+            [
+                {
+                    "clave": "comp_cantidad",
+                    "nombre": "Compras contabilizadas",
+                    "valor": len(compras_ids),
+                    "valor_formateado": str(len(compras_ids)),
+                    "unidad": "compras",
+                    "subtexto": f"{len(todos_proveedores)} proveedor(es) activo(s) en el periodo",
+                },
+                {
+                    "clave": "comp_concentracion",
+                    "nombre": "Mayor concentración proveedor",
+                    "valor": todos_proveedores[0]["participacion_pct"] if todos_proveedores else 0.0,
+                    "valor_formateado": f"{todos_proveedores[0]['participacion_pct']:.1f} %" if todos_proveedores else "0.0 %",
+                    "unidad": "%",
+                    "subtexto": todos_proveedores[0]["proveedor"] if todos_proveedores else "Sin compras en el periodo",
+                },
+                {
+                    "clave": "comp_reposicion",
+                    "nombre": "Insumos bajo mínimo",
+                    "valor": len(todos_reposicion),
+                    "valor_formateado": str(len(todos_reposicion)),
+                    "unidad": "insumos",
+                    "subtexto": (
+                        f"Reposición estimada: {_formato_cop(costo_total_reposicion)}"
+                        if puede_ver_rentabilidad
+                        else "Revisar reposición de inventario"
+                    ),
+                },
+            ]
+        )
+
+        return {
+            "periodo_label": f"{_formato_fecha_corta(f_desde)} – {_formato_fecha_corta(f_hasta)}",
+            "puede_ver_rentabilidad": puede_ver_rentabilidad,
+            "nota_estados_compra": _nota_estados_compra().replace("Costos de reventa", "Egresos y compras"),
+            "kpis": kpis,
+            "egresos_por_mes": egresos_por_mes,
+            "concentracion_proveedores": todos_proveedores[:10],
+            "todos_proveedores": todos_proveedores,
+            "variacion_precios_insumos": variacion_precios[:10],
+            "insumos_reposicion": todos_reposicion[:10],
+            "todos_insumos_reposicion": todos_reposicion,
+        }
+
+    # =========================================================================
+    # PESTAÑA F: CLIENTES
+    # =========================================================================
+
+    def obtener_tab_clientes(
+        self,
+        *,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        linea: str = "todo",
+        categoria_id: int | None = None,
+        canal: str = "todos",
+    ) -> dict[str, Any]:
+        hoy, f_desde, f_hasta = _resolver_fechas(fecha_desde, fecha_hasta)
+        linea_norm = linea if linea in ("todo", "ropa", "accesorios") else "todo"
+        canal_norm = canal if canal in ("todos", "web", "fisico") else "todos"
+
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                variantes = self.base_repo._cargar_catalogo_variantes(cursor)
+
+                # 1. Histórico completo de compras completadas por usuario (para nuevo vs recurrente e inactivos >60d)
+                cursor.execute(
+                    """
+                    SELECT
+                        v.id_usuario,
+                        MIN(v.fecha) AS primera_compra,
+                        MAX(v.fecha) AS ultima_compra,
+                        COUNT(DISTINCT v.id_venta)::int AS pedidos_historicos,
+                        COALESCE(SUM(v.costo_total), 0)::float8 AS total_historico
+                    FROM public.tb_ventas v
+                    JOIN public.tb_estado_comp ec ON ec.id_estado_comp = v.id_estado_comp
+                    WHERE LOWER(BTRIM(COALESCE(ec.nombre, ''))) = 'completada'
+                    GROUP BY v.id_usuario;
+                    """
+                )
+                hist_por_usuario = {int(r["id_usuario"]): r for r in cursor.fetchall()}
+
+                # 2. Usuarios con rol Cliente (para inactivos y registrados que nunca han comprado)
+                cursor.execute(
+                    """
+                    SELECT
+                        u.id_usuario,
+                        concat_ws(' ', u.nombres, u.apellidos) AS nombre,
+                        COALESCE(u.correo, '') AS correo,
+                        COALESCE(u.telefono, '') AS telefono,
+                        LOWER(BTRIM(COALESCE(r.nombre, ''))) AS rol_norm,
+                        LOWER(BTRIM(COALESCE(u.estado::text, 'activo'))) AS estado_norm
+                    FROM public.tb_usuario u
+                    LEFT JOIN public.tb_roles r ON r.id_rol = u.id_rol;
+                    """
+                )
+                usuarios_map = {int(r["id_usuario"]): r for r in cursor.fetchall()}
+
+                # 3. Ventas completadas en el periodo con detalle (para filtros globales)
+                cursor.execute(
+                    """
+                    SELECT
+                        v.id_venta,
+                        v.id_usuario,
+                        v.fecha,
+                        COALESCE(v.origen_creacion, 'panel_admin') AS origen_creacion,
+                        dv.id_producto_vari,
+                        COALESCE(dv.cantidad, 0)::int AS cantidad,
+                        COALESCE(dv.precio_unitario, 0)::float8 AS precio_unitario
+                    FROM public.tb_ventas v
+                    JOIN public.tb_estado_comp ec ON ec.id_estado_comp = v.id_estado_comp
+                    JOIN public.tb_det_ventas dv ON dv.id_ventas = v.id_venta
+                    WHERE v.fecha >= %s
+                      AND v.fecha <= %s
+                      AND LOWER(BTRIM(COALESCE(ec.nombre, ''))) = 'completada';
+                    """,
+                    (f_desde, f_hasta),
+                )
+                filas_ventas = cursor.fetchall()
+
+                # 4. Devoluciones en periodo por usuario
+                cursor.execute(
+                    """
+                    SELECT
+                        v.id_usuario,
+                        dv.id_producto_vari,
+                        COALESCE(v.origen_creacion, 'panel_admin') AS origen_creacion,
+                        COALESCE(d.monto_reembolso, 0)::float8 AS monto_reembolso
+                    FROM public.tb_devoluciones d
+                    JOIN public.tb_det_ventas dv ON dv.id_det_venta = d.id_det_venta
+                    JOIN public.tb_ventas v ON v.id_venta = dv.id_ventas
+                    JOIN public.tb_estado_comp ec ON ec.id_estado_comp = v.id_estado_comp
+                    WHERE v.fecha >= %s
+                      AND v.fecha <= %s
+                      AND LOWER(BTRIM(COALESCE(ec.nombre, ''))) = 'completada'
+                      AND LOWER(BTRIM(COALESCE(d.estado, ''))) NOT IN ('cancelada', 'anulada', 'rechazada');
+                    """,
+                    (f_desde, f_hasta),
+                )
+                filas_dev = cursor.fetchall()
+
+        def _es_cliente_real(uid: int) -> bool:
+            u = usuarios_map.get(uid)
+            if not u or u["rol_norm"] != "cliente":
+                return False
+            if "cliente general" in u["nombre"].strip().lower():
+                return False
+            return True
+
+        reemb_por_usr: dict[int, float] = {}
+        for d in filas_dev:
+            if not self._cumple_canal(d["origen_creacion"], canal_norm):
+                continue
+            if not self._filtrar_var(d["id_producto_vari"], variantes, linea_norm, categoria_id):
+                continue
+            uid = int(d["id_usuario"])
+            if not _es_cliente_real(uid):
+                continue
+            reemb_por_usr[uid] = reemb_por_usr.get(uid, 0.0) + float(d["monto_reembolso"] or 0.0)
+
+        clientes_periodo: dict[int, dict[str, Any]] = {}
+        ventas_internas_ids: set[int] = set()
+        for r in filas_ventas:
+            if not self._cumple_canal(r["origen_creacion"], canal_norm):
+                continue
+            if not self._filtrar_var(r["id_producto_vari"], variantes, linea_norm, categoria_id):
+                continue
+            uid = int(r["id_usuario"])
+            uinfo = usuarios_map.get(uid)
+            if not uinfo or uinfo["rol_norm"] != "cliente":
+                ventas_internas_ids.add(int(r["id_venta"]))
+                continue
+            nombre = uinfo["nombre"].strip() or f"Cliente #{uid}"
+            if "cliente general" in nombre.lower():
+                continue
+            if uid not in clientes_periodo:
+                clientes_periodo[uid] = {
+                    "id": uid,
+                    "cliente": nombre,
+                    "correo": uinfo["correo"],
+                    "pedidos_ids": set(),
+                    "unidades": 0,
+                    "ingreso_bruto": 0.0,
+                    "ultima_fecha": r["fecha"],
+                }
+            c_acc = clientes_periodo[uid]
+            c_acc["pedidos_ids"].add(int(r["id_venta"]))
+            c_acc["unidades"] += int(r["cantidad"] or 0)
+            c_acc["ingreso_bruto"] += int(r["cantidad"] or 0) * float(r["precio_unitario"] or 0.0)
+            if r["fecha"] and (c_acc["ultima_fecha"] is None or r["fecha"] > c_acc["ultima_fecha"]):
+                c_acc["ultima_fecha"] = r["fecha"]
+
+        clientes_nuevos = 0
+        clientes_recurrentes = 0
+        todos_clientes: list[dict[str, Any]] = []
+        for uid, c in clientes_periodo.items():
+            ing = max(0.0, c["ingreso_bruto"] - reemb_por_usr.get(uid, 0.0))
+            n_ped = len(c["pedidos_ids"])
+            hist = hist_por_usuario.get(uid)
+            es_recurrente = bool(hist and int(hist["pedidos_historicos"]) >= 2)
+            if es_recurrente:
+                clientes_recurrentes += 1
+            else:
+                clientes_nuevos += 1
+            todos_clientes.append(
+                {
+                    "id": uid,
+                    "cliente": c["cliente"],
+                    "correo": c["correo"],
+                    "pedidos": n_ped,
+                    "unidades": c["unidades"],
+                    "ingreso_real": round(ing, 2),
+                    "ticket_promedio": round(ing / n_ped, 2) if n_ped > 0 else 0.0,
+                    "ultima_compra": _formato_fecha_corta(c["ultima_fecha"]),
+                    "tipo": "Recurrente" if es_recurrente else "Nuevo",
+                }
+            )
+        todos_clientes.sort(key=lambda x: x["ingreso_real"], reverse=True)
+
+        total_compradores = len(todos_clientes)
+        tasa_recompra = round((clientes_recurrentes / total_compradores) * 100.0, 1) if total_compradores > 0 else 0.0
+
+        # Clientes inactivos (> 60 días sin comprar) — solo rol Cliente
+        hace_60 = hoy - timedelta(days=60)
+        todos_inactivos: list[dict[str, Any]] = []
+        for uid, h in hist_por_usuario.items():
+            if not _es_cliente_real(uid):
+                continue
+            uinfo = usuarios_map[uid]
+            nom = uinfo["nombre"].strip()
+            ult = h["ultima_compra"]
+            if ult and ult < hace_60:
+                todos_inactivos.append(
+                    {
+                        "id": uid,
+                        "cliente": nom,
+                        "correo": uinfo["correo"],
+                        "telefono": uinfo["telefono"],
+                        "pedidos_historicos": int(h["pedidos_historicos"] or 0),
+                        "total_historico": round(float(h["total_historico"] or 0.0), 2),
+                        "ultima_compra": _formato_fecha_corta(ult),
+                        "dias_sin_comprar": (hoy - ult).days,
+                    }
+                )
+        todos_inactivos.sort(key=lambda x: x["total_historico"], reverse=True)
+
+        # Clientes registrados que nunca han comprado (rol Cliente, activos, excluye Cliente General)
+        total_clientes_registrados = 0
+        todos_sin_compras: list[dict[str, Any]] = []
+        for uid, u in usuarios_map.items():
+            if u["rol_norm"] != "cliente":
+                continue
+            if u["estado_norm"] not in ("activo", "true", "t", "1"):
+                continue
+            nom = u["nombre"].strip()
+            if "cliente general" in nom.lower():
+                continue
+            total_clientes_registrados += 1
+            if uid not in hist_por_usuario:
+                todos_sin_compras.append(
+                    {
+                        "id": uid,
+                        "cliente": nom or f"Cliente #{uid}",
+                        "correo": u["correo"],
+                        "telefono": u["telefono"],
+                    }
+                )
+        todos_sin_compras.sort(key=lambda x: x["cliente"])
+
+        kpis = [
+            {
+                "clave": "cli_compradores",
+                "nombre": "Clientes que compraron",
+                "valor": total_compradores,
+                "valor_formateado": str(total_compradores),
+                "unidad": "clientes",
+                "subtexto": f"{clientes_nuevos} nuevo(s) · {clientes_recurrentes} recurrente(s) (de {total_clientes_registrados} registrados)",
+            },
+            {
+                "clave": "cli_recompra",
+                "nombre": "Tasa de recompra",
+                "valor": tasa_recompra,
+                "valor_formateado": f"{tasa_recompra:.1f} %",
+                "unidad": "%",
+                "subtexto": "Clientes con 2 o más pedidos completados",
+            },
+            {
+                "clave": "cli_inactivos",
+                "nombre": "Clientes inactivos (+60 días)",
+                "valor": len(todos_inactivos),
+                "valor_formateado": str(len(todos_inactivos)),
+                "unidad": "clientes",
+                "subtexto": "Compraron antes y llevan más de 60 días sin volver",
+            },
+            {
+                "clave": "cli_sin_compras",
+                "nombre": "Registrados sin compras",
+                "valor": len(todos_sin_compras),
+                "valor_formateado": str(len(todos_sin_compras)),
+                "unidad": "clientes",
+                "subtexto": f"De {total_clientes_registrados} clientes registrados activos",
+            },
+        ]
+
+        return {
+            "periodo_label": f"{_formato_fecha_corta(f_desde)} – {_formato_fecha_corta(f_hasta)}",
+            "nota_clientes_nuevos": (
+                "Solo incluye usuarios con rol Cliente (excluye usuarios internos y Cliente General). "
+                "Como tb_usuario no guarda fecha_registro, un cliente es 'Recurrente' si tiene 2 o más pedidos completados y 'Nuevo' si tiene 1."
+            ),
+            "ventas_usuarios_internos": len(ventas_internas_ids),
+            "total_clientes_registrados": total_clientes_registrados,
+            "kpis": kpis,
+            "clientes_nuevos": clientes_nuevos,
+            "clientes_recurrentes": clientes_recurrentes,
+            "tasa_recompra_pct": tasa_recompra,
+            "top_clientes": todos_clientes[:10],
+            "todos_clientes": todos_clientes,
+            "clientes_inactivos": todos_inactivos[:10],
+            "todos_inactivos": todos_inactivos,
+            "clientes_sin_compras": todos_sin_compras[:10],
+            "todos_sin_compras": todos_sin_compras,
         }

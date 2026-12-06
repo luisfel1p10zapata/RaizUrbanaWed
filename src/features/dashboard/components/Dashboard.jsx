@@ -32,12 +32,16 @@ import {
 } from "lucide-react";
 import {
   obtenerAccesoriosDashboard,
+  obtenerClientesDashboard,
+  obtenerComprasDashboard,
   obtenerResumenDashboard,
   obtenerRopaDashboard,
   obtenerVentasDashboard,
 } from "../services/dashboardService";
 import DashboardModalDetalle from "./DashboardModalDetalle";
 import DashboardTabAccesorios from "./DashboardTabAccesorios";
+import DashboardTabClientes from "./DashboardTabClientes";
+import DashboardTabCompras from "./DashboardTabCompras";
 import DashboardTabRopa from "./DashboardTabRopa";
 import DashboardTabVentas from "./DashboardTabVentas";
 import "./Dashboard.css";
@@ -112,8 +116,8 @@ const PESTANAS_DEF = [
   { id: "ventas", label: "Ventas y tienda online", disponible: true },
   { id: "ropa", label: "Ropa (reventa)", disponible: true },
   { id: "accesorios", label: "Accesorios (fabricación)", disponible: true },
-  { id: "compras", label: "Compras y proveedores", disponible: false },
-  { id: "clientes", label: "Clientes", disponible: false },
+  { id: "compras", label: "Compras y proveedores", disponible: true },
+  { id: "clientes", label: "Clientes", disponible: true },
 ];
 
 const KPI_ICONS = {
@@ -326,7 +330,13 @@ export default function Dashboard() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
 
-  const [datosTab, setDatosTab] = useState({ ventas: null, ropa: null, accesorios: null });
+  const [datosTab, setDatosTab] = useState({
+    ventas: null,
+    ropa: null,
+    accesorios: null,
+    compras: null,
+    clientes: null,
+  });
   const [cargandoTab, setCargandoTab] = useState(false);
   const [errorTab, setErrorTab] = useState("");
 
@@ -355,16 +365,18 @@ export default function Dashboard() {
   }, []);
 
   const cargarPestana = useCallback(async (tabId, filtrosActuales) => {
-    if (!["ventas", "ropa", "accesorios"].includes(tabId)) return;
+    const fetchers = {
+      ventas: obtenerVentasDashboard,
+      ropa: obtenerRopaDashboard,
+      accesorios: obtenerAccesoriosDashboard,
+      compras: obtenerComprasDashboard,
+      clientes: obtenerClientesDashboard,
+    };
+    const fetcher = fetchers[tabId];
+    if (!fetcher) return;
     setCargandoTab(true);
     setErrorTab("");
     try {
-      const fetcher =
-        tabId === "ventas"
-          ? obtenerVentasDashboard
-          : tabId === "ropa"
-            ? obtenerRopaDashboard
-            : obtenerAccesoriosDashboard;
       const resp = await fetcher(filtrosActuales);
       setDatosTab((prev) => ({ ...prev, [tabId]: resp }));
     } catch (err) {
@@ -727,7 +739,7 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* CONTENIDO DE PESTAÑAS B, C Y D (BLOQUE 1) */}
+        {/* CONTENIDO DE PESTAÑAS B A F */}
         {pestanaActiva === "ventas" ? (
           <DashboardTabVentas
             datos={datosTab.ventas}
@@ -746,23 +758,18 @@ export default function Dashboard() {
             cargando={cargandoTab}
             onOpenModal={(cfg) => setModalConfig({ ...cfg, abierto: true })}
           />
-        ) : pestanaActiva !== "resumen" ? (
-          <section className="ru-phase-placeholder">
-            <div className="ru-phase-placeholder-badge">Próximamente</div>
-            <h2>
-              {PESTANAS_DEF.find((p) => p.id === pestanaActiva)?.label}
-            </h2>
-            <p>
-              Esta pestaña estará disponible próximamente en el Bloque 2 de la Fase 2.
-            </p>
-            <button
-              type="button"
-              className="ru-btn-primary"
-              onClick={() => setPestanaActiva("resumen")}
-            >
-              Volver a Resumen ejecutivo
-            </button>
-          </section>
+        ) : pestanaActiva === "compras" ? (
+          <DashboardTabCompras
+            datos={datosTab.compras}
+            cargando={cargandoTab}
+            onOpenModal={(cfg) => setModalConfig({ ...cfg, abierto: true })}
+          />
+        ) : pestanaActiva === "clientes" ? (
+          <DashboardTabClientes
+            datos={datosTab.clientes}
+            cargando={cargandoTab}
+            onOpenModal={(cfg) => setModalConfig({ ...cfg, abierto: true })}
+          />
         ) : (
           <>
             {/* NOTA TRANSPARENTE DE ESTADOS DE COMPRA Y COBERTURA DE COSTOS */}

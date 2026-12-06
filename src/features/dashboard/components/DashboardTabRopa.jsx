@@ -79,6 +79,7 @@ function SimpleKpiCard({ kpi }) {
 
 export default function DashboardTabRopa({ datos, cargando, onOpenModal }) {
   const [umbralInmov, setUmbralInmov] = useState("60");
+  const [stInfoOpen, setStInfoOpen] = useState(false);
 
   if (cargando && !datos) {
     return <div className="ru-dash-empty-state">Cargando estadísticas de Ropa (reventa)...</div>;
@@ -151,16 +152,16 @@ export default function DashboardTabRopa({ datos, cargando, onOpenModal }) {
 
   const abrirTodoSellThrough = () => {
     onOpenModal({
-      titulo: "Sell-through (% vendido de lo comprado) — Ropa",
+      titulo: "Sell-through (% vendido del disponible) — Ropa",
       subtitulo: periodoLabel,
-      nota: "Compara unidades vendidas en el periodo contra unidades compradas (en estados de compra vigentes).",
+      nota: sellThrough?.notaFormula || "Porcentaje vendido del total disponible (vendido + stock actual).",
       columnas: [
         { key: "producto", label: "Producto", tipo: "texto" },
         { key: "categoria", label: "Categoría", tipo: "texto" },
-        { key: "unidadesCompradas", label: "Compradas", tipo: "numero" },
         { key: "unidadesVendidas", label: "Vendidas", tipo: "numero" },
+        { key: "stockActual", label: "Stock actual", tipo: "numero" },
+        { key: "totalDisponible", label: "Disponible", tipo: "numero" },
         { key: "sellThroughPct", label: "Sell-through (%)", tipo: "porcentaje" },
-        { key: "estadoDato", label: "Estado", tipo: "badge" },
       ],
       filas: sellThrough?.todosProductos || [],
     });
@@ -310,17 +311,37 @@ export default function DashboardTabRopa({ datos, cargando, onOpenModal }) {
         </article>
       </section>
 
-      {/* SELL-THROUGH (% VENDIDO DE LO COMPRADO) */}
+      {/* SELL-THROUGH (% VENDIDO DEL TOTAL DISPONIBLE: VENDIDO + STOCK ACTUAL) */}
       <section className="ru-panel-card">
         <div className="ru-panel-header">
           <div>
-            <h2 className="ru-panel-title">Sell-through: % vendido de lo comprado (Ropa)</h2>
+            <div className="ru-kpi-label-wrap">
+              <h2 className="ru-panel-title">Sell-through por producto (Ropa)</h2>
+              <span
+                className="ru-info-trigger-wrap"
+                onMouseEnter={() => setStInfoOpen(true)}
+                onMouseLeave={() => setStInfoOpen(false)}
+              >
+                <button
+                  type="button"
+                  className="ru-info-btn"
+                  aria-label="Fórmula de Sell-through"
+                  onClick={() => setStInfoOpen((p) => !p)}
+                >
+                  <Info size={14} />
+                </button>
+                {stInfoOpen && (
+                  <span className="ru-info-popover" role="tooltip">
+                    {sellThrough?.notaFormula || "Porcentaje vendido del total disponible (vendido + stock actual)."}
+                  </span>
+                )}
+              </span>
+            </div>
             <p className="ru-panel-subtitle">
-              {periodoLabel} · total sobre prendas con compras registradas:{" "}
+              {periodoLabel} · ordenado de menor a mayor (los que más cuesta vender primero) · total:{" "}
               <strong>
-                {sellThrough?.sellThroughTotalPct !== null && sellThrough?.sellThroughTotalPct !== undefined
-                  ? `${Number(sellThrough.sellThroughTotalPct).toFixed(1)} % (${sellThrough.totalVendidasConCompra} vendidas / ${sellThrough.totalCompradas} compradas)`
-                  : "Sin compras registradas"}
+                {Number(sellThrough?.sellThroughTotalPct || 0).toFixed(1)} % (
+                {sellThrough?.totalVendidas ?? 0} vendidas / {sellThrough?.totalDisponible ?? 0} disponibles)
               </strong>
             </p>
           </div>
@@ -341,8 +362,9 @@ export default function DashboardTabRopa({ datos, cargando, onOpenModal }) {
                 <tr>
                   <th>Producto</th>
                   <th>Categoría</th>
-                  <th className="is-num">Compradas</th>
                   <th className="is-num">Vendidas</th>
+                  <th className="is-num">Stock actual</th>
+                  <th className="is-num">Disponible</th>
                   <th className="is-num">Sell-through %</th>
                 </tr>
               </thead>
@@ -351,14 +373,13 @@ export default function DashboardTabRopa({ datos, cargando, onOpenModal }) {
                   <tr key={p.id}>
                     <td><strong>{p.producto}</strong></td>
                     <td>{p.categoria}</td>
-                    <td className="is-num">{p.unidadesCompradas}</td>
                     <td className="is-num">{p.unidadesVendidas}</td>
+                    <td className="is-num">{p.stockActual}</td>
+                    <td className="is-num">{p.totalDisponible}</td>
                     <td className="is-num">
-                      {p.sellThroughPct !== null && p.sellThroughPct !== undefined ? (
-                        <strong>{Number(p.sellThroughPct).toFixed(1)} %</strong>
-                      ) : (
-                        <span className="ru-muted-cell">Sin compras registradas</span>
-                      )}
+                      <span className={`ru-status-pill ${p.sellThroughPct < 20 ? "is-urgent" : "is-ok"}`}>
+                        {Number(p.sellThroughPct || 0).toFixed(1)} %
+                      </span>
                     </td>
                   </tr>
                 ))}

@@ -8,6 +8,8 @@ from fastapi import HTTPException, status  # type: ignore
 
 from app.modules.dashboard.schemas import (
     DashboardAccesoriosResponse,
+    DashboardClientesResponse,
+    DashboardComprasResponse,
     DashboardResumenResponse,
     DashboardRopaResponse,
     DashboardVentasResponse,
@@ -134,4 +136,58 @@ class DashboardController:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="No fue posible cargar las estadísticas de Accesorios.",
+            ) from error
+
+    def obtener_compras(
+        self,
+        *,
+        usuario_actual: dict[str, Any] | None = None,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        linea: str = "todo",
+        categoria_id: int | None = None,
+    ) -> DashboardComprasResponse:
+        try:
+            return self.servicio.obtener_compras(
+                usuario_actual=usuario_actual,
+                fecha_desde=fecha_desde,
+                fecha_hasta=fecha_hasta,
+                linea=linea,
+                categoria_id=categoria_id,
+            )
+        except HTTPException:
+            raise
+        except Exception as error:
+            logger.exception("Error al calcular la pestaña Compras del Dashboard.")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="No fue posible cargar las estadísticas de Compras.",
+            ) from error
+
+    def obtener_clientes(
+        self,
+        *,
+        usuario_actual: dict[str, Any] | None = None,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        linea: str = "todo",
+        categoria_id: int | None = None,
+        canal: str = "todos",
+    ) -> DashboardClientesResponse:
+        try:
+            return self.servicio.obtener_clientes(
+                usuario_actual=usuario_actual,
+                fecha_desde=fecha_desde,
+                fecha_hasta=fecha_hasta,
+                linea=linea,
+                categoria_id=categoria_id,
+                canal=canal,
+            )
+        except HTTPException:
+            raise
+        except Exception as error:
+            logger.exception("Error al calcular la pestaña Clientes del Dashboard.")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="No fue posible cargar las estadísticas de Clientes.",
             ) from error
