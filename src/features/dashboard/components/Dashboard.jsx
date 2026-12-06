@@ -1,30 +1,86 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ScatterChart, Scatter, BarChart, Bar, LineChart, Line,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList,
+  Area,
+  AreaChart,
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Legend,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
 } from "recharts";
 import {
-  ShoppingCart, DollarSign, Factory, Package, Users, TrendingUp, TrendingDown,
-  Clock, X,
+  AlertCircle,
+  AlertTriangle,
+  Calendar,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  DollarSign,
+  Eye,
+  Filter,
+  Info,
+  Percent,
+  Receipt,
+  RotateCcw,
+  ShoppingBag,
+  TrendingDown,
+  TrendingUp,
 } from "lucide-react";
 import { obtenerResumenDashboard } from "../services/dashboardService";
+import DashboardModalDetalle from "./DashboardModalDetalle";
 import "./Dashboard.css";
 
-const fmt = (n) => "$" + Math.round(Number(n) || 0).toLocaleString("es-CO");
+/* ============================================================
+   UTILIDADES DE FORMATO Y FECHAS
+   ============================================================ */
 
-const fmtCompactMoney = (n) => {
-  const val = Number(n) || 0;
-  if (val >= 1_000_000) {
-    return `$${(val / 1_000_000).toFixed(2).replace(/\.00$/, "")}M`;
-  }
-  return fmt(val);
+const toIsoDate = (dateObj) => {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 };
 
-const fmtTickMoney = (v) => {
-  const num = Number(v) || 0;
-  if (Math.abs(num) >= 1_000_000) return `$${(num / 1_000_000).toFixed(1)}M`;
-  if (Math.abs(num) >= 1000) return `$${Math.round(num / 1000)}k`;
-  return `$${num}`;
+const calcularRangoPreset = (preset) => {
+  const hoy = new Date();
+  const hasta = toIsoDate(hoy);
+
+  if (preset === "hoy") {
+    return { fechaDesde: hasta, fechaHasta: hasta };
+  }
+  if (preset === "7d") {
+    const d = new Date(hoy);
+    d.setDate(d.getDate() - 6);
+    return { fechaDesde: toIsoDate(d), fechaHasta: hasta };
+  }
+  if (preset === "30d") {
+    const d = new Date(hoy);
+    d.setDate(d.getDate() - 29);
+    return { fechaDesde: toIsoDate(d), fechaHasta: hasta };
+  }
+  if (preset === "mes") {
+    const d = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+    return { fechaDesde: toIsoDate(d), fechaHasta: hasta };
+  }
+  // Default: este año
+  const d = new Date(hoy.getFullYear(), 0, 1);
+  return { fechaDesde: toIsoDate(d), fechaHasta: hasta };
+};
+
+const fmtCop = (v) => {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "Sin dato";
+  return `$${Math.round(Number(v)).toLocaleString("es-CO")}`;
+};
+
+const fmtTickCop = (v) => {
+  const n = Number(v) || 0;
+  if (Math.abs(n) >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
+  if (Math.abs(n) >= 1_000) return `$${Math.round(n / 1_000)}k`;
+  return `$${n}`;
 };
 
 const FECHA_HOY = new Intl.DateTimeFormat("es-CO", {
@@ -35,9 +91,32 @@ const FECHA_HOY = new Intl.DateTimeFormat("es-CO", {
 }).format(new Date());
 const FECHA_HOY_CAP = FECHA_HOY.charAt(0).toUpperCase() + FECHA_HOY.slice(1);
 
-/* ============================================================
-   COLORES DE GRÁFICAS (Variables CSS de Dashboard.css)
-   ============================================================ */
+const PRESETS = [
+  { id: "hoy", label: "Hoy" },
+  { id: "7d", label: "Últimos 7 días" },
+  { id: "30d", label: "Últimos 30 días" },
+  { id: "mes", label: "Este mes" },
+  { id: "anio", label: "Este año" },
+];
+
+const PESTANAS_DEF = [
+  { id: "resumen", label: "Resumen ejecutivo", disponible: true },
+  { id: "ventas", label: "Ventas y tienda online", disponible: false },
+  { id: "ropa", label: "Ropa (reventa)", disponible: false },
+  { id: "accesorios", label: "Accesorios (fabricación)", disponible: false },
+  { id: "compras", label: "Compras y proveedores", disponible: false },
+  { id: "clientes", label: "Clientes", disponible: false },
+];
+
+const KPI_ICONS = {
+  ingreso_real: DollarSign,
+  ganancia_bruta: TrendingUp,
+  margen_bruto: Percent,
+  ticket_promedio: Receipt,
+  num_pedidos: ShoppingBag,
+  por_cobrar: Clock,
+};
+
 const CHART = {
   grid: "var(--chart-grid)",
   tick: "var(--chart-tick)",
@@ -49,797 +128,958 @@ const CHART = {
   c5: "var(--chart-5)",
 };
 
-const LINE_PALETTE = [CHART.c1, CHART.c3, CHART.c4, CHART.c5, CHART.c2];
-
-const TAG_PALETTE = [
-  { fg: "var(--tag-vestidos-fg)", bg: "var(--tag-vestidos-bg)" },
-  { fg: "var(--tag-blusas-fg)", bg: "var(--tag-blusas-bg)" },
-  { fg: "var(--tag-pantalones-fg)", bg: "var(--tag-pantalones-bg)" },
-  { fg: "var(--tag-chaquetas-fg)", bg: "var(--tag-chaquetas-bg)" },
-  { fg: "var(--tag-faldas-fg)", bg: "var(--tag-faldas-bg)" },
-];
-
-const getTagStyle = (tag, idx = 0) => {
-  const key = String(tag || "").toLowerCase();
-  if (key.includes("vestid")) return TAG_PALETTE[0];
-  if (key.includes("blus") || key.includes("camis")) return TAG_PALETTE[1];
-  if (key.includes("pantal")) return TAG_PALETTE[2];
-  if (key.includes("chaquet") || key.includes("abrig")) return TAG_PALETTE[3];
-  if (key.includes("fald")) return TAG_PALETTE[4];
-  return TAG_PALETTE[idx % TAG_PALETTE.length];
-};
-
 /* ============================================================
-   SMALL BUILDING BLOCKS
+   TOOLTIPS PERSONALIZADOS DE GRÁFICAS
    ============================================================ */
 
-function Delta({ value }) {
-  if (value > 0) return <span className="ru-delta-pos">+{value}</span>;
-  if (value < 0) return <span className="ru-delta-neg">{value}</span>;
-  return <span className="ru-delta-flat">—</span>;
-}
-
-function KpiCard({ icon, label, value, delta, extra }) {
-  const deltaStr = String(delta || "");
-  const isPositive = deltaStr.startsWith("+") && deltaStr !== "+0%";
-  const isNegative = deltaStr.startsWith("-");
-  const toneClass = isPositive ? "up" : isNegative ? "down" : "neutral";
+function TooltipRentabilidad({ active, payload, puedeVerRentabilidad }) {
+  if (!active || !payload?.length) return null;
+  const item = payload[0]?.payload;
+  if (!item) return null;
 
   return (
-    <div className="ru-dash-kpi-card">
-      <div className="ru-dash-kpi-top">
-        <span className="ru-dash-kpi-label">{label}</span>
-        <span className="ru-dash-kpi-icon">{icon}</span>
+    <div className="ru-chart-tooltip">
+      <div className="ru-chart-tooltip-title">{item.linea}</div>
+      <div className="ru-chart-tooltip-row">
+        <span>Ingreso real</span>
+        <strong>{fmtCop(item.ingresoReal)}</strong>
       </div>
-      <div className="ru-dash-kpi-main">
-        <div className="ru-dash-kpi-value">{value}</div>
-        <div className="ru-dash-kpi-delta">
-          {deltaStr && (
-            <span className={`ru-dash-kpi-pill ${toneClass}`}>
-              {isPositive && <TrendingUp size={12} />}
-              {isNegative && <TrendingDown size={12} />}
-              {deltaStr}
-            </span>
-          )}
-          {extra && <span className="ru-dash-kpi-extra">{extra}</span>}
-        </div>
+      {puedeVerRentabilidad && (
+        <>
+          <div className="ru-chart-tooltip-row">
+            <span>Costo conocido</span>
+            <strong>{fmtCop(item.costoVendido)}</strong>
+          </div>
+          <div className="ru-chart-tooltip-row">
+            <span>Ganancia bruta</span>
+            <strong>{fmtCop(item.gananciaBruta)}</strong>
+          </div>
+          <div className="ru-chart-tooltip-row">
+            <span>Margen bruto %</span>
+            <strong>
+              {item.margenBrutoPct !== null && item.margenBrutoPct !== undefined
+                ? `${Number(item.margenBrutoPct).toFixed(1)} %`
+                : "Sin dato"}
+            </strong>
+          </div>
+          <div className="ru-chart-tooltip-meta">
+            Cobertura de costo: {Number(item.coberturaCostoPct || 0).toFixed(1)} %
+          </div>
+        </>
+      )}
+      <div className="ru-chart-tooltip-meta">
+        {item.pedidos} pedido(s) · {item.unidades} unidad(es)
       </div>
     </div>
   );
 }
 
-function ClienteLabel(props) {
-  const { x, y, value, viewBox } = props;
-  if (!value) return null;
-
-  const chartWidth = viewBox?.width ?? 700;
-  const nearRightEdge = x > chartWidth - 70;
+function TooltipFlujoCaja({ active, payload }) {
+  if (!active || !payload?.length) return null;
+  const item = payload[0]?.payload;
+  if (!item) return null;
 
   return (
-    <text
-      x={nearRightEdge ? x - 12 : x + 12}
-      y={y + 4}
-      textAnchor={nearRightEdge ? "end" : "start"}
-      className="ru-scatter-label"
-    >
-      {value}
-    </text>
+    <div className="ru-chart-tooltip">
+      <div className="ru-chart-tooltip-title">{item.mesLargo || item.mes}</div>
+      <div className="ru-chart-tooltip-row">
+        <span>Ingresos reales</span>
+        <strong>{fmtCop(item.ingresosReales)}</strong>
+      </div>
+      <div className="ru-chart-tooltip-row">
+        <span>Egresos (compras)</span>
+        <strong>{fmtCop(item.egresos)}</strong>
+      </div>
+      <div className="ru-chart-tooltip-row ru-chart-tooltip-divider">
+        <span>Saldo del mes</span>
+        <strong className={item.saldo < 0 ? "is-neg" : "is-pos"}>
+          {fmtCop(item.saldo)}
+        </strong>
+      </div>
+    </div>
   );
 }
 
-function EmptyChart({ texto = "Sin datos registrados en la base de datos." }) {
+/* ============================================================
+   TARJETA KPI CON ÍCONO DE INFORMACIÓN (ⓘ)
+   ============================================================ */
+
+function KpiCard({ kpi, onOpenDetail }) {
+  const [infoOpen, setInfoOpen] = useState(false);
+  const Icon = KPI_ICONS[kpi.clave] || DollarSign;
+  const isUp = kpi.tendencia === "up";
+  const isDown = kpi.tendencia === "down";
+  const toneClass =
+    kpi.clave === "por_cobrar"
+      ? isUp
+        ? "down"
+        : isDown
+          ? "up"
+          : "neutral"
+      : isUp
+        ? "up"
+        : isDown
+          ? "down"
+          : "neutral";
+
   return (
     <div
-      style={{
-        height: "100%",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        fontSize: 12.5,
-        color: "var(--muted-text)",
-        textAlign: "center",
-        padding: "0 12px",
+      className={`ru-kpi-card ${kpi.detalleClave ? "is-clickable" : ""}`}
+      onClick={() => {
+        if (kpi.detalleClave) onOpenDetail?.(kpi);
+      }}
+      role={kpi.detalleClave ? "button" : undefined}
+      tabIndex={kpi.detalleClave ? 0 : undefined}
+      onKeyDown={(e) => {
+        if (kpi.detalleClave && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onOpenDetail?.(kpi);
+        }
       }}
     >
-      {texto}
-    </div>
-  );
-}
-
-/* ============================================================
-   MODAL SHELL
-   ============================================================ */
-
-function Modal({ eyebrow, title, onClose, children }) {
-  return (
-    <div className="ru-modal-overlay" onClick={onClose}>
-      <div className="ru-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="ru-modal-header">
-          <div className="ru-modal-eyebrow">{eyebrow}</div>
-          <h2 className="ru-modal-title">{title}</h2>
-          <button className="ru-modal-close" onClick={onClose} aria-label="Cerrar">
-            <X size={18} />
-          </button>
-        </div>
-        <div className="ru-modal-body">{children}</div>
-        <div className="ru-modal-footer">
-          <button className="ru-close-btn" onClick={onClose}>Cerrar</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ============================================================
-   MODAL CONTENTS (Conectados a Supabase)
-   ============================================================ */
-
-function ModalTopClientes({ clientes, onClose }) {
-  const data = clientes.map((c) => ({ x: c.compras, y: c.gastado, nombre: c.nombre.split(" ")[0] }));
-  const top = clientes[0] || null;
-  const promedio = clientes.length
-    ? Math.round(clientes.reduce((s, c) => s + Number(c.gastado || 0), 0) / clientes.length)
-    : 0;
-  const maxX = Math.max(4, ...clientes.map((c) => Number(c.compras || 0))) + 2;
-
-  return (
-    <Modal eyebrow="ESTADÍSTICA · CLIENTES" title="Top clientes" onClose={onClose}>
-      <div className="ru-modal-chart">
-        {data.length > 0 ? (
-          <ResponsiveContainer width="100%" height="100%">
-            <ScatterChart margin={{ top: 10, right: 55, bottom: 0, left: -10 }}>
-              <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" />
-              <XAxis
-                type="number"
-                dataKey="x"
-                name="N° compras"
-                domain={[0, maxX]}
-                allowDecimals={false}
-                tick={{ fontSize: 11, fill: CHART.tick }}
-                axisLine={{ stroke: CHART.grid }}
-                tickLine={false}
-                label={{ value: "N.° compras", position: "insideBottom", offset: -4, fontSize: 11, fill: CHART.tick }}
-              />
-              <YAxis
-                type="number"
-                dataKey="y"
-                name="Gastado"
-                tickFormatter={fmtTickMoney}
-                tick={{ fontSize: 11, fill: CHART.tick }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <Tooltip
-                cursor={{ strokeDasharray: "3 3" }}
-                formatter={(v, n) => (n === "y" ? fmt(v) : v)}
-                labelFormatter={() => ""}
-              />
-              <Scatter data={data} fill={CHART.c1}>
-                <LabelList dataKey="nombre" content={ClienteLabel} />
-              </Scatter>
-            </ScatterChart>
-          </ResponsiveContainer>
-        ) : (
-          <EmptyChart />
-        )}
-      </div>
-      <div className="ru-table-wrap">
-        <table className="ru-table">
-          <thead>
-            <tr><th>CLIENTE</th><th>COMPRAS</th><th>TOTAL GASTADO</th></tr>
-          </thead>
-          <tbody>
-            {clientes.map((c) => (
-              <tr key={c.idUsuario || c.nombre}>
-                <td>
-                  <div className="ru-client-cell">
-                    <span className="ru-avatar">{c.initials}</span>
-                    <div>
-                      <div className="ru-client-name">{c.nombre}</div>
-                      <div className="ru-client-sub">Últ. compra: {c.ultima}</div>
-                    </div>
-                  </div>
-                </td>
-                <td>{c.compras}</td>
-                <td>{fmt(c.gastado)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {top && (
-        <div className="ru-modal-summary-line">
-          <div>Cliente top<br /><b style={{ color: "var(--primary)", fontSize: 13 }}>{top.nombre}</b><br />{fmt(top.gastado)}</div>
-          <div style={{ textAlign: "right" }}>Promedio por cliente<br /><b style={{ color: "var(--primary)", fontSize: 13 }}>{fmt(promedio)}</b><br />total gastado</div>
-        </div>
-      )}
-    </Modal>
-  );
-}
-
-function ModalProductosVendidos({ productos, onClose }) {
-  const totalIngresos = productos.reduce((s, p) => s + Number(p.ingresos || 0), 0);
-  const lider = productos[0] || null;
-  return (
-    <Modal eyebrow="ESTADÍSTICA · PRODUCTOS" title="Productos más vendidos" onClose={onClose}>
-      <div className="ru-modal-chart">
-        {productos.length > 0 ? (
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={productos} margin={{ top: 10, right: 8, bottom: 0, left: -18 }}>
-              <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="producto" tick={{ fontSize: 11, fill: CHART.tick }} axisLine={{ stroke: CHART.grid }} tickLine={false} />
-              <YAxis yAxisId="left" allowDecimals={false} tick={{ fontSize: 10, fill: CHART.tick }} axisLine={false} tickLine={false} />
-              <YAxis yAxisId="right" orientation="right" tickFormatter={fmtTickMoney} tick={{ fontSize: 10, fill: CHART.tick }} axisLine={false} tickLine={false} />
-              <Tooltip formatter={(v, n) => [n === "uds" ? `${v} uds` : fmt(v), n === "uds" ? "Unidades" : "Ingresos"]} />
-              <Bar yAxisId="left" dataKey="uds" fill={CHART.c1} radius={[3, 3, 0, 0]} barSize={16} />
-              <Bar yAxisId="right" dataKey="ingresos" fill={CHART.c2} radius={[3, 3, 0, 0]} barSize={16} />
-            </BarChart>
-          </ResponsiveContainer>
-        ) : (
-          <EmptyChart />
-        )}
-      </div>
-      <div className="ru-legend-row">
-        <span className="ru-legend-item"><span className="sq" style={{ background: CHART.c1 }} /><span style={{ color: "var(--primary)" }}>Unidades</span></span>
-        <span className="ru-legend-item"><span className="sq" style={{ background: CHART.c2 }} /><span style={{ color: "var(--secondary)" }}>Ingresos</span></span>
-      </div>
-      <div className="ru-table-wrap">
-        <table className="ru-table">
-          <thead><tr><th>PRODUCTO</th><th>CANT. VENDIDA</th><th>INGRESOS</th></tr></thead>
-          <tbody>
-            {productos.map((p, idx) => {
-              const tagColor = getTagStyle(p.tag, idx);
-              return (
-                <tr key={p.idProducto || p.nombreCompleto}>
-                  <td>
-                    <div className="ru-client-name">{p.nombreCompleto}</div>
-                    <span className="ru-tag" style={{ background: tagColor.bg, color: tagColor.fg }}>{p.tag}</span>
-                  </td>
-                  <td>{p.uds} uds</td>
-                  <td>{fmt(p.ingresos)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      {lider && (
-        <div className="ru-modal-summary-line">
-          <div>Producto líder<br /><b style={{ color: "var(--primary)", fontSize: 13 }}>{lider.nombreCompleto}</b><br />{lider.uds} unidades</div>
-          <div style={{ textAlign: "right" }}>Ingresos totales<br /><b style={{ color: "var(--primary)", fontSize: 13 }}>{fmt(totalIngresos)}</b><br />top {productos.length} productos</div>
-        </div>
-      )}
-    </Modal>
-  );
-}
-
-function ModalProductosFabricados({ fabricados, onClose }) {
-  const total = fabricados.reduce((s, p) => s + Number(p.uds || 0), 0);
-  return (
-    <Modal eyebrow="ESTADÍSTICA · PRODUCCIÓN" title="Productos más fabricados" onClose={onClose}>
-      <div className="ru-modal-chart" style={{ height: 190 }}>
-        {fabricados.length > 0 ? (
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={fabricados} layout="vertical" margin={{ top: 4, right: 20, bottom: 0, left: 10 }}>
-              <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" horizontal={false} />
-              <XAxis type="number" allowDecimals={false} tick={{ fontSize: 10, fill: CHART.tick }} axisLine={{ stroke: CHART.grid }} tickLine={false} />
-              <YAxis type="category" dataKey="accesorio" width={110} tick={{ fontSize: 10.5, fill: CHART.tickAlt }} axisLine={false} tickLine={false} />
-              <Tooltip formatter={(v) => [`${v} uds`, "Fabricadas"]} />
-              <Bar dataKey="uds" fill={CHART.c3} radius={[0, 4, 4, 0]} barSize={16} />
-            </BarChart>
-          </ResponsiveContainer>
-        ) : (
-          <EmptyChart />
-        )}
-      </div>
-      <div className="ru-table-wrap">
-        <table className="ru-table">
-          <thead><tr><th>ACCESORIO / PRODUCTO</th><th>CANT. FABRICADA</th></tr></thead>
-          <tbody>
-            {fabricados.map((p) => (
-              <tr key={p.idProducto || p.accesorio}><td>{p.accesorio}</td><td>{p.uds} uds</td></tr>
-            ))}
-            <tr><td><b>Total fabricado</b></td><td><b>{total} uds</b></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div className="ru-context-note">
-        <b>Nota de contexto</b><br />
-        Los productos fabricados provienen directamente de las órdenes registradas en <b>tb_detalle_produccion</b>.
-      </div>
-    </Modal>
-  );
-}
-
-function ModalGananciasMensuales({ ganancias, onClose }) {
-  const mesActual = ganancias[ganancias.length - 1] || { ganancia: 0, mesLargo: "—" };
-  const mejorMes = ganancias.length
-    ? ganancias.reduce((a, b) => (Number(b.ganancia) > Number(a.ganancia) ? b : a))
-    : { ganancia: 0, mesLargo: "—" };
-  const totalAnual = ganancias.reduce((s, m) => s + Number(m.ganancia || 0), 0);
-  return (
-    <Modal eyebrow="ESTADÍSTICA · FINANZAS" title="Ganancias mensuales" onClose={onClose}>
-      <div className="ru-modal-chart">
-        {ganancias.length > 0 ? (
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={ganancias} margin={{ top: 10, right: 16, bottom: 0, left: -10 }}>
-              <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="mes" tick={{ fontSize: 10.5, fill: CHART.tick }} axisLine={{ stroke: CHART.grid }} tickLine={false} />
-              <YAxis tickFormatter={fmtTickMoney} tick={{ fontSize: 10.5, fill: CHART.tick }} axisLine={false} tickLine={false} />
-              <Tooltip formatter={(v) => [fmt(v), "Ingresos por ventas"]} />
-              <Line type="monotone" dataKey="ganancia" stroke={CHART.c1} strokeWidth={2} dot={{ r: 3, fill: CHART.c1 }} activeDot={{ r: 5 }} />
-            </LineChart>
-          </ResponsiveContainer>
-        ) : (
-          <EmptyChart />
-        )}
-      </div>
-      <div className="ru-table-wrap">
-        <table className="ru-table">
-          <thead><tr><th>MES</th><th>INGRESOS VENTAS</th></tr></thead>
-          <tbody>
-            {ganancias.map((m) => (
-              <tr key={m.mesLargo}><td>{m.mesLargo}</td><td>{fmt(m.ganancia)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="ru-modal-summary-line">
-        <div>Último mes ({mesActual.mesLargo})<br /><b style={{ color: "var(--primary)", fontSize: 13 }}>{fmt(mesActual.ganancia)}</b></div>
-        <div style={{ textAlign: "center" }}>Mejor mes ({mejorMes.mesLargo})<br /><b style={{ color: "var(--primary)", fontSize: 13 }}>{fmt(mejorMes.ganancia)}</b></div>
-        <div style={{ textAlign: "right" }}>Total acumulado<br /><b style={{ color: "var(--primary)", fontSize: 13 }}>{fmt(totalAnual)}</b></div>
-      </div>
-    </Modal>
-  );
-}
-
-function ModalProduccionMensual({ produccion, onClose }) {
-  const totalProducido = produccion.reduce((s, m) => s + Number(m.produccion || 0), 0);
-  const totalVendido = produccion.reduce((s, m) => s + Number(m.ventas || 0), 0);
-  const rango = produccion.length > 1
-    ? `${produccion[0].mesLargo} – ${produccion[produccion.length - 1].mesLargo}`
-    : produccion[0]?.mesLargo || "Sin periodo";
-  return (
-    <Modal eyebrow="ESTADÍSTICA · PRODUCCIÓN" title="Producción mensual" onClose={onClose}>
-      <div className="ru-modal-chart">
-        {produccion.length > 0 ? (
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={produccion} margin={{ top: 10, right: 8, bottom: 0, left: -18 }}>
-              <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="mes" tick={{ fontSize: 10.5, fill: CHART.tick }} axisLine={{ stroke: CHART.grid }} tickLine={false} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 10.5, fill: CHART.tick }} axisLine={false} tickLine={false} />
-              <Tooltip />
-              <Bar dataKey="produccion" name="Producción" fill={CHART.c1} radius={[3, 3, 0, 0]} barSize={16} />
-              <Bar dataKey="ventas" name="Ventas" fill={CHART.c2} radius={[3, 3, 0, 0]} barSize={16} />
-            </BarChart>
-          </ResponsiveContainer>
-        ) : (
-          <EmptyChart />
-        )}
-      </div>
-      <div className="ru-table-wrap">
-        <table className="ru-table">
-          <thead><tr><th>MES</th><th>PRODUCCIÓN</th><th>VENTAS</th><th>DIFERENCIA</th></tr></thead>
-          <tbody>
-            {produccion.map((m) => (
-              <tr key={m.mesLargo}>
-                <td>{m.mesLargo}</td>
-                <td>{m.produccion} uds</td>
-                <td>{m.ventas} uds</td>
-                <td><Delta value={m.diff} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="ru-modal-summary-line">
-        <div>Total producido<br /><b style={{ color: "var(--primary)", fontSize: 13 }}>{totalProducido} uds</b><br />{rango}</div>
-        <div style={{ textAlign: "right" }}>Total vendido<br /><b style={{ color: "var(--primary)", fontSize: 13 }}>{totalVendido} uds</b><br />{rango}</div>
-      </div>
-    </Modal>
-  );
-}
-
-function ModalInsumos({ insumosNombres, insumosSeries, insumosTabla, onClose }) {
-  const total = insumosTabla.reduce((s, m) => s + Number(m.uds || 0), 0);
-  const mejorMes = insumosTabla.length
-    ? insumosTabla.reduce((a, b) => (Number(b.uds) > Number(a.uds) ? b : a))
-    : { mesLargo: "—", uds: 0 };
-  const promedio = insumosTabla.length ? Math.round(total / insumosTabla.length) : 0;
-
-  return (
-    <Modal eyebrow="ESTADÍSTICA · CONSUMO ESTIMADO SEGÚN FICHA TÉCNICA" title="Insumos más utilizados" onClose={onClose}>
-      <div className="ru-modal-chart">
-        {insumosSeries.length > 0 && insumosNombres.length > 0 ? (
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={insumosSeries} margin={{ top: 10, right: 16, bottom: 0, left: -10 }}>
-              <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="mes" tick={{ fontSize: 10.5, fill: CHART.tick }} axisLine={{ stroke: CHART.grid }} tickLine={false} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 10.5, fill: CHART.tick }} axisLine={false} tickLine={false} />
-              <Tooltip />
-              {insumosNombres.map((k, idx) => (
-                <Line key={k} type="monotone" dataKey={k} stroke={LINE_PALETTE[idx % LINE_PALETTE.length]} strokeWidth={2} dot={{ r: 2.5 }} activeDot={{ r: 4 }} />
-              ))}
-            </LineChart>
-          </ResponsiveContainer>
-        ) : (
-          <EmptyChart />
-        )}
-      </div>
-      {insumosNombres.length > 0 && (
-        <div className="ru-legend-row">
-          {insumosNombres.map((k, idx) => (
-            <span className="ru-legend-item" key={k}>
-              <span className="sq" style={{ background: LINE_PALETTE[idx % LINE_PALETTE.length] }} />
-              <span style={{ color: "var(--primary)" }}>{k}</span>
+      <div className="ru-kpi-top">
+        <div className="ru-kpi-label-wrap">
+          <span className="ru-kpi-label">{kpi.nombre}</span>
+          {kpi.tooltip && (
+            <span
+              className="ru-info-trigger-wrap"
+              onClick={(e) => e.stopPropagation()}
+              onMouseEnter={() => setInfoOpen(true)}
+              onMouseLeave={() => setInfoOpen(false)}
+            >
+              <button
+                type="button"
+                className="ru-info-btn"
+                aria-label={`Información sobre ${kpi.nombre}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setInfoOpen((prev) => !prev);
+                }}
+              >
+                <Info size={14} />
+              </button>
+              {infoOpen && (
+                <span className="ru-info-popover" role="tooltip">
+                  {kpi.tooltip}
+                </span>
+              )}
             </span>
-          ))}
+          )}
         </div>
-      )}
-      <div className="ru-table-wrap">
-        <table className="ru-table">
-          <thead><tr><th>MES</th><th>INSUMOS</th><th>VARIACIÓN</th></tr></thead>
-          <tbody>
-            {insumosTabla.map((m) => (
-              <tr key={m.mesLargo}>
-                <td>{m.mesLargo}</td>
-                <td>{m.uds} uds</td>
-                <td>{m.variacion === null ? <span className="ru-delta-flat">—</span> : <Delta value={m.variacion} />}</td>
-              </tr>
-            ))}
-            <tr><td><b>Total periodo</b></td><td><b>{total} uds</b></td><td></td></tr>
-          </tbody>
-        </table>
+        <span className="ru-kpi-icon" aria-hidden="true">
+          <Icon size={17} />
+        </span>
       </div>
-      <div className="ru-modal-summary-line">
-        <div>Mes de mayor consumo<br /><b style={{ color: "var(--primary)", fontSize: 13 }}>{mejorMes.mesLargo}</b><br />{mejorMes.uds} unidades</div>
-        <div style={{ textAlign: "right" }}>Promedio mensual<br /><b style={{ color: "var(--primary)", fontSize: 13 }}>{promedio} uds</b><br />por mes</div>
-      </div>
-    </Modal>
-  );
-}
 
-/* ============================================================
-   CHART CARD (dashboard grid preview)
-   ============================================================ */
-
-function ChartCard({ icon, title, subtitle, badge, children, onView }) {
-  return (
-    <div className="ru-chart-card">
-      <div className="ru-chart-head">
-        <span className="ru-chart-icon">{icon}</span>
-        <div>
-          <p className="ru-chart-title">{title}</p>
-          <p className="ru-chart-subtitle">{subtitle}</p>
-        </div>
-        {badge}
+      <div className="ru-kpi-value-row">
+        <span className="ru-kpi-value">{kpi.valorFormateado}</span>
+        {kpi.unidad && kpi.unidad !== "%" && (
+          <span className="ru-kpi-unit">{kpi.unidad}</span>
+        )}
       </div>
-      <div className="ru-chart-body">{children}</div>
-      <div className="ru-chart-footer">
-        <button className="ru-view-btn" onClick={onView}>Ver estadística &rarr;</button>
+
+      <div className="ru-kpi-bottom">
+        <span className={`ru-kpi-delta ${toneClass}`}>
+          {isUp && <TrendingUp size={12} />}
+          {isDown && <TrendingDown size={12} />}
+          <span>{kpi.variacionLabel}</span>
+        </span>
+        {kpi.subtexto && <span className="ru-kpi-subtext">{kpi.subtexto}</span>}
       </div>
     </div>
   );
 }
 
 /* ============================================================
-   MAIN DASHBOARD (100% conectado a PostgreSQL / Supabase)
+   COMPONENTE PRINCIPAL: DASHBOARD FASE 1
    ============================================================ */
 
 export default function Dashboard() {
-  const [modal, setModal] = useState(null);
-  const [resumen, setResumen] = useState(null);
+  const rangoInicial = useMemo(() => calcularRangoPreset("anio"), []);
+
+  const [presetActivo, setPresetActivo] = useState("anio");
+  const [filtros, setFiltros] = useState({
+    fechaDesde: rangoInicial.fechaDesde,
+    fechaHasta: rangoInicial.fechaHasta,
+    linea: "todo",
+    categoriaId: "",
+    canal: "todos",
+  });
+
+  const [pestanaActiva, setPestanaActiva] = useState("resumen");
+  const [filtroAlerta, setFiltroAlerta] = useState("todas");
+
+  const [datos, setDatos] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let activo = true;
-    obtenerResumenDashboard()
-      .then((data) => {
-        if (!activo) return;
-        setResumen(data);
-        setError("");
-      })
-      .catch((err) => {
-        if (!activo) return;
-        setError(err.message || "No fue posible cargar las estadísticas desde la base de datos.");
-      })
-      .finally(() => {
-        if (activo) setCargando(false);
-      });
-    return () => {
-      activo = false;
-    };
+  const [modalConfig, setModalConfig] = useState({
+    abierto: false,
+    titulo: "",
+    subtitulo: "",
+    nota: "",
+    columnas: [],
+    filas: [],
+  });
+
+  const cargarResumen = useCallback(async (filtrosActuales) => {
+    setCargando(true);
+    setError("");
+    try {
+      const resp = await obtenerResumenDashboard(filtrosActuales);
+      setDatos(resp);
+    } catch (err) {
+      setError(
+        err?.message || "No fue posible cargar los indicadores del Dashboard."
+      );
+    } finally {
+      setCargando(false);
+    }
   }, []);
 
-  const kpis = resumen?.kpis || {
-    ventasTotales: 0,
-    ventasMesActual: 0,
-    deltaVentasLabel: "0%",
-    ingresosTotales: 0,
-    deltaIngresosLabel: "0%",
-    eficienciaProduccion: 0,
-    produccionesPendientes: 0,
-    productosVendidos: 0,
-    productosVendidosMes: 0,
-    deltaProductosLabel: "0%",
-    stockBajoTotal: 0,
-    periodoLabel: "",
+  useEffect(() => {
+    cargarResumen(filtros);
+  }, [filtros, cargarResumen]);
+
+  const seleccionarPreset = (presetId) => {
+    const rango = calcularRangoPreset(presetId);
+    setPresetActivo(presetId);
+    setFiltros((prev) => ({
+      ...prev,
+      fechaDesde: rango.fechaDesde,
+      fechaHasta: rango.fechaHasta,
+    }));
   };
 
-  const topClientes = useMemo(() => resumen?.topClientes || [], [resumen]);
-  const productosVendidos = useMemo(() => resumen?.productosVendidos || [], [resumen]);
-  const productosFabricados = useMemo(() => resumen?.productosFabricados || [], [resumen]);
-  const gananciasMensuales = useMemo(() => resumen?.gananciasMensuales || [], [resumen]);
-  const produccionMensual = useMemo(() => resumen?.produccionMensual || [], [resumen]);
-  const insumosNombres = useMemo(() => resumen?.insumosNombres || [], [resumen]);
-  const insumosSeries = useMemo(() => resumen?.insumosSeries || [], [resumen]);
-  const insumosTabla = useMemo(() => resumen?.insumosTabla || [], [resumen]);
+  const actualizarFiltro = (campo, valor) => {
+    if (campo === "fechaDesde" || campo === "fechaHasta") {
+      setPresetActivo("personalizado");
+    }
+    setFiltros((prev) => ({ ...prev, [campo]: valor }));
+  };
 
-  const scatterData = useMemo(
+  const restablecerFiltros = () => {
+    const rango = calcularRangoPreset("anio");
+    setPresetActivo("anio");
+    setFiltros({
+      fechaDesde: rango.fechaDesde,
+      fechaHasta: rango.fechaHasta,
+      linea: "todo",
+      categoriaId: "",
+      canal: "todos",
+    });
+  };
+
+  const hayFiltrosModificados =
+    presetActivo !== "anio" ||
+    filtros.linea !== "todo" ||
+    filtros.categoriaId !== "" ||
+    filtros.canal !== "todos";
+
+  const permisos = datos?.permisos || {
+    esAdministrador: false,
+    puedeVerRentabilidad: false,
+    pestanasPermitidas: ["resumen"],
+  };
+  const metadata = datos?.metadata;
+  const categorias = datos?.filtrosOpciones?.categorias || [];
+  const kpis = datos?.kpis || [];
+  const rentabilidadPorLinea = datos?.rentabilidadPorLinea || [];
+  const flujoCaja = datos?.flujoCaja || [];
+  const alertas = datos?.alertas || [];
+  const detallesKpi = datos?.detallesKpi || {};
+
+  const pestanasVisibles = useMemo(() => {
+    const permitidas = new Set(permisos.pestanasPermitidas || ["resumen"]);
+    return PESTANAS_DEF.filter((p) => permitidas.has(p.id));
+  }, [permisos.pestanasPermitidas]);
+
+  const hayDatosRentabilidad = useMemo(
     () =>
-      topClientes.map((c) => ({
-        x: c.compras,
-        y: c.gastado,
-        nombre: c.nombre.split(" ")[0],
-      })),
-    [topClientes]
+      rentabilidadPorLinea.some(
+        (r) => Number(r.ingresoReal || 0) > 0 || Number(r.pedidos || 0) > 0
+      ),
+    [rentabilidadPorLinea]
   );
 
-  const maxComprasScatter = useMemo(
-    () => Math.max(4, ...topClientes.map((c) => Number(c.compras || 0))) + 2,
-    [topClientes]
+  const hayDatosFlujo = useMemo(
+    () =>
+      flujoCaja.some(
+        (f) => Number(f.ingresosReales || 0) > 0 || Number(f.egresos || 0) > 0
+      ),
+    [flujoCaja]
   );
 
-  const rangoGanancias = gananciasMensuales.length > 1
-    ? `${gananciasMensuales[0].mesLargo} – ${gananciasMensuales[gananciasMensuales.length - 1].mesLargo}`
-    : gananciasMensuales[0]?.mesLargo || "Periodo actual";
+  const alertasFiltradas = useMemo(() => {
+    if (filtroAlerta === "todas") return alertas;
+    return alertas.filter((a) => a.prioridad === filtroAlerta);
+  }, [alertas, filtroAlerta]);
+
+  const conteoAlertas = useMemo(() => {
+    let urgentes = 0;
+    let atencion = 0;
+    for (const a of alertas) {
+      if (a.prioridad === "urgente") urgentes += 1;
+      else atencion += 1;
+    }
+    return { urgentes, atencion };
+  }, [alertas]);
+
+  /* ---------------- Acciones de apertura de modales de detalle ---------------- */
+
+  const abrirDetalleKpi = (kpi) => {
+    if (kpi.detalleClave === "pedidos_completados") {
+      setModalConfig({
+        abierto: true,
+        titulo: `${kpi.nombre} — Pedidos completados`,
+        subtitulo: metadata?.periodoLabel || "",
+        nota: kpi.subtexto || "",
+        columnas: [
+          { key: "codigo", label: "Venta #", tipo: "badge" },
+          { key: "fecha", label: "Fecha", tipo: "texto" },
+          { key: "cliente", label: "Cliente", tipo: "texto" },
+          { key: "canal", label: "Canal", tipo: "badge" },
+          { key: "unidades", label: "Unidades", tipo: "numero" },
+          { key: "total", label: "Total (COP)", tipo: "moneda" },
+        ],
+        filas: detallesKpi.pedidos_completados || [],
+      });
+      return;
+    }
+
+    if (kpi.detalleClave === "por_cobrar") {
+      setModalConfig({
+        abierto: true,
+        titulo: "Ventas pendientes de pago (Por cobrar)",
+        subtitulo: metadata?.periodoLabel || "",
+        nota: "No se incluyen en el Ingreso real hasta que se completen y paguen.",
+        columnas: [
+          { key: "codigo", label: "Venta #", tipo: "badge" },
+          { key: "fecha", label: "Fecha", tipo: "texto" },
+          { key: "cliente", label: "Cliente", tipo: "texto" },
+          { key: "canal", label: "Canal", tipo: "badge" },
+          { key: "monto", label: "Monto pendiente (COP)", tipo: "moneda" },
+        ],
+        filas: detallesKpi.por_cobrar || [],
+      });
+      return;
+    }
+
+    if (kpi.detalleClave === "rentabilidad_linea") {
+      abrirDetalleLineas();
+    }
+  };
+
+  const abrirDetalleLineas = () => {
+    const columnas = [
+      { key: "linea", label: "Línea", tipo: "texto" },
+      { key: "pedidos", label: "Pedidos", tipo: "numero" },
+      { key: "unidades", label: "Unidades", tipo: "numero" },
+      { key: "ingresoReal", label: "Ingreso real (COP)", tipo: "moneda" },
+    ];
+    if (permisos.puedeVerRentabilidad) {
+      columnas.push(
+        { key: "costoVendido", label: "Costo conocido (COP)", tipo: "moneda" },
+        { key: "gananciaBruta", label: "Ganancia bruta (COP)", tipo: "moneda" },
+        { key: "margenBrutoPct", label: "Margen bruto (%)", tipo: "porcentaje" },
+        { key: "coberturaCostoPct", label: "Cobertura costo (%)", tipo: "porcentaje" }
+      );
+    }
+
+    setModalConfig({
+      abierto: true,
+      titulo: permisos.puedeVerRentabilidad
+        ? "Rentabilidad bruta por línea de negocio"
+        : "Ingreso real por línea de negocio",
+      subtitulo: metadata?.periodoLabel || "",
+      nota: permisos.puedeVerRentabilidad ? metadata?.notaGananciaBruta : "",
+      columnas,
+      filas: rentabilidadPorLinea,
+    });
+  };
+
+  const abrirDetalleFlujo = () => {
+    setModalConfig({
+      abierto: true,
+      titulo: "Flujo de caja mensual — Detalle",
+      subtitulo: metadata?.periodoLabel || "",
+      nota: metadata?.notaEstadosCompra || "",
+      columnas: [
+        { key: "mesLargo", label: "Mes", tipo: "texto" },
+        { key: "ingresosReales", label: "Ingresos reales (COP)", tipo: "moneda" },
+        { key: "egresos", label: "Egresos compras (COP)", tipo: "moneda" },
+        { key: "saldo", label: "Saldo (COP)", tipo: "moneda" },
+      ],
+      filas: flujoCaja,
+    });
+  };
+
+  const abrirDetalleAlerta = (alerta) => {
+    setModalConfig({
+      abierto: true,
+      titulo: alerta.titulo,
+      subtitulo: `${alerta.categoria} · ${alerta.prioridad === "urgente" ? "Prioridad urgente" : "Atención"}`,
+      nota: `Acción sugerida: ${alerta.accionSugerida}`,
+      columnas: alerta.columnas || [],
+      filas: alerta.filas || [],
+    });
+  };
+
+  /* ============================================================
+     RENDER
+     ============================================================ */
 
   return (
     <div className="ru-root ru-dashboard-root">
-      <div className="ru-page">
-        <header className="ru-header">
-          <h1>Dashboard</h1>
-          <div className="ru-header-sub">
-            <span>Resumen operativo</span>
-            <span className="dot">—</span>
+      <div className="ru-dash-container">
+        {/* ENCABEZADO */}
+        <header className="ru-dash-header">
+          <div>
+            <h1 className="ru-dash-title">Dashboard</h1>
+            <p className="ru-dash-subtitle">
+              {metadata?.periodoLabel
+                ? `Periodo activo: ${metadata.periodoLabel}`
+                : "Indicadores estratégicos y alertas operativas de Raíz Urbana"}
+            </p>
+          </div>
+          <div className="ru-dash-date-pill">
+            <Calendar size={14} />
             <span>{FECHA_HOY_CAP}</span>
           </div>
         </header>
 
-        <div className="ru-module-row">
-          <div>
-            <div className="ru-eyebrow">MÓDULO</div>
-            <h2 className="ru-module-title">Estadísticas</h2>
+        {/* BARRA DE FILTROS GLOBALES */}
+        <section className="ru-filters-card" aria-label="Filtros globales del dashboard">
+          <div className="ru-filters-top">
+            <div className="ru-filters-heading">
+              <Filter size={15} />
+              <span>Filtros globales</span>
+            </div>
+            <div className="ru-presets-group" role="group" aria-label="Rangos rápidos de fecha">
+              {PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={`ru-preset-btn ${presetActivo === p.id ? "is-active" : ""}`}
+                  onClick={() => seleccionarPreset(p.id)}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            {hayFiltrosModificados && (
+              <button
+                type="button"
+                className="ru-reset-btn"
+                onClick={restablecerFiltros}
+              >
+                <RotateCcw size={13} />
+                <span>Restablecer</span>
+              </button>
+            )}
           </div>
-          <div className="ru-module-date">
-            {cargando ? "Cargando..." : (kpis.periodoLabel || FECHA_HOY_CAP)}
-          </div>
-        </div>
 
+          <div className="ru-filters-grid">
+            <label className="ru-filter-field">
+              <span>Desde</span>
+              <input
+                type="date"
+                value={filtros.fechaDesde}
+                max={filtros.fechaHasta || undefined}
+                onChange={(e) => actualizarFiltro("fechaDesde", e.target.value)}
+              />
+            </label>
+
+            <label className="ru-filter-field">
+              <span>Hasta</span>
+              <input
+                type="date"
+                value={filtros.fechaHasta}
+                min={filtros.fechaDesde || undefined}
+                onChange={(e) => actualizarFiltro("fechaHasta", e.target.value)}
+              />
+            </label>
+
+            <label className="ru-filter-field">
+              <span>Línea</span>
+              <select
+                value={filtros.linea}
+                onChange={(e) => actualizarFiltro("linea", e.target.value)}
+              >
+                <option value="todo">Todo el negocio</option>
+                <option value="ropa">Ropa (reventa)</option>
+                <option value="accesorios">Accesorios (fabricados)</option>
+              </select>
+            </label>
+
+            <label className="ru-filter-field">
+              <span>Categoría</span>
+              <select
+                value={filtros.categoriaId}
+                onChange={(e) => actualizarFiltro("categoriaId", e.target.value)}
+              >
+                <option value="">Todas las categorías</option>
+                {categorias.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    {c.nombre}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="ru-filter-field">
+              <span>Canal</span>
+              <select
+                value={filtros.canal}
+                onChange={(e) => actualizarFiltro("canal", e.target.value)}
+              >
+                <option value="todos">Todos los canales</option>
+                <option value="web">Web (tienda online)</option>
+                <option value="fisico">Físico / Panel</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        {/* PESTAÑAS DEL DASHBOARD (filtradas por permisos del usuario) */}
+        <nav className="ru-tabs-bar" aria-label="Secciones del dashboard">
+          {pestanasVisibles.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={`ru-tab-btn ${pestanaActiva === tab.id ? "is-active" : ""} ${
+                !tab.disponible ? "is-upcoming" : ""
+              }`}
+              onClick={() => setPestanaActiva(tab.id)}
+            >
+              <span>{tab.label}</span>
+              {!tab.disponible && <span className="ru-tab-phase-tag">Fase 2</span>}
+            </button>
+          ))}
+        </nav>
+
+        {/* ESTADO DE ERROR */}
         {error && (
           <div className="ru-dash-error" role="alert">
-            {error}
+            <AlertCircle size={18} />
+            <span>{error}</span>
+            <button
+              type="button"
+              className="ru-btn-secondary"
+              onClick={() => cargarResumen(filtros)}
+            >
+              Reintentar
+            </button>
           </div>
         )}
 
-        <section className="ru-dash-kpi-grid">
-          <KpiCard
-            icon={<ShoppingCart size={18} />}
-            label="Ventas totales"
-            value={cargando ? "—" : String(kpis.ventasTotales)}
-            delta={kpis.deltaVentasLabel}
-            extra={`${kpis.ventasMesActual} este mes`}
-          />
-          <KpiCard
-            icon={<DollarSign size={18} />}
-            label="Ingresos por ventas"
-            value={cargando ? "—" : fmtCompactMoney(kpis.ingresosTotales)}
-            delta={kpis.deltaIngresosLabel}
-            extra="vs. mes anterior"
-          />
-          <KpiCard
-            icon={<Factory size={18} />}
-            label="Eficiencia de producción"
-            value={cargando ? "—" : `${kpis.eficienciaProduccion}%`}
-            delta={`${kpis.ordenesTerminadas || 0}/${kpis.ordenesTotales || 0}`}
-            extra={`Pendientes: ${kpis.produccionesPendientes}`}
-          />
-          <KpiCard
-            icon={<Package size={18} />}
-            label="Productos vendidos"
-            value={cargando ? "—" : String(kpis.productosVendidos)}
-            delta={kpis.deltaProductosLabel}
-            extra={`${kpis.productosVendidosMes} uds este mes`}
-          />
-        </section>
-
-        <section className="ru-charts-grid">
-          <ChartCard
-            icon={<Users size={17} />}
-            title="Top clientes"
-            subtitle="Frecuencia de compra vs. valor total"
-            badge={<span className="ru-chart-count-badge">{topClientes.length} clientes</span>}
-            onView={() => setModal("clientes")}
-          >
-            {scatterData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <ScatterChart margin={{ top: 10, right: 55, bottom: 6, left: -10 }}>
-                  <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" />
-                  <XAxis
-                    type="number"
-                    dataKey="x"
-                    domain={[0, maxComprasScatter]}
-                    allowDecimals={false}
-                    tick={{ fontSize: 10.5, fill: CHART.tick }}
-                    axisLine={{ stroke: CHART.grid }}
-                    tickLine={false}
-                    label={{ value: "N.° compras", position: "insideBottom", offset: -2, fontSize: 10.5, fill: CHART.tick }}
-                  />
-                  <YAxis
-                    type="number"
-                    dataKey="y"
-                    tickFormatter={fmtTickMoney}
-                    tick={{ fontSize: 10.5, fill: CHART.tick }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip formatter={(v, n) => (n === "y" ? fmt(v) : v)} />
-                  <Scatter data={scatterData} fill={CHART.c1}>
-                    <LabelList dataKey="nombre" content={ClienteLabel} />
-                  </Scatter>
-                </ScatterChart>
-              </ResponsiveContainer>
-            ) : (
-              <EmptyChart texto={cargando ? "Cargando clientes..." : "Sin ventas registradas aún."} />
-            )}
-          </ChartCard>
-
-          <ChartCard
-            icon={<Package size={17} />}
-            title="Productos más vendidos"
-            subtitle="Unidades (izq.) vs. ingresos (der.)"
-            onView={() => setModal("productos")}
-          >
-            {productosVendidos.length > 0 ? (
-              <>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={productosVendidos} margin={{ top: 10, right: 4, bottom: 0, left: -18 }}>
-                    <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="producto" tick={{ fontSize: 10.5, fill: CHART.tick }} axisLine={{ stroke: CHART.grid }} tickLine={false} />
-                    <YAxis yAxisId="left" allowDecimals={false} tick={{ fontSize: 10, fill: CHART.tick }} axisLine={false} tickLine={false} />
-                    <YAxis yAxisId="right" orientation="right" tickFormatter={fmtTickMoney} tick={{ fontSize: 10, fill: CHART.tick }} axisLine={false} tickLine={false} />
-                    <Tooltip formatter={(v, n) => [n === "uds" ? `${v} uds` : fmt(v), n === "uds" ? "Unidades" : "Ingresos"]} />
-                    <Bar yAxisId="left" dataKey="uds" fill={CHART.c1} radius={[3, 3, 0, 0]} barSize={14} />
-                    <Bar yAxisId="right" dataKey="ingresos" fill={CHART.c2} radius={[3, 3, 0, 0]} barSize={14} />
-                  </BarChart>
-                </ResponsiveContainer>
-                <div className="ru-legend-row">
-                  <span className="ru-legend-item"><span className="sq" style={{ background: CHART.c1 }} /><span style={{ color: "var(--primary)" }}>Unidades</span></span>
-                  <span className="ru-legend-item"><span className="sq" style={{ background: CHART.c2 }} /><span style={{ color: "var(--secondary)" }}>Ingresos</span></span>
+        {/* CONTENIDO DE PESTAÑAS DE FASE 2 */}
+        {pestanaActiva !== "resumen" ? (
+          <section className="ru-phase-placeholder">
+            <div className="ru-phase-placeholder-badge">Fase 2</div>
+            <h2>
+              {PESTANAS_DEF.find((p) => p.id === pestanaActiva)?.label}
+            </h2>
+            <p>
+              Esta pestaña se habilitará en la siguiente fase, una vez revises y apruebes
+              la barra de filtros globales, el Resumen ejecutivo y el panel de alertas de la Fase 1.
+            </p>
+            <button
+              type="button"
+              className="ru-btn-primary"
+              onClick={() => setPestanaActiva("resumen")}
+            >
+              Volver a Resumen ejecutivo
+            </button>
+          </section>
+        ) : (
+          <>
+            {/* NOTA TRANSPARENTE DE ESTADOS DE COMPRA Y COBERTURA DE COSTOS */}
+            {metadata && (
+              <div className="ru-transparency-strip">
+                <div className="ru-transparency-item">
+                  <Info size={14} />
+                  <span>{metadata.notaEstadosCompra}</span>
                 </div>
-              </>
-            ) : (
-              <EmptyChart texto={cargando ? "Cargando productos..." : "Sin productos vendidos aún."} />
+                {permisos.puedeVerRentabilidad && metadata.variantesSinCosto > 0 && (
+                  <div className="ru-transparency-item is-warn">
+                    <AlertTriangle size={14} />
+                    <span>
+                      Ganancia y margen bruto calculados sobre el{" "}
+                      <strong>{Number(metadata.coberturaCostoPct || 0).toFixed(1)} %</strong>{" "}
+                      del ingreso con costo real registrado ({metadata.variantesSinCosto} variante(s) sin costo).
+                    </span>
+                  </div>
+                )}
+              </div>
             )}
-          </ChartCard>
 
-          <ChartCard
-            icon={<Factory size={17} />}
-            title="Productos más fabricados"
-            subtitle="Accesorios con mayor producción"
-            onView={() => setModal("fabricados")}
-          >
-            {productosFabricados.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={productosFabricados} layout="vertical" margin={{ top: 4, right: 20, bottom: 0, left: 8 }}>
-                  <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" horizontal={false} />
-                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 10, fill: CHART.tick }} axisLine={{ stroke: CHART.grid }} tickLine={false} />
-                  <YAxis type="category" dataKey="accesorio" width={92} tick={{ fontSize: 9.5, fill: CHART.tickAlt }} axisLine={false} tickLine={false} />
-                  <Tooltip formatter={(v) => [`${v} uds`, "Fabricadas"]} />
-                  <Bar dataKey="uds" fill={CHART.c3} radius={[0, 4, 4, 0]} barSize={14} />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <EmptyChart texto={cargando ? "Cargando producción..." : "Sin órdenes de producción aún."} />
-            )}
-          </ChartCard>
-
-          <ChartCard
-            icon={<TrendingUp size={17} />}
-            title="Ganancias mensuales"
-            subtitle={rangoGanancias}
-            badge={<span className="ru-chart-badge"><TrendingUp size={11} /> {kpis.deltaIngresosLabel}</span>}
-            onView={() => setModal("ganancias")}
-          >
-            {gananciasMensuales.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={gananciasMensuales} margin={{ top: 10, right: 16, bottom: 0, left: -10 }}>
-                  <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="mes" tick={{ fontSize: 10, fill: CHART.tick }} axisLine={{ stroke: CHART.grid }} tickLine={false} />
-                  <YAxis tickFormatter={fmtTickMoney} tick={{ fontSize: 10, fill: CHART.tick }} axisLine={false} tickLine={false} />
-                  <Tooltip formatter={(v) => [fmt(v), "Ingresos"]} />
-                  <Line type="monotone" dataKey="ganancia" stroke={CHART.c1} strokeWidth={2} dot={{ r: 2.5, fill: CHART.c1 }} activeDot={{ r: 5 }} />
-                </LineChart>
-              </ResponsiveContainer>
-            ) : (
-              <EmptyChart texto={cargando ? "Cargando finanzas..." : "Sin movimientos registrados."} />
-            )}
-          </ChartCard>
-
-          <ChartCard
-            icon={<Package size={17} />}
-            title="Producción mensual"
-            subtitle="Producción vs. ventas por mes"
-            badge={
-              <span style={{ display: "flex", gap: 10, marginLeft: "auto", fontSize: 11, color: "var(--muted-text)" }}>
-                <span><span className="dot" style={{ display: "inline-block", width: 7, height: 7, borderRadius: "50%", background: CHART.c1, marginRight: 4 }} />Producción</span>
-                <span><span className="dot" style={{ display: "inline-block", width: 7, height: 7, borderRadius: "50%", background: CHART.c2, marginRight: 4 }} />Ventas</span>
-              </span>
-            }
-            onView={() => setModal("produccion")}
-          >
-            {produccionMensual.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={produccionMensual} margin={{ top: 10, right: 4, bottom: 0, left: -18 }}>
-                  <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="mes" tick={{ fontSize: 10, fill: CHART.tick }} axisLine={{ stroke: CHART.grid }} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: CHART.tick }} axisLine={false} tickLine={false} />
-                  <Tooltip />
-                  <Bar dataKey="produccion" name="Producción" fill={CHART.c1} radius={[3, 3, 0, 0]} barSize={14} />
-                  <Bar dataKey="ventas" name="Ventas" fill={CHART.c2} radius={[3, 3, 0, 0]} barSize={14} />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <EmptyChart texto={cargando ? "Cargando comparativa..." : "Sin datos mensuales."} />
-            )}
-          </ChartCard>
-
-          <ChartCard
-            icon={<Clock size={17} />}
-            title="Insumos más utilizados"
-            subtitle="Consumo estimado según ficha técnica · Top 5"
-            onView={() => setModal("insumos")}
-          >
-            {insumosSeries.length > 0 && insumosNombres.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={insumosSeries} margin={{ top: 10, right: 16, bottom: 0, left: -10 }}>
-                  <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="mes" tick={{ fontSize: 10, fill: CHART.tick }} axisLine={{ stroke: CHART.grid }} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: CHART.tick }} axisLine={false} tickLine={false} />
-                  <Tooltip />
-                  {insumosNombres.map((nombre, idx) => (
-                    <Line
-                      key={nombre}
-                      type="monotone"
-                      dataKey={nombre}
-                      stroke={LINE_PALETTE[idx % LINE_PALETTE.length]}
-                      strokeWidth={1.6}
-                      dot={false}
+            {/* TARJETAS KPI */}
+            <section
+              className={`ru-kpi-grid ${
+                permisos.puedeVerRentabilidad ? "cols-6" : "cols-4"
+              } ${cargando && !datos ? "is-loading" : ""}`}
+              aria-label="Indicadores clave"
+            >
+              {cargando && !datos
+                ? Array.from({ length: 6 }).map((_, idx) => (
+                    <div key={idx} className="ru-kpi-card ru-skeleton-card" />
+                  ))
+                : kpis.map((kpi) => (
+                    <KpiCard
+                      key={kpi.clave}
+                      kpi={kpi}
+                      onOpenDetail={abrirDetalleKpi}
                     />
                   ))}
-                </LineChart>
-              </ResponsiveContainer>
-            ) : (
-              <EmptyChart texto={cargando ? "Cargando insumos..." : "Sin consumo registrado aún."} />
-            )}
-          </ChartCard>
-        </section>
+            </section>
+
+            {/* GRÁFICAS PRINCIPALES (2 COLUMNAS) */}
+            <section className="ru-charts-grid">
+              {/* GRÁFICA 1: RENTABILIDAD POR LÍNEA (ROPA VS ACCESORIOS) */}
+              <article className="ru-panel-card">
+                <div className="ru-panel-header">
+                  <div>
+                    <h2 className="ru-panel-title">
+                      {permisos.puedeVerRentabilidad
+                        ? "Ganancia bruta y margen bruto por línea"
+                        : "Ingreso real por línea de producto"}
+                    </h2>
+                    <p className="ru-panel-subtitle">
+                      {metadata?.periodoLabel || "Periodo seleccionado"} ·{" "}
+                      {permisos.puedeVerRentabilidad
+                        ? "Barras en COP · Línea de margen bruto en %"
+                        : "En pesos colombianos (COP)"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="ru-detail-btn"
+                    onClick={abrirDetalleLineas}
+                  >
+                    <Eye size={14} />
+                    <span>Ver detalle</span>
+                  </button>
+                </div>
+
+                <div className="ru-chart-wrap">
+                  {cargando && !datos ? (
+                    <div className="ru-dash-empty-state">Cargando gráfica...</div>
+                  ) : !hayDatosRentabilidad ? (
+                    <div className="ru-dash-empty-state">
+                      No hay datos en este periodo
+                    </div>
+                  ) : (
+                    <ResponsiveContainer width="100%" height={300}>
+                      <ComposedChart
+                        data={rentabilidadPorLinea}
+                        margin={{ top: 16, right: permisos.puedeVerRentabilidad ? 24 : 16, left: 10, bottom: 20 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} vertical={false} />
+                        <XAxis
+                          dataKey="linea"
+                          tick={{ fill: CHART.tickAlt, fontSize: 12 }}
+                          axisLine={{ stroke: CHART.grid }}
+                          tickLine={false}
+                          label={{
+                            value: "Línea de producto",
+                            position: "insideBottom",
+                            offset: -12,
+                            fill: CHART.tick,
+                            fontSize: 11,
+                          }}
+                        />
+                        <YAxis
+                          yAxisId="cop"
+                          tickFormatter={fmtTickCop}
+                          tick={{ fill: CHART.tick, fontSize: 11 }}
+                          axisLine={false}
+                          tickLine={false}
+                          width={64}
+                          label={{
+                            value: "Valor (COP)",
+                            angle: -90,
+                            position: "insideLeft",
+                            offset: 4,
+                            fill: CHART.tick,
+                            fontSize: 11,
+                            style: { textAnchor: "middle" },
+                          }}
+                        />
+                        {permisos.puedeVerRentabilidad && (
+                          <YAxis
+                            yAxisId="pct"
+                            orientation="right"
+                            domain={[0, 100]}
+                            tickFormatter={(v) => `${v}%`}
+                            tick={{ fill: CHART.tick, fontSize: 11 }}
+                            axisLine={false}
+                            tickLine={false}
+                            width={52}
+                            label={{
+                              value: "Margen bruto (%)",
+                              angle: 90,
+                              position: "insideRight",
+                              offset: 4,
+                              fill: CHART.tick,
+                              fontSize: 11,
+                              style: { textAnchor: "middle" },
+                            }}
+                          />
+                        )}
+                        <Tooltip
+                          content={
+                            <TooltipRentabilidad
+                              puedeVerRentabilidad={permisos.puedeVerRentabilidad}
+                            />
+                          }
+                        />
+                        <Legend
+                          verticalAlign="top"
+                          align="right"
+                          wrapperStyle={{ fontSize: 12, paddingBottom: 10 }}
+                        />
+                        <Bar
+                          yAxisId="cop"
+                          dataKey="ingresoReal"
+                          name="Ingreso real (COP)"
+                          fill={CHART.c1}
+                          radius={[6, 6, 0, 0]}
+                          maxBarSize={48}
+                        />
+                        {permisos.puedeVerRentabilidad && (
+                          <Bar
+                            yAxisId="cop"
+                            dataKey="gananciaBruta"
+                            name="Ganancia bruta (COP)"
+                            fill={CHART.c2}
+                            radius={[6, 6, 0, 0]}
+                            maxBarSize={48}
+                          />
+                        )}
+                        {permisos.puedeVerRentabilidad && (
+                          <Line
+                            yAxisId="pct"
+                            type="monotone"
+                            dataKey="margenBrutoPct"
+                            name="Margen bruto (%)"
+                            stroke={CHART.c5}
+                            strokeWidth={2.5}
+                            dot={{ r: 5, fill: CHART.c5, strokeWidth: 2, stroke: "#fff" }}
+                            activeDot={{ r: 6 }}
+                          />
+                        )}
+                      </ComposedChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+              </article>
+
+              {/* GRÁFICA 2: FLUJO DE CAJA MENSUAL */}
+              <article className="ru-panel-card">
+                <div className="ru-panel-header">
+                  <div>
+                    <h2 className="ru-panel-title">
+                      Flujo de caja: ingresos reales vs. egresos por mes
+                    </h2>
+                    <p className="ru-panel-subtitle">
+                      {metadata?.periodoLabel || "Periodo seleccionado"} · en pesos colombianos (COP)
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="ru-detail-btn"
+                    onClick={abrirDetalleFlujo}
+                  >
+                    <Eye size={14} />
+                    <span>Ver detalle</span>
+                  </button>
+                </div>
+
+                <div className="ru-chart-wrap">
+                  {cargando && !datos ? (
+                    <div className="ru-dash-empty-state">Cargando gráfica...</div>
+                  ) : !hayDatosFlujo ? (
+                    <div className="ru-dash-empty-state">
+                      No hay datos en este periodo
+                    </div>
+                  ) : (
+                    <ResponsiveContainer width="100%" height={300}>
+                      <AreaChart
+                        data={flujoCaja}
+                        margin={{ top: 16, right: 16, left: 10, bottom: 20 }}
+                      >
+                        <defs>
+                          <linearGradient id="ruGradIngresos" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#22223B" stopOpacity={0.22} />
+                            <stop offset="95%" stopColor="#22223B" stopOpacity={0.02} />
+                          </linearGradient>
+                          <linearGradient id="ruGradEgresos" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#C9ADA7" stopOpacity={0.35} />
+                            <stop offset="95%" stopColor="#C9ADA7" stopOpacity={0.04} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} vertical={false} />
+                        <XAxis
+                          dataKey="mes"
+                          tick={{ fill: CHART.tickAlt, fontSize: 12 }}
+                          axisLine={{ stroke: CHART.grid }}
+                          tickLine={false}
+                          label={{
+                            value: "Mes",
+                            position: "insideBottom",
+                            offset: -12,
+                            fill: CHART.tick,
+                            fontSize: 11,
+                          }}
+                        />
+                        <YAxis
+                          tickFormatter={fmtTickCop}
+                          tick={{ fill: CHART.tick, fontSize: 11 }}
+                          axisLine={false}
+                          tickLine={false}
+                          width={64}
+                          label={{
+                            value: "Valor (COP)",
+                            angle: -90,
+                            position: "insideLeft",
+                            offset: 4,
+                            fill: CHART.tick,
+                            fontSize: 11,
+                            style: { textAnchor: "middle" },
+                          }}
+                        />
+                        <Tooltip content={<TooltipFlujoCaja />} />
+                        <Legend
+                          verticalAlign="top"
+                          align="right"
+                          wrapperStyle={{ fontSize: 12, paddingBottom: 10 }}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="ingresosReales"
+                          name="Ingresos reales (COP)"
+                          stroke={CHART.c1}
+                          strokeWidth={2.4}
+                          fill="url(#ruGradIngresos)"
+                          dot={{ r: 4, fill: CHART.c1 }}
+                          activeDot={{ r: 6 }}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="egresos"
+                          name="Egresos por compras (COP)"
+                          stroke={CHART.c2}
+                          strokeWidth={2.4}
+                          fill="url(#ruGradEgresos)"
+                          dot={{ r: 4, fill: CHART.c2 }}
+                          activeDot={{ r: 6 }}
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+              </article>
+            </section>
+
+            {/* PANEL DE ALERTAS ACCIONABLES */}
+            <section className="ru-panel-card ru-alerts-panel" aria-label="Alertas accionables">
+              <div className="ru-panel-header ru-alerts-header">
+                <div>
+                  <h2 className="ru-panel-title">Alertas accionables</h2>
+                  <p className="ru-panel-subtitle">
+                    Ordenadas por prioridad operativa · haz clic en cualquier alerta para ver el listado detallado
+                  </p>
+                </div>
+                <div className="ru-alerts-controls">
+                  <button
+                    type="button"
+                    className={`ru-alert-filter-btn ${filtroAlerta === "todas" ? "is-active" : ""}`}
+                    onClick={() => setFiltroAlerta("todas")}
+                  >
+                    Todas ({alertas.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`ru-alert-filter-btn is-urgent ${filtroAlerta === "urgente" ? "is-active" : ""}`}
+                    onClick={() => setFiltroAlerta("urgente")}
+                  >
+                    Urgentes ({conteoAlertas.urgentes})
+                  </button>
+                  <button
+                    type="button"
+                    className={`ru-alert-filter-btn is-warn ${filtroAlerta === "atencion" ? "is-active" : ""}`}
+                    onClick={() => setFiltroAlerta("atencion")}
+                  >
+                    Atención ({conteoAlertas.atencion})
+                  </button>
+                </div>
+              </div>
+
+              {cargando && !datos ? (
+                <div className="ru-dash-empty-state">Evaluando alertas operativas...</div>
+              ) : alertasFiltradas.length === 0 ? (
+                <div className="ru-alerts-empty">
+                  <CheckCircle2 size={20} />
+                  <span>No hay alertas pendientes en esta categoría.</span>
+                </div>
+              ) : (
+                <div className="ru-alerts-list">
+                  {alertasFiltradas.map((alerta) => {
+                    const esUrgente = alerta.prioridad === "urgente";
+                    return (
+                      <button
+                        key={alerta.id}
+                        type="button"
+                        className={`ru-alert-item ${esUrgente ? "is-urgent" : "is-warn"}`}
+                        onClick={() => abrirDetalleAlerta(alerta)}
+                      >
+                        <div className="ru-alert-badge-col">
+                          <span className={`ru-alert-pill ${esUrgente ? "is-urgent" : "is-warn"}`}>
+                            {esUrgente ? <AlertCircle size={13} /> : <AlertTriangle size={13} />}
+                            <span>{esUrgente ? "Urgente" : "Atención"}</span>
+                          </span>
+                          <span className="ru-alert-cat">{alerta.categoria}</span>
+                        </div>
+
+                        <div className="ru-alert-body">
+                          <div className="ru-alert-title">{alerta.titulo}</div>
+                          <div className="ru-alert-desc">{alerta.descripcion}</div>
+                          <div className="ru-alert-action">
+                            <strong>Acción sugerida:</strong> {alerta.accionSugerida}
+                          </div>
+                        </div>
+
+                        <div className="ru-alert-right">
+                          {alerta.valorImpacto !== null && alerta.valorImpacto !== undefined && (
+                            <span className="ru-alert-impact">
+                              {fmtCop(alerta.valorImpacto)}
+                            </span>
+                          )}
+                          <span className="ru-alert-cta">
+                            Ver listado <ChevronRight size={14} />
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </>
+        )}
       </div>
 
-      {modal === "clientes" && <ModalTopClientes clientes={topClientes} onClose={() => setModal(null)} />}
-      {modal === "productos" && <ModalProductosVendidos productos={productosVendidos} onClose={() => setModal(null)} />}
-      {modal === "fabricados" && <ModalProductosFabricados fabricados={productosFabricados} onClose={() => setModal(null)} />}
-      {modal === "ganancias" && <ModalGananciasMensuales ganancias={gananciasMensuales} onClose={() => setModal(null)} />}
-      {modal === "produccion" && <ModalProduccionMensual produccion={produccionMensual} onClose={() => setModal(null)} />}
-      {modal === "insumos" && (
-        <ModalInsumos
-          insumosNombres={insumosNombres}
-          insumosSeries={insumosSeries}
-          insumosTabla={insumosTabla}
-          onClose={() => setModal(null)}
-        />
-      )}
+      {/* MODAL DE DETALLE ORDENABLE */}
+      <DashboardModalDetalle
+        abierto={modalConfig.abierto}
+        titulo={modalConfig.titulo}
+        subtitulo={modalConfig.subtitulo}
+        nota={modalConfig.nota}
+        columnas={modalConfig.columnas}
+        filas={modalConfig.filas}
+        onClose={() => setModalConfig((prev) => ({ ...prev, abierto: false }))}
+      />
     </div>
   );
 }

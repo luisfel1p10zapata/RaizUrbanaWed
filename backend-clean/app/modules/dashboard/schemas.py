@@ -1,5 +1,6 @@
-"""Esquemas Pydantic del módulo de Dashboard."""
+"""Esquemas Pydantic del módulo de Dashboard (solo lectura)."""
 
+from datetime import date
 from typing import Any
 
 from pydantic import Field  # type: ignore
@@ -7,81 +8,97 @@ from pydantic import Field  # type: ignore
 from app.shared.schemas import CamelModel
 
 
-class DashboardKpis(CamelModel):
-    ventas_totales: int = 0
-    ventas_mes_actual: int = 0
-    ventas_mes_anterior: int = 0
-    delta_ventas_label: str = "0%"
-    ingresos_totales: float = 0.0
-    ingresos_mes_actual: float = 0.0
-    ingresos_mes_anterior: float = 0.0
-    delta_ingresos_label: str = "0%"
-    eficiencia_produccion: int = 0
-    ordenes_totales: int = 0
-    ordenes_terminadas: int = 0
-    producciones_pendientes: int = 0
-    productos_vendidos: int = 0
-    productos_vendidos_mes: int = 0
-    delta_productos_label: str = "0%"
-    total_compras: int = 0
-    monto_compras: float = 0.0
-    stock_bajo_total: int = 0
-    periodo_label: str = ""
-
-
-class TopClienteItem(CamelModel):
-    id_usuario: int
-    initials: str
+class CategoriaFiltroOption(CamelModel):
+    id: int
     nombre: str
-    ultima: str
-    compras: int
-    gastado: float
 
 
-class ProductoVendidoItem(CamelModel):
-    id_producto: int
-    producto: str
-    nombre_completo: str
-    tag: str
-    uds: int
-    ingresos: float
+class DashboardFiltrosOpciones(CamelModel):
+    categorias: list[CategoriaFiltroOption] = Field(default_factory=list)
 
 
-class ProductoFabricadoItem(CamelModel):
-    id_producto: int
-    accesorio: str
-    uds: int
+class DashboardPermisos(CamelModel):
+    es_administrador: bool = False
+    puede_ver_rentabilidad: bool = False
+    pestanas_permitidas: list[str] = Field(default_factory=list)
 
 
-class GananciaMensualItem(CamelModel):
+class DashboardMetadata(CamelModel):
+    fecha_desde: date
+    fecha_hasta: date
+    periodo_anterior_desde: date
+    periodo_anterior_hasta: date
+    periodo_label: str
+    estados_compra_incluidos: list[str] = Field(default_factory=list)
+    nota_estados_compra: str
+    nota_ganancia_bruta: str
+    cobertura_costo_pct: float = 0.0
+    variantes_sin_costo: int = 0
+
+
+class KpiMetric(CamelModel):
+    clave: str
+    nombre: str
+    valor: float | int | None = None
+    valor_formateado: str
+    unidad: str
+    valor_anterior: float | int | None = None
+    variacion_pct: float | None = None
+    variacion_label: str
+    tendencia: str = "neutral"  # up | down | neutral
+    disponible: bool = True
+    tooltip: str | None = None
+    subtexto: str | None = None
+    detalle_clave: str | None = None
+
+
+class LineaRentabilidadItem(CamelModel):
+    clave_linea: str  # ropa | accesorios
+    linea: str
+    unidades: int = 0
+    pedidos: int = 0
+    ingreso_real: float = 0.0
+    costo_vendido: float | None = None
+    ganancia_bruta: float | None = None
+    margen_bruto_pct: float | None = None
+    cobertura_costo_pct: float = 0.0
+    tiene_costo_completo: bool = False
+
+
+class FlujoCajaMesItem(CamelModel):
+    ym: str
     mes: str
     mes_largo: str
-    ganancia: float
-    compras: float = 0.0
-    utilidad_neta: float = 0.0
+    ingresos_reales: float = 0.0
+    egresos: float = 0.0
+    saldo: float = 0.0
 
 
-class ProduccionMensualItem(CamelModel):
-    mes: str
-    mes_largo: str
-    produccion: int
-    ventas: int
-    diff: int
+class AlertaColumna(CamelModel):
+    key: str
+    label: str
+    tipo: str = "texto"  # texto | moneda | numero | porcentaje | fecha | badge
 
 
-class InsumoTablaItem(CamelModel):
-    mes_largo: str
-    uds: int
-    variacion: int | None = None
+class AlertaAccionable(CamelModel):
+    id: str
+    prioridad: str  # urgente | atencion
+    categoria: str
+    titulo: str
+    descripcion: str
+    accion_sugerida: str
+    cantidad: int = 0
+    valor_impacto: float | None = None
+    columnas: list[AlertaColumna] = Field(default_factory=list)
+    filas: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class DashboardResumenResponse(CamelModel):
-    kpis: DashboardKpis
-    top_clientes: list[TopClienteItem] = Field(default_factory=list)
-    productos_vendidos: list[ProductoVendidoItem] = Field(default_factory=list)
-    productos_fabricados: list[ProductoFabricadoItem] = Field(default_factory=list)
-    ganancias_mensuales: list[GananciaMensualItem] = Field(default_factory=list)
-    produccion_mensual: list[ProduccionMensualItem] = Field(default_factory=list)
-    insumos_nombres: list[str] = Field(default_factory=list)
-    insumos_series: list[dict[str, Any]] = Field(default_factory=list)
-    insumos_tabla: list[InsumoTablaItem] = Field(default_factory=list)
+    metadata: DashboardMetadata
+    permisos: DashboardPermisos
+    filtros_opciones: DashboardFiltrosOpciones
+    kpis: list[KpiMetric] = Field(default_factory=list)
+    rentabilidad_por_linea: list[LineaRentabilidadItem] = Field(default_factory=list)
+    flujo_caja: list[FlujoCajaMesItem] = Field(default_factory=list)
+    alertas: list[AlertaAccionable] = Field(default_factory=list)
+    detalles_kpi: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
