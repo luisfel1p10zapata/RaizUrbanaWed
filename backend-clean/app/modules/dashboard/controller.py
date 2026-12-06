@@ -6,7 +6,12 @@ from typing import Any
 
 from fastapi import HTTPException, status  # type: ignore
 
-from app.modules.dashboard.schemas import DashboardResumenResponse
+from app.modules.dashboard.schemas import (
+    DashboardAccesoriosResponse,
+    DashboardResumenResponse,
+    DashboardRopaResponse,
+    DashboardVentasResponse,
+)
 from app.modules.dashboard.service import DashboardService
 
 
@@ -45,4 +50,88 @@ class DashboardController:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="No fue posible cargar las estadísticas del Dashboard.",
+            ) from error
+
+    def obtener_ventas(
+        self,
+        *,
+        usuario_actual: dict[str, Any] | None = None,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        linea: str = "todo",
+        categoria_id: int | None = None,
+        canal: str = "todos",
+    ) -> DashboardVentasResponse:
+        try:
+            return self.servicio.obtener_ventas(
+                usuario_actual=usuario_actual,
+                fecha_desde=fecha_desde,
+                fecha_hasta=fecha_hasta,
+                linea=linea,
+                categoria_id=categoria_id,
+                canal=canal,
+            )
+        except HTTPException:
+            raise
+        except Exception as error:
+            logger.exception("Error al calcular la pestaña Ventas del Dashboard.")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="No fue posible cargar las estadísticas de Ventas.",
+            ) from error
+
+    def obtener_ropa(
+        self,
+        *,
+        usuario_actual: dict[str, Any] | None = None,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        linea: str = "todo",
+        categoria_id: int | None = None,
+        canal: str = "todos",
+    ) -> DashboardRopaResponse:
+        try:
+            return self.servicio.obtener_ropa(
+                usuario_actual=usuario_actual,
+                fecha_desde=fecha_desde,
+                fecha_hasta=fecha_hasta,
+                linea=linea,
+                categoria_id=categoria_id,
+                canal=canal,
+            )
+        except HTTPException:
+            raise
+        except Exception as error:
+            logger.exception("Error al calcular la pestaña Ropa del Dashboard.")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="No fue posible cargar las estadísticas de Ropa.",
+            ) from error
+
+    def obtener_accesorios(
+        self,
+        *,
+        usuario_actual: dict[str, Any] | None = None,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        linea: str = "todo",
+        categoria_id: int | None = None,
+        canal: str = "todos",
+    ) -> DashboardAccesoriosResponse:
+        try:
+            return self.servicio.obtener_accesorios(
+                usuario_actual=usuario_actual,
+                fecha_desde=fecha_desde,
+                fecha_hasta=fecha_hasta,
+                linea=linea,
+                categoria_id=categoria_id,
+                canal=canal,
+            )
+        except HTTPException:
+            raise
+        except Exception as error:
+            logger.exception("Error al calcular la pestaña Accesorios del Dashboard.")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="No fue posible cargar las estadísticas de Accesorios.",
             ) from error

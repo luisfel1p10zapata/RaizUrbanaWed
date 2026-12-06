@@ -105,3 +105,310 @@ class DashboardResumenResponse(CamelModel):
     flujo_caja: list[FlujoCajaMesItem] = Field(default_factory=list)
     alertas: list[AlertaAccionable] = Field(default_factory=list)
     detalles_kpi: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
+
+
+# =========================================================================
+# FASE 2 - BLOQUE 1: PESTAÑAS B (VENTAS), C (ROPA) Y D (ACCESORIOS)
+# =========================================================================
+
+class SimpleKpiItem(CamelModel):
+    clave: str
+    nombre: str
+    valor: float | int | None = None
+    valor_formateado: str
+    unidad: str = ""
+    tooltip: str | None = None
+    subtexto: str | None = None
+
+
+class CanalResumenItem(CamelModel):
+    clave: str
+    canal: str
+    pedidos: int = 0
+    unidades: int = 0
+    ingreso_real: float = 0.0
+    ticket_promedio: float = 0.0
+    participacion_pct: float = 0.0
+
+
+class VentaMesItem(CamelModel):
+    ym: str
+    mes: str
+    mes_largo: str
+    ingreso_real: float = 0.0
+    pedidos: int = 0
+    unidades: int = 0
+    ticket_promedio: float = 0.0
+
+
+class MetodoPagoItem(CamelModel):
+    metodo: str
+    pedidos: int = 0
+    ingreso_real: float = 0.0
+
+
+class EstadoVentaItem(CamelModel):
+    estado: str
+    pedidos: int = 0
+    monto: float = 0.0
+
+
+class EmbudoCarritosInfo(CamelModel):
+    carritos_activos: int = 0
+    carritos_con_productos: int = 0
+    articulos_en_carrito: int = 0
+    valor_en_carrito: float = 0.0
+    pedidos_web_periodo: int = 0
+    nota_limitacion: str = ""
+
+
+class DevolucionesResumen(CamelModel):
+    total_devoluciones: int = 0
+    monto_reembolsado: float = 0.0
+    tasa_devolucion_pct: float = 0.0
+    por_motivo: list[dict[str, Any]] = Field(default_factory=list)
+    por_resolucion: list[dict[str, Any]] = Field(default_factory=list)
+    detalle: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class ProductoVentaItem(CamelModel):
+    id: int
+    producto: str
+    linea: str
+    clave_linea: str
+    categoria: str
+    pedidos: int = 0
+    unidades: int = 0
+    ingreso_real: float = 0.0
+    ingreso_con_costo: float = 0.0
+    costo_vendido: float | None = None
+    ganancia_bruta: float | None = None
+    margen_bruto_pct: float | None = None
+    cobertura_costo_pct: float = 0.0
+    tiene_costo: bool = False
+    estado_costo: str = "Sin costo registrado"
+
+
+class DiaSemanaVentaItem(CamelModel):
+    dia_num: int
+    dia: str
+    pedidos: int = 0
+    ingreso_real: float = 0.0
+
+
+class MercadoPagoEstadoItem(CamelModel):
+    estado: str
+    pedidos: int = 0
+    monto: float = 0.0
+
+
+class MercadoPagoResumen(CamelModel):
+    total_pagos: int = 0
+    aprobados: int = 0
+    pendientes: int = 0
+    rechazados: int = 0
+    monto_total: float = 0.0
+    por_estado: list[MercadoPagoEstadoItem] = Field(default_factory=list)
+
+
+class CancelacionesResumen(CamelModel):
+    total_canceladas: int = 0
+    monto_cancelado: float = 0.0
+    tasa_cancelacion_pct: float = 0.0
+    por_motivo: list[dict[str, Any]] = Field(default_factory=list)
+    detalle: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class DashboardVentasResponse(CamelModel):
+    periodo_label: str
+    puede_ver_rentabilidad: bool = False
+    cobertura_costo_pct: float = 0.0
+    ingreso_con_costo: float = 0.0
+    ingreso_real_total: float = 0.0
+    pedidos_completados: int = 0
+    resumen_canales: list[CanalResumenItem] = Field(default_factory=list)
+    ventas_por_mes: list[VentaMesItem] = Field(default_factory=list)
+    ventas_por_dia_semana: list[DiaSemanaVentaItem] = Field(default_factory=list)
+    metodos_pago: list[MetodoPagoItem] = Field(default_factory=list)
+    estados_venta: list[EstadoVentaItem] = Field(default_factory=list)
+    mercado_pago: MercadoPagoResumen
+    cancelaciones: CancelacionesResumen
+    embudo_carritos: EmbudoCarritosInfo
+    devoluciones: DevolucionesResumen
+    top_productos: list[ProductoVentaItem] = Field(default_factory=list)
+    todos_productos: list[ProductoVentaItem] = Field(default_factory=list)
+
+
+class RopaMargenProductoItem(CamelModel):
+    id: int
+    producto: str
+    categoria: str
+    proveedor: str
+    unidades: int = 0
+    ingreso_real: float = 0.0
+    ingreso_con_costo: float = 0.0
+    costo_vendido: float | None = None
+    ganancia_bruta: float | None = None
+    margen_bruto_pct: float | None = None
+    cobertura_costo_pct: float = 0.0
+    tiene_costo: bool = False
+    estado_costo: str = "Sin costo registrado"
+
+
+class TallaRendimientoItem(CamelModel):
+    talla: str
+    unidades: int = 0
+    ingreso_real: float = 0.0
+
+
+class ColorRendimientoItem(CamelModel):
+    color: str
+    unidades: int = 0
+    ingreso_real: float = 0.0
+
+
+class InventarioInmovilizadoItem(CamelModel):
+    id: int
+    producto: str
+    variante: str
+    categoria: str
+    stock: int = 0
+    valor_unitario: float = 0.0
+    valor_inmovilizado: float = 0.0
+    base_valor: str = "A costo"
+    tiene_costo: bool = False
+    ultima_venta: str = "Nunca vendido"
+    dias_sin_venta: int = 0
+
+
+class SellThroughProductoItem(CamelModel):
+    id: int
+    producto: str
+    categoria: str
+    unidades_compradas: int = 0
+    unidades_vendidas: int = 0
+    sell_through_pct: float | None = None
+    estado_dato: str = "Con compras"
+
+
+class SellThroughResumen(CamelModel):
+    total_compradas: int = 0
+    total_vendidas_con_compra: int = 0
+    sell_through_total_pct: float | None = None
+    productos: list[SellThroughProductoItem] = Field(default_factory=list)
+    todos_productos: list[SellThroughProductoItem] = Field(default_factory=list)
+
+
+class DashboardRopaResponse(CamelModel):
+    periodo_label: str
+    puede_ver_rentabilidad: bool = False
+    excluida_por_filtro: bool = False
+    mensaje_filtro: str | None = None
+    nota_estados_compra: str = ""
+    nota_ganancia_bruta: str = ""
+    kpis: list[SimpleKpiItem] = Field(default_factory=list)
+    cobertura_costo_pct: float = 0.0
+    ingreso_con_costo: float = 0.0
+    ingreso_real: float = 0.0
+    margen_productos: list[RopaMargenProductoItem] = Field(default_factory=list)
+    todos_margen_productos: list[RopaMargenProductoItem] = Field(default_factory=list)
+    sell_through: SellThroughResumen
+    por_talla: list[TallaRendimientoItem] = Field(default_factory=list)
+    por_color: list[ColorRendimientoItem] = Field(default_factory=list)
+    inmovilizado_30d: list[InventarioInmovilizadoItem] = Field(default_factory=list)
+    inmovilizado_60d: list[InventarioInmovilizadoItem] = Field(default_factory=list)
+    inmovilizado_90d: list[InventarioInmovilizadoItem] = Field(default_factory=list)
+
+
+class AccesorioCostoPrecioItem(CamelModel):
+    id: int
+    accesorio: str
+    producto: str
+    variante: str
+    stock: int = 0
+    unidades_vendidas: int = 0
+    precio_venta: float = 0.0
+    costo_produccion: float | None = None
+    ganancia_unitaria: float | None = None
+    margen_bruto_pct: float | None = None
+    tiene_costo: bool = False
+    estado_costo: str = "Sin costo registrado"
+
+
+class OrdenesProduccionResumen(CamelModel):
+    total: int = 0
+    finalizadas: int = 0
+    retrasadas: int = 0
+    en_proceso: int = 0
+    por_estado: list[dict[str, Any]] = Field(default_factory=list)
+    detalle: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class InsumoCriticoItem(CamelModel):
+    id: int
+    insumo: str
+    stock: int = 0
+    stock_minimo: int = 0
+    consumo_periodo: int = 0
+    costo_consumo: float = 0.0
+    precio_unitario: float = 0.0
+    estado_stock: str = "Óptimo"
+
+
+class NoConformesResumen(CamelModel):
+    total_unidades_no_conformes: int = 0
+    total_unidades_producidas: int = 0
+    tasa_no_conforme_pct: float = 0.0
+    por_motivo: list[dict[str, Any]] = Field(default_factory=list)
+    detalle: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class ProduccionVsVentasItem(CamelModel):
+    id: int
+    accesorio: str
+    producto: str
+    unidades_producidas: int = 0
+    unidades_vendidas: int = 0
+    diferencia: int = 0
+
+
+class CapacidadFabricacionItem(CamelModel):
+    id: int
+    accesorio: str
+    producto: str
+    variante: str
+    stock_actual: int = 0
+    unidades_fabricables: int = 0
+    insumo_limitante: str = "Sin ficha"
+    stock_insumo_limitante: int = 0
+
+
+class BajasInsumosResumen(CamelModel):
+    total_registros: int = 0
+    total_unidades: int = 0
+    perdida_total_cop: float = 0.0
+    por_motivo: list[dict[str, Any]] = Field(default_factory=list)
+    detalle: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class DashboardAccesoriosResponse(CamelModel):
+    periodo_label: str
+    puede_ver_rentabilidad: bool = False
+    excluida_por_filtro: bool = False
+    mensaje_filtro: str | None = None
+    nota_ganancia_bruta: str = ""
+    kpis: list[SimpleKpiItem] = Field(default_factory=list)
+    cobertura_costo_pct: float = 0.0
+    ingreso_con_costo: float = 0.0
+    ingreso_real: float = 0.0
+    costo_vs_precio: list[AccesorioCostoPrecioItem] = Field(default_factory=list)
+    todos_costo_vs_precio: list[AccesorioCostoPrecioItem] = Field(default_factory=list)
+    produccion_vs_ventas: list[ProduccionVsVentasItem] = Field(default_factory=list)
+    todos_produccion_vs_ventas: list[ProduccionVsVentasItem] = Field(default_factory=list)
+    capacidad_fabricacion: list[CapacidadFabricacionItem] = Field(default_factory=list)
+    toda_capacidad_fabricacion: list[CapacidadFabricacionItem] = Field(default_factory=list)
+    no_conformes: NoConformesResumen
+    bajas_insumos: BajasInsumosResumen
+    ordenes_resumen: OrdenesProduccionResumen
+    insumos_criticos: list[InsumoCriticoItem] = Field(default_factory=list)
+    todos_insumos: list[InsumoCriticoItem] = Field(default_factory=list)

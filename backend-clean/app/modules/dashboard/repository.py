@@ -894,7 +894,8 @@ class DashboardRepository:
                     continue
                 if vid in vars_vendidas_60d:
                     continue
-                val_u = vinfo["costo_unitario"] if vinfo["costo_unitario"] is not None else vinfo["precio"]
+                tiene_c = vinfo["costo_unitario"] is not None
+                val_u = vinfo["costo_unitario"] if tiene_c else vinfo["precio"]
                 val_tot = round(vinfo["stock"] * float(val_u), 2)
                 valor_inmov += val_tot
                 filas_sin_venta.append(
@@ -902,8 +903,8 @@ class DashboardRepository:
                         "producto": vinfo["producto_nombre"],
                         "variante": f"{vinfo['color']} / {vinfo['talla']}",
                         "stock": vinfo["stock"],
-                        "precio": vinfo["precio"],
                         "valor_inmovilizado": val_tot,
+                        "base_valor": "A costo" if tiene_c else "A precio de venta, sin costo registrado",
                     }
                 )
             if filas_sin_venta:
@@ -914,7 +915,7 @@ class DashboardRepository:
                         "prioridad": "atencion",
                         "categoria": "Ropa",
                         "titulo": f"{len(filas_sin_venta)} referencia(s) de ropa sin ventas en 60 días",
-                        "descripcion": f"Capital inmovilizado estimado: {_formato_cop(valor_inmov)} en inventario sin rotación reciente.",
+                        "descripcion": f"Capital inmovilizado: {_formato_cop(valor_inmov)} en inventario sin rotación reciente.",
                         "accion_sugerida": "Lanzar promoción dirigida, combo o liquidación para liberar liquidez.",
                         "cantidad": len(filas_sin_venta),
                         "valor_impacto": round(valor_inmov, 2),
@@ -922,8 +923,8 @@ class DashboardRepository:
                             {"key": "producto", "label": "Producto", "tipo": "texto"},
                             {"key": "variante", "label": "Color / Talla", "tipo": "texto"},
                             {"key": "stock", "label": "Stock", "tipo": "numero"},
-                            {"key": "precio", "label": "Precio venta", "tipo": "moneda"},
-                            {"key": "valor_inmovilizado", "label": "Valor inmovilizado", "tipo": "moneda"},
+                            {"key": "valor_inmovilizado", "label": "Valor inmovilizado (COP)", "tipo": "moneda"},
+                            {"key": "base_valor", "label": "Base de cálculo", "tipo": "badge"},
                         ],
                         "filas": filas_sin_venta,
                     }

@@ -405,6 +405,10 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+.ru-kpi-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .ru-kpi-card {
   position: relative;
   background: var(--card-bg);
@@ -1112,6 +1116,211 @@
   font-weight: 600;
 }
 
+/* ============ PESTAÑAS FASE 2 (B, C, D) ============ */
+.ru-tab-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ru-channel-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ru-channel-card {
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ru-channel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ru-channel-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--secondary);
+}
+
+.ru-channel-val {
+  font-size: 1.32rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.ru-channel-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 0.72rem;
+  color: var(--muted-text);
+  font-weight: 500;
+}
+
+.ru-mini-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ru-mini-kpi-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ru-mini-kpi {
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ru-mini-kpi span {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--label-text);
+}
+
+.ru-mini-kpi strong {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.ru-mini-kpi.is-danger strong {
+  color: var(--red-fg);
+}
+
+.ru-inline-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--background);
+  border: 1px solid var(--divider);
+  font-size: 0.74rem;
+  color: var(--secondary);
+  line-height: 1.4;
+}
+
+.ru-inline-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ru-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ru-data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.ru-data-table th,
+.ru-data-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--divider);
+  text-align: left;
+  color: var(--primary);
+}
+
+.ru-data-table th {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+
+.ru-data-table th.is-num,
+.ru-data-table td.is-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ru-line-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ru-line-pill.is-ropa {
+  background: rgba(34, 34, 59, 0.1);
+  color: var(--primary);
+}
+
+.ru-line-pill.is-acc {
+  background: rgba(201, 173, 167, 0.28);
+  color: var(--secondary);
+}
+
+.ru-no-cost-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--amber-bg);
+  color: var(--amber-fg);
+  border: 1px solid var(--amber-bd);
+  font-size: 0.69rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ru-muted-cell {
+  color: var(--muted-text);
+  font-size: 0.74rem;
+  font-style: italic;
+}
+
+.ru-status-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ru-status-pill.is-urgent {
+  background: var(--red-bg);
+  color: var(--red-fg);
+  border: 1px solid var(--red-bd);
+}
+
+.ru-status-pill.is-ok {
+  background: var(--green-bg);
+  color: var(--green-fg);
+  border: 1px solid var(--green-bd);
+}
+
+.ru-status-pill.is-neutral {
+  background: var(--soft-bg);
+  color: var(--secondary);
+}
+
 /* ============ RESPONSIVE ============ */
 @media (max-width: 1280px) {
   .ru-kpi-grid.cols-6 {
@@ -1139,7 +1348,13 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ru-kpi-grid.cols-6,
-  .ru-kpi-grid.cols-4 {
+  .ru-kpi-grid.cols-4,
+  .ru-kpi-grid.cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ru-channel-cards,
+  .ru-mini-kpi-grid,
+  .ru-mini-kpi-grid.cols-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ru-alert-item {
@@ -1156,7 +1371,11 @@
 @media (max-width: 480px) {
   .ru-filters-grid,
   .ru-kpi-grid.cols-6,
-  .ru-kpi-grid.cols-4 {
+  .ru-kpi-grid.cols-4,
+  .ru-kpi-grid.cols-2,
+  .ru-channel-cards,
+  .ru-mini-kpi-grid,
+  .ru-mini-kpi-grid.cols-3 {
     grid-template-columns: 1fr;
   }
   .ru-info-popover {

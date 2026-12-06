@@ -30,8 +30,16 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
-import { obtenerResumenDashboard } from "../services/dashboardService";
+import {
+  obtenerAccesoriosDashboard,
+  obtenerResumenDashboard,
+  obtenerRopaDashboard,
+  obtenerVentasDashboard,
+} from "../services/dashboardService";
 import DashboardModalDetalle from "./DashboardModalDetalle";
+import DashboardTabAccesorios from "./DashboardTabAccesorios";
+import DashboardTabRopa from "./DashboardTabRopa";
+import DashboardTabVentas from "./DashboardTabVentas";
 import "./Dashboard.css";
 
 /* ============================================================
@@ -101,9 +109,9 @@ const PRESETS = [
 
 const PESTANAS_DEF = [
   { id: "resumen", label: "Resumen ejecutivo", disponible: true },
-  { id: "ventas", label: "Ventas y tienda online", disponible: false },
-  { id: "ropa", label: "Ropa (reventa)", disponible: false },
-  { id: "accesorios", label: "Accesorios (fabricación)", disponible: false },
+  { id: "ventas", label: "Ventas y tienda online", disponible: true },
+  { id: "ropa", label: "Ropa (reventa)", disponible: true },
+  { id: "accesorios", label: "Accesorios (fabricación)", disponible: true },
   { id: "compras", label: "Compras y proveedores", disponible: false },
   { id: "clientes", label: "Clientes", disponible: false },
 ];
@@ -318,6 +326,10 @@ export default function Dashboard() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
 
+  const [datosTab, setDatosTab] = useState({ ventas: null, ropa: null, accesorios: null });
+  const [cargandoTab, setCargandoTab] = useState(false);
+  const [errorTab, setErrorTab] = useState("");
+
   const [modalConfig, setModalConfig] = useState({
     abierto: false,
     titulo: "",
@@ -342,9 +354,35 @@ export default function Dashboard() {
     }
   }, []);
 
+  const cargarPestana = useCallback(async (tabId, filtrosActuales) => {
+    if (!["ventas", "ropa", "accesorios"].includes(tabId)) return;
+    setCargandoTab(true);
+    setErrorTab("");
+    try {
+      const fetcher =
+        tabId === "ventas"
+          ? obtenerVentasDashboard
+          : tabId === "ropa"
+            ? obtenerRopaDashboard
+            : obtenerAccesoriosDashboard;
+      const resp = await fetcher(filtrosActuales);
+      setDatosTab((prev) => ({ ...prev, [tabId]: resp }));
+    } catch (err) {
+      setErrorTab(err?.message || "No fue posible cargar esta pestaña del Dashboard.");
+    } finally {
+      setCargandoTab(false);
+    }
+  }, []);
+
   useEffect(() => {
     cargarResumen(filtros);
   }, [filtros, cargarResumen]);
+
+  useEffect(() => {
+    if (pestanaActiva !== "resumen") {
+      cargarPestana(pestanaActiva, filtros);
+    }
+  }, [pestanaActiva, filtros, cargarPestana]);
 
   const seleccionarPreset = (presetId) => {
     const rango = calcularRangoPreset(presetId);
@@ -672,30 +710,50 @@ export default function Dashboard() {
         </nav>
 
         {/* ESTADO DE ERROR */}
-        {error && (
+        {(error || errorTab) && (
           <div className="ru-dash-error" role="alert">
             <AlertCircle size={18} />
-            <span>{error}</span>
+            <span>{pestanaActiva === "resumen" ? error : errorTab || error}</span>
             <button
               type="button"
               className="ru-btn-secondary"
-              onClick={() => cargarResumen(filtros)}
+              onClick={() => {
+                if (pestanaActiva === "resumen") cargarResumen(filtros);
+                else cargarPestana(pestanaActiva, filtros);
+              }}
             >
               Reintentar
             </button>
           </div>
         )}
 
-        {/* CONTENIDO DE PESTAÑAS DE FASE 2 */}
-        {pestanaActiva !== "resumen" ? (
+        {/* CONTENIDO DE PESTAÑAS B, C Y D (BLOQUE 1) */}
+        {pestanaActiva === "ventas" ? (
+          <DashboardTabVentas
+            datos={datosTab.ventas}
+            cargando={cargandoTab}
+            onOpenModal={(cfg) => setModalConfig({ ...cfg, abierto: true })}
+          />
+        ) : pestanaActiva === "ropa" ? (
+          <DashboardTabRopa
+            datos={datosTab.ropa}
+            cargando={cargandoTab}
+            onOpenModal={(cfg) => setModalConfig({ ...cfg, abierto: true })}
+          />
+        ) : pestanaActiva === "accesorios" ? (
+          <DashboardTabAccesorios
+            datos={datosTab.accesorios}
+            cargando={cargandoTab}
+            onOpenModal={(cfg) => setModalConfig({ ...cfg, abierto: true })}
+          />
+        ) : pestanaActiva !== "resumen" ? (
           <section className="ru-phase-placeholder">
-            <div className="ru-phase-placeholder-badge">Fase 2</div>
+            <div className="ru-phase-placeholder-badge">Próximamente</div>
             <h2>
               {PESTANAS_DEF.find((p) => p.id === pestanaActiva)?.label}
             </h2>
             <p>
-              Esta pestaña se habilitará en la siguiente fase, una vez revises y apruebes
-              la barra de filtros globales, el Resumen ejecutivo y el panel de alertas de la Fase 1.
+              Esta pestaña estará disponible próximamente en el Bloque 2 de la Fase 2.
             </p>
             <button
               type="button"

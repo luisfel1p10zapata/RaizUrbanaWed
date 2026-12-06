@@ -5,7 +5,13 @@ from typing import Any
 import unicodedata
 
 from app.modules.dashboard.repository import DashboardRepository
-from app.modules.dashboard.schemas import DashboardResumenResponse
+from app.modules.dashboard.repository_tabs import DashboardTabsRepository
+from app.modules.dashboard.schemas import (
+    DashboardAccesoriosResponse,
+    DashboardResumenResponse,
+    DashboardRopaResponse,
+    DashboardVentasResponse,
+)
 
 
 def _norm(valor: str | None) -> str:
@@ -51,8 +57,17 @@ def _resolver_permisos_dashboard(usuario_actual: dict[str, Any] | None) -> tuple
 class DashboardService:
     """Orquesta indicadores y estadísticas de solo lectura del Dashboard respetando roles."""
 
-    def __init__(self, repositorio: DashboardRepository | None = None):
+    def __init__(
+        self,
+        repositorio: DashboardRepository | None = None,
+        repositorio_tabs: DashboardTabsRepository | None = None,
+    ):
         self.repositorio = repositorio if repositorio is not None else DashboardRepository()
+        self.repositorio_tabs = (
+            repositorio_tabs
+            if repositorio_tabs is not None
+            else DashboardTabsRepository(self.repositorio)
+        )
 
     def obtener_resumen(
         self,
@@ -76,3 +91,66 @@ class DashboardService:
         )
         datos["permisos"] = permisos_info
         return DashboardResumenResponse.model_validate(datos)
+
+    def obtener_ventas(
+        self,
+        *,
+        usuario_actual: dict[str, Any] | None = None,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        linea: str = "todo",
+        categoria_id: int | None = None,
+        canal: str = "todos",
+    ) -> DashboardVentasResponse:
+        permisos_info, _ = _resolver_permisos_dashboard(usuario_actual)
+        datos = self.repositorio_tabs.obtener_tab_ventas(
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
+            linea=linea,
+            categoria_id=categoria_id,
+            canal=canal,
+            puede_ver_rentabilidad=permisos_info["puede_ver_rentabilidad"],
+        )
+        return DashboardVentasResponse.model_validate(datos)
+
+    def obtener_ropa(
+        self,
+        *,
+        usuario_actual: dict[str, Any] | None = None,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        linea: str = "todo",
+        categoria_id: int | None = None,
+        canal: str = "todos",
+    ) -> DashboardRopaResponse:
+        permisos_info, _ = _resolver_permisos_dashboard(usuario_actual)
+        datos = self.repositorio_tabs.obtener_tab_ropa(
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
+            linea=linea,
+            categoria_id=categoria_id,
+            canal=canal,
+            puede_ver_rentabilidad=permisos_info["puede_ver_rentabilidad"],
+        )
+        return DashboardRopaResponse.model_validate(datos)
+
+    def obtener_accesorios(
+        self,
+        *,
+        usuario_actual: dict[str, Any] | None = None,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        linea: str = "todo",
+        categoria_id: int | None = None,
+        canal: str = "todos",
+    ) -> DashboardAccesoriosResponse:
+        permisos_info, _ = _resolver_permisos_dashboard(usuario_actual)
+        datos = self.repositorio_tabs.obtener_tab_accesorios(
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
+            linea=linea,
+            categoria_id=categoria_id,
+            canal=canal,
+            puede_ver_rentabilidad=permisos_info["puede_ver_rentabilidad"],
+        )
+        return DashboardAccesoriosResponse.model_validate(datos)

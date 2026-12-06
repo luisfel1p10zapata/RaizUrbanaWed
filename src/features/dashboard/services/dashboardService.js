@@ -6,19 +6,7 @@
 import { apiRequest } from '../../../utils/apiClient';
 import { obtenerToken } from '../../usuarios/services/authService';
 
-/**
- * Obtiene el resumen ejecutivo del Dashboard aplicando los filtros globales.
- * @param {Object} filtros
- * @param {string} [filtros.fechaDesde] - YYYY-MM-DD
- * @param {string} [filtros.fechaHasta] - YYYY-MM-DD
- * @param {'todo'|'ropa'|'accesorios'} [filtros.linea]
- * @param {number|string|null} [filtros.categoriaId]
- * @param {'todos'|'web'|'fisico'} [filtros.canal]
- */
-export async function obtenerResumenDashboard(filtros = {}) {
-  const token = obtenerToken();
-  const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
+function construirEndpoint(rutaBase, filtros = {}) {
   const params = new URLSearchParams();
   if (filtros.fechaDesde) params.set('fechaDesde', filtros.fechaDesde);
   if (filtros.fechaHasta) params.set('fechaHasta', filtros.fechaHasta);
@@ -29,16 +17,47 @@ export async function obtenerResumenDashboard(filtros = {}) {
   if (filtros.canal && filtros.canal !== 'todos') params.set('canal', filtros.canal);
 
   const query = params.toString();
-  const endpoint = query ? `/resumen?${query}` : '/resumen';
+  return query ? `${rutaBase}?${query}` : rutaBase;
+}
 
-  return apiRequest('dashboard', endpoint, {
+function getAuthHeaders() {
+  const token = obtenerToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export async function obtenerResumenDashboard(filtros = {}) {
+  return apiRequest('dashboard', construirEndpoint('/resumen', filtros), {
     method: 'GET',
-    headers,
+    headers: getAuthHeaders(),
+  });
+}
+
+export async function obtenerVentasDashboard(filtros = {}) {
+  return apiRequest('dashboard', construirEndpoint('/ventas', filtros), {
+    method: 'GET',
+    headers: getAuthHeaders(),
+  });
+}
+
+export async function obtenerRopaDashboard(filtros = {}) {
+  return apiRequest('dashboard', construirEndpoint('/ropa', filtros), {
+    method: 'GET',
+    headers: getAuthHeaders(),
+  });
+}
+
+export async function obtenerAccesoriosDashboard(filtros = {}) {
+  return apiRequest('dashboard', construirEndpoint('/accesorios', filtros), {
+    method: 'GET',
+    headers: getAuthHeaders(),
   });
 }
 
 const dashboardService = {
   obtenerResumenDashboard,
+  obtenerVentasDashboard,
+  obtenerRopaDashboard,
+  obtenerAccesoriosDashboard,
 };
 
 export default dashboardService;
