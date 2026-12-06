@@ -34,6 +34,8 @@ class DashboardMetadata(CamelModel):
     nota_ganancia_bruta: str
     cobertura_costo_pct: float = 0.0
     variantes_sin_costo: int = 0
+    ingreso_con_costo: float = 0.0
+    ingreso_sin_costo: float = 0.0
 
 
 class KpiMetric(CamelModel):
@@ -58,6 +60,7 @@ class LineaRentabilidadItem(CamelModel):
     unidades: int = 0
     pedidos: int = 0
     ingreso_real: float = 0.0
+    ingreso_con_costo: float = 0.0
     costo_vendido: float | None = None
     ganancia_bruta: float | None = None
     margen_bruto_pct: float | None = None

@@ -344,6 +344,7 @@ class DashboardRepository:
 
         reembolso_por_linea = {"ropa": 0.0, "accesorios": 0.0}
         reembolso_con_costo_por_linea = {"ropa": 0.0, "accesorios": 0.0}
+        reembolso_por_variante: dict[int, float] = {}
         total_reembolsos = 0.0
         reembolso_con_costo = 0.0
         for d in filas_devoluciones:
@@ -354,6 +355,8 @@ class DashboardRepository:
                 continue
             monto = float(d["monto_reembolso"] or 0.0)
             total_reembolsos += monto
+            if vid is not None:
+                reembolso_por_variante[int(vid)] = reembolso_por_variante.get(int(vid), 0.0) + monto
             vinfo = variantes.get(int(vid)) if vid is not None else None
             if vinfo:
                 reembolso_por_linea[vinfo["linea"]] += monto
@@ -394,6 +397,7 @@ class DashboardRepository:
 
         detalle_pendientes_map: dict[int, dict[str, Any]] = {}
         detalle_pedidos_map: dict[int, dict[str, Any]] = {}
+        detalle_sin_costo_map: dict[int, dict[str, Any]] = {}
 
         for r in filas_ventas:
             if not _cumple_canal(r["origen_creacion"]):
@@ -443,6 +447,28 @@ class DashboardRepository:
                     else:
                         variantes_sin_costo_ids.add(int(vid))
                         por_linea[lk]["tiene_sin_costo"] = True
+                        vid_int = int(vid)
+                        if vid_int not in detalle_sin_costo_map:
+                            var_desc = " · ".join(
+                                p for p in (vinfo["talla"], vinfo["color"])
+                                if p and p.lower() != "no aplica"
+                            ) or "Única"
+                            detalle_sin_costo_map[vid_int] = {
+                                "id": vid_int,
+                                "producto": vinfo["producto_nombre"],
+                                "variante": var_desc,
+                                "linea": por_linea[lk]["linea"],
+                                "categoria": vinfo["categoria_nombre"],
+                                "unidades": 0,
+                                "ventas_sin_costo": 0.0,
+                                "como_completar": (
+                                    "Registrar costos en orden de producción"
+                                    if lk == "accesorios"
+                                    else "Registrar compra de reventa"
+                                ),
+                            }
+                        detalle_sin_costo_map[vid_int]["unidades"] += cant
+                        detalle_sin_costo_map[vid_int]["ventas_sin_costo"] += subtotal
 
             elif est == "pendiente":
                 ventas_pendientes_ids.add(id_venta)
@@ -460,14 +486,30 @@ class DashboardRepository:
         ingreso_real = max(0.0, ingreso_bruto_items - total_reembolsos)
         num_pedidos = len(ventas_completadas_ids)
         ticket_promedio = (ingreso_real / num_pedidos) if num_pedidos > 0 else 0.0
-        cobertura_costo_pct = (
-            round((ingreso_con_costo / ingreso_bruto_items) * 100.0, 1)
-            if ingreso_bruto_items > 0
-            else 0.0
-        )
 
         # Solo calcular ganancia/margen sobre la porción con costo real registrado (nunca inventar costo = $0)
         ingreso_con_costo_neto = max(0.0, ingreso_con_costo - reembolso_con_costo)
+        ingreso_sin_costo_neto = max(0.0, ingreso_real - ingreso_con_costo_neto)
+        cobertura_costo_pct = (
+            round((ingreso_con_costo_neto / ingreso_real) * 100.0, 1)
+            if ingreso_real > 0
+            else 0.0
+        )
+
+        # Descontar reembolsos aplicables a cada variante sin costo
+        detalle_sin_costo: list[dict[str, Any]] = []
+        for vid_int, item_sc in detalle_sin_costo_map.items():
+            reemb_v = reembolso_por_variante.get(vid_int, 0.0)
+            neto_sc = max(0.0, item_sc["ventas_sin_costo"] - reemb_v)
+            if neto_sc > 0:
+                detalle_sin_costo.append(
+                    {
+                        **item_sc,
+                        "ventas_sin_costo": round(neto_sc, 2),
+                    }
+                )
+        detalle_sin_costo.sort(key=lambda x: x["ventas_sin_costo"], reverse=True)
+
         tiene_datos_costo = ingreso_con_costo_neto > 0 or ingreso_real == 0
         if ingreso_real > 0 and ingreso_con_costo_neto == 0:
             ganancia_bruta: float | None = None
@@ -487,8 +529,8 @@ class DashboardRepository:
             ing_l = max(0.0, item["ingreso_bruto"] - reembolso_por_linea[lk])
             ing_con_costo_l = max(0.0, item["ingreso_con_costo"] - reembolso_con_costo_por_linea[lk])
             cob_l = (
-                round((item["ingreso_con_costo"] / item["ingreso_bruto"]) * 100.0, 1)
-                if item["ingreso_bruto"] > 0
+                round((ing_con_costo_l / ing_l) * 100.0, 1)
+                if ing_l > 0
                 else 0.0
             )
             if ing_l > 0 and ing_con_costo_l == 0:
@@ -511,16 +553,19 @@ class DashboardRepository:
                     "unidades": item["unidades"],
                     "pedidos": len(item["pedidos_ids"]),
                     "ingreso_real": round(ing_l, 2),
+                    "ingreso_con_costo": round(ing_con_costo_l, 2),
                     "costo_vendido": costo_l,
                     "ganancia_bruta": gan_l,
                     "margen_bruto_pct": mar_l,
                     "cobertura_costo_pct": cob_l,
-                    "tiene_costo_completo": not item["tiene_sin_costo"] and (ing_l == 0 or item["ingreso_con_costo"] > 0),
+                    "tiene_costo_completo": not item["tiene_sin_costo"] and (ing_l == 0 or ing_con_costo_l > 0),
                 }
             )
 
         return {
             "ingreso_real": round(ingreso_real, 2),
+            "ingreso_con_costo": round(ingreso_con_costo_neto, 2),
+            "ingreso_sin_costo": round(ingreso_sin_costo_neto, 2),
             "total_reembolsos": round(total_reembolsos, 2),
             "costo_vendido": round(costo_vendido_total, 2) if tiene_datos_costo else None,
             "ganancia_bruta": round(ganancia_bruta, 2) if ganancia_bruta is not None else None,
@@ -530,7 +575,8 @@ class DashboardRepository:
             "por_cobrar": round(por_cobrar_items, 2),
             "pedidos_pendientes": len(ventas_pendientes_ids),
             "cobertura_costo_pct": cobertura_costo_pct,
-            "variantes_sin_costo": len(variantes_sin_costo_ids),
+            "variantes_sin_costo": len(detalle_sin_costo),
+            "detalle_sin_costo": detalle_sin_costo,
             "lineas": lineas_resumen,
             "detalle_pedidos": sorted(
                 detalle_pedidos_map.values(), key=lambda x: x["total"], reverse=True
@@ -1184,6 +1230,12 @@ class DashboardRepository:
         )
 
         if puede_ver_rentabilidad:
+            subtexto_cobertura = (
+                f"Calculado sobre {_formato_cop(actual['ingreso_con_costo'])} de ventas con costo registrado ({actual['cobertura_costo_pct']:.1f} % del ingreso real)"
+                if actual["ingreso_real"] > 0
+                else "Sin ventas completadas en el periodo"
+            )
+
             var_gan, lbl_gan, tend_gan = _calcular_variacion(actual["ganancia_bruta"], anterior["ganancia_bruta"])
             kpis.append(
                 {
@@ -1198,11 +1250,7 @@ class DashboardRepository:
                     "tendencia": tend_gan,
                     "disponible": actual["ganancia_bruta"] is not None,
                     "tooltip": NOTA_GANANCIA_BRUTA,
-                    "subtexto": (
-                        f"Sobre {actual['cobertura_costo_pct']:.1f} % con costo real ({actual['variantes_sin_costo']} var. sin costo)"
-                        if actual["variantes_sin_costo"] > 0
-                        else "Costo real verificado al 100 %"
-                    ),
+                    "subtexto": subtexto_cobertura,
                     "detalle_clave": "rentabilidad_linea",
                 }
             )
@@ -1225,14 +1273,41 @@ class DashboardRepository:
                     "tendencia": tend_mar,
                     "disponible": actual["margen_bruto_pct"] is not None,
                     "tooltip": NOTA_GANANCIA_BRUTA,
-                    "subtexto": (
-                        f"Sobre {actual['cobertura_costo_pct']:.1f} % con costo real"
-                        if actual["variantes_sin_costo"] > 0
-                        else "Ganancia bruta / ingreso real"
-                    ),
+                    "subtexto": subtexto_cobertura,
                     "detalle_clave": "rentabilidad_linea",
                 }
             )
+
+            # Alerta amarilla si hay ventas completadas sin costo registrado en el periodo activo
+            if actual["ingreso_sin_costo"] > 0 and actual["detalle_sin_costo"]:
+                alertas.append(
+                    {
+                        "id": "ventas_sin_costo_registrado",
+                        "prioridad": "atencion",
+                        "categoria": "Rentabilidad",
+                        "titulo": f"Hay {_formato_cop(actual['ingreso_sin_costo'])} en ventas sin costo registrado",
+                        "descripcion": (
+                            f"{len(actual['detalle_sin_costo'])} producto(s)/variante(s) vendido(s) en el periodo "
+                            "no tienen costo de compra o producción registrado, por lo que no entran en la ganancia bruta."
+                        ),
+                        "accion_sugerida": (
+                            "Registra la compra correspondiente (ropa) o los costos de orden de producción (accesorios) "
+                            "para completar la cobertura de rentabilidad."
+                        ),
+                        "cantidad": len(actual["detalle_sin_costo"]),
+                        "valor_impacto": actual["ingreso_sin_costo"],
+                        "columnas": [
+                            {"key": "producto", "label": "Producto", "tipo": "texto"},
+                            {"key": "variante", "label": "Variante", "tipo": "badge"},
+                            {"key": "linea", "label": "Línea", "tipo": "texto"},
+                            {"key": "unidades", "label": "Unidades", "tipo": "numero"},
+                            {"key": "ventas_sin_costo", "label": "Ventas sin costo (COP)", "tipo": "moneda"},
+                            {"key": "como_completar", "label": "Cómo completarlo", "tipo": "texto"},
+                        ],
+                        "filas": actual["detalle_sin_costo"],
+                    }
+                )
+                alertas.sort(key=lambda a: (0 if a["prioridad"] == "urgente" else 1, -float(a.get("valor_impacto") or 0)))
 
         var_tkt, lbl_tkt, tend_tkt = _calcular_variacion(actual["ticket_promedio"], anterior["ticket_promedio"])
         kpis.append(
@@ -1322,6 +1397,8 @@ class DashboardRepository:
                 "nota_ganancia_bruta": NOTA_GANANCIA_BRUTA,
                 "cobertura_costo_pct": actual["cobertura_costo_pct"],
                 "variantes_sin_costo": actual["variantes_sin_costo"],
+                "ingreso_con_costo": actual["ingreso_con_costo"],
+                "ingreso_sin_costo": actual["ingreso_sin_costo"],
             },
             "filtros_opciones": {
                 "categorias": categorias,

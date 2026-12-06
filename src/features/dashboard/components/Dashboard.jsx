@@ -147,6 +147,10 @@ function TooltipRentabilidad({ active, payload, puedeVerRentabilidad }) {
       {puedeVerRentabilidad && (
         <>
           <div className="ru-chart-tooltip-row">
+            <span>Ventas con costo</span>
+            <strong>{fmtCop(item.ingresoConCosto)}</strong>
+          </div>
+          <div className="ru-chart-tooltip-row">
             <span>Costo conocido</span>
             <strong>{fmtCop(item.costoVendido)}</strong>
           </div>
@@ -163,7 +167,8 @@ function TooltipRentabilidad({ active, payload, puedeVerRentabilidad }) {
             </strong>
           </div>
           <div className="ru-chart-tooltip-meta">
-            Cobertura de costo: {Number(item.coberturaCostoPct || 0).toFixed(1)} %
+            Calculado sobre {fmtCop(item.ingresoConCosto)} con costo registrado (
+            {Number(item.coberturaCostoPct || 0).toFixed(1)} % del ingreso real)
           </div>
         </>
       )}
@@ -479,6 +484,7 @@ export default function Dashboard() {
     ];
     if (permisos.puedeVerRentabilidad) {
       columnas.push(
+        { key: "ingresoConCosto", label: "Ventas con costo (COP)", tipo: "moneda" },
         { key: "costoVendido", label: "Costo conocido (COP)", tipo: "moneda" },
         { key: "gananciaBruta", label: "Ganancia bruta (COP)", tipo: "moneda" },
         { key: "margenBrutoPct", label: "Margen bruto (%)", tipo: "porcentaje" },
@@ -641,19 +647,26 @@ export default function Dashboard() {
           </div>
         </section>
 
-        {/* PESTAÑAS DEL DASHBOARD (filtradas por permisos del usuario) */}
+        {/* PESTAÑAS DEL DASHBOARD (filtradas por permisos; B-F deshabilitadas como "Próximamente") */}
         <nav className="ru-tabs-bar" aria-label="Secciones del dashboard">
           {pestanasVisibles.map((tab) => (
             <button
               key={tab.id}
               type="button"
+              disabled={!tab.disponible}
+              aria-disabled={!tab.disponible}
+              title={!tab.disponible ? "Próximamente" : tab.label}
               className={`ru-tab-btn ${pestanaActiva === tab.id ? "is-active" : ""} ${
-                !tab.disponible ? "is-upcoming" : ""
+                !tab.disponible ? "is-disabled" : ""
               }`}
-              onClick={() => setPestanaActiva(tab.id)}
+              onClick={() => {
+                if (tab.disponible) setPestanaActiva(tab.id);
+              }}
             >
               <span>{tab.label}</span>
-              {!tab.disponible && <span className="ru-tab-phase-tag">Fase 2</span>}
+              {!tab.disponible && (
+                <span className="ru-tab-phase-tag">Próximamente</span>
+              )}
             </button>
           ))}
         </nav>
@@ -705,9 +718,10 @@ export default function Dashboard() {
                   <div className="ru-transparency-item is-warn">
                     <AlertTriangle size={14} />
                     <span>
-                      Ganancia y margen bruto calculados sobre el{" "}
-                      <strong>{Number(metadata.coberturaCostoPct || 0).toFixed(1)} %</strong>{" "}
-                      del ingreso con costo real registrado ({metadata.variantesSinCosto} variante(s) sin costo).
+                      Ganancia y margen bruto calculados sobre{" "}
+                      <strong>{fmtCop(metadata.ingresoConCosto)}</strong> con costo registrado (
+                      <strong>{Number(metadata.coberturaCostoPct || 0).toFixed(1)} %</strong> del ingreso real). Hay{" "}
+                      <strong>{fmtCop(metadata.ingresoSinCosto)}</strong> en ventas sin costo registrado ({metadata.variantesSinCosto} variante(s)).
                     </span>
                   </div>
                 )}
