@@ -16,28 +16,24 @@ def fecha_hoy_colombia() -> date:
     return datetime.now(tz_colombia).date()
 
 
-# Estados de una compra: nace Pendiente y luego pasa a Completada o Anulada.
-ESTADO_POR_DEFECTO = "Pendiente"
+# Estados de una compra: toda compra nueva queda Registrada (suma stock) y solo puede pasar a Anulada.
+ESTADO_POR_DEFECTO = "Registrada"
 
 ESTADOS_COMPRA = {
-    "Pendiente",
-    "Completada",
+    "Registrada",
     "Anulada",
 }
 
-# Estados finales: la compra ya no se puede editar ni cambiar de estado.
-ESTADOS_FINALES = {"Completada", "Anulada"}
+# Estado final irreversible: una compra Anulada no puede editarse ni volver a Registrada.
+ESTADOS_FINALES = {"Anulada"}
 
 ESTADOS_MAPA_REAL = {
-    "pendiente": "Pendiente",
-    "completada": "Completada",
+    "registrada": "Registrada",
     "anulada": "Anulada",
-    # Sinónimo histórico para compatibilidad
-    "recibida": "Completada",
 }
 
 MENSAJE_ESTADO_INVALIDO = (
-    "El estado '{valor}' no es válido. Los estados permitidos son Pendiente, Completada y Anulada."
+    "El estado '{valor}' no es válido. Los estados permitidos son Registrada y Anulada."
 )
 
 
@@ -79,7 +75,7 @@ class CompraCreate(CamelModel):
     metodo_pago: str = Field(default="Transferencia")
     detalles: list[CompraDetalleCreate] = Field(..., min_length=1)
     observaciones: str | None = Field(default=None, max_length=500)
-    # Toda compra nueva se registra como Pendiente; el backend lo fuerza.
+    # Toda compra nueva se registra como Registrada (suma stock); el backend lo fuerza.
     estado: str = Field(default=ESTADO_POR_DEFECTO)
     tipo_compra: str = Field(default="Productos")
     fecha: date | None = Field(default=None)

@@ -1,29 +1,27 @@
+import { useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
-  ComposedChart,
-  Legend,
+  LabelList,
   Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import {
-  AlertTriangle,
   Ban,
-  CreditCard,
+  DollarSign,
   Eye,
   Globe,
   Info,
-  RotateCcw,
-  ShoppingCart,
   Store,
 } from "lucide-react";
 
 const fmtCop = (v) => {
-  if (v === null || v === undefined || Number.isNaN(Number(v))) return "Sin costo registrado";
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "Sin dato";
   return `$${Math.round(Number(v)).toLocaleString("es-CO")}`;
 };
 
@@ -39,8 +37,6 @@ const CHART = {
   tick: "var(--chart-tick)",
   tickAlt: "var(--chart-tick-alt)",
   c1: "var(--chart-1)",
-  c2: "var(--chart-2)",
-  c3: "var(--chart-3)",
   c5: "var(--chart-5)",
 };
 
@@ -67,45 +63,41 @@ function TooltipVentasMes({ active, payload }) {
   );
 }
 
-function TooltipDiaSemana({ active, payload }) {
-  if (!active || !payload?.length) return null;
-  const item = payload[0]?.payload;
-  if (!item) return null;
-  return (
-    <div className="ru-chart-tooltip">
-      <div className="ru-chart-tooltip-title">{item.dia}</div>
-      <div className="ru-chart-tooltip-row">
-        <span>Ingreso real</span>
-        <strong>{fmtCop(item.ingresoReal)}</strong>
-      </div>
-      <div className="ru-chart-tooltip-row">
-        <span>Pedidos completados</span>
-        <strong>{item.pedidos}</strong>
-      </div>
-    </div>
-  );
-}
-
-function TooltipMetodo({ active, payload }) {
-  if (!active || !payload?.length) return null;
-  const item = payload[0]?.payload;
-  if (!item) return null;
-  return (
-    <div className="ru-chart-tooltip">
-      <div className="ru-chart-tooltip-title">{item.metodo}</div>
-      <div className="ru-chart-tooltip-row">
-        <span>Ingreso real</span>
-        <strong>{fmtCop(item.ingresoReal)}</strong>
-      </div>
-      <div className="ru-chart-tooltip-row">
-        <span>Pedidos</span>
-        <strong>{item.pedidos}</strong>
-      </div>
-    </div>
+function ordenarVariantes(lista, modo) {
+  const arr = [...(lista || [])];
+  if (modo === "menos") {
+    // Menos vendidos: menor unidades vendidas primero (incluye 0 ventas); desempate: mayor stock
+    return arr.sort(
+      (a, b) =>
+        a.unidadesVendidas - b.unidadesVendidas ||
+        b.stock - a.stock ||
+        a.producto.localeCompare(b.producto, "es-CO")
+    );
+  }
+  // Más vendidos: mayor unidades vendidas primero; desempate: mayor ingreso real
+  return arr.sort(
+    (a, b) =>
+      b.unidadesVendidas - a.unidadesVendidas ||
+      b.ingresoReal - a.ingresoReal ||
+      a.producto.localeCompare(b.producto, "es-CO")
   );
 }
 
 export default function DashboardTabVentas({ datos, cargando, onOpenModal }) {
+  const [modoRopa, setModoRopa] = useState("mas"); // mas | menos
+  const [modoAcc, setModoAcc] = useState("mas"); // mas | menos
+  const [infoProdOpen, setInfoProdOpen] = useState(false);
+
+  const ropaOrdenada = useMemo(
+    () => ordenarVariantes(datos?.ropaRendimientoVariantes, modoRopa),
+    [datos?.ropaRendimientoVariantes, modoRopa]
+  );
+
+  const accOrdenada = useMemo(
+    () => ordenarVariantes(datos?.accesoriosRendimientoVariantes, modoAcc),
+    [datos?.accesoriosRendimientoVariantes, modoAcc]
+  );
+
   if (cargando && !datos) {
     return <div className="ru-dash-empty-state">Cargando estadísticas de Ventas y tienda online...</div>;
   }
@@ -113,231 +105,216 @@ export default function DashboardTabVentas({ datos, cargando, onOpenModal }) {
 
   const {
     periodoLabel,
-    puedeVerRentabilidad,
-    coberturaCostoPct,
-    ingresoConCosto,
+    lineaFiltro = "todo",
+    ingresoRealTotal = 0,
+    pedidosCompletados = 0,
     resumenCanales = [],
     ventasPorMes = [],
-    ventasPorDiaSemana = [],
-    metodosPago = [],
-    estadosVenta = [],
-    mercadoPago,
     cancelaciones,
-    embudoCarritos,
     devoluciones,
-    topProductos = [],
-    todosProductos = [],
   } = datos;
 
-  const diasConVentas = ventasPorDiaSemana.filter((d) => d.pedidos > 0).length;
+  const mostrarRopa = lineaFiltro !== "accesorios";
+  const mostrarAcc = lineaFiltro !== "ropa";
 
-  const abrirTodosProductos = () => {
-    const columnas = [
-      { key: "producto", label: "Producto", tipo: "texto" },
-      { key: "linea", label: "Línea", tipo: "badge" },
-      { key: "categoria", label: "Categoría", tipo: "texto" },
-      { key: "unidades", label: "Unidades", tipo: "numero" },
-      { key: "ingresoReal", label: "Ingreso real (COP)", tipo: "moneda" },
-    ];
-    if (puedeVerRentabilidad) {
-      columnas.push(
-        { key: "gananciaBruta", label: "Ganancia bruta (COP)", tipo: "moneda" },
-        { key: "margenBrutoPct", label: "Margen bruto (%)", tipo: "porcentaje" },
-        { key: "estadoCosto", label: "Costo", tipo: "badge" }
-      );
-    }
-    onOpenModal({
-      titulo: "Todos los productos vendidos",
-      subtitulo: periodoLabel,
-      nota: puedeVerRentabilidad
-        ? `Cobertura de costos: ${fmtCop(ingresoConCosto)} con costo registrado (${Number(coberturaCostoPct || 0).toFixed(1)} % del ingreso real).`
-        : "",
-      columnas,
-      filas: todosProductos,
-    });
+  const canalWeb = resumenCanales.find((c) => c.clave === "web") || {
+    ingresoReal: 0,
+    pedidos: 0,
+    participacionPct: 0,
+  };
+  const canalFisico = resumenCanales.find((c) => c.clave === "fisico") || {
+    ingresoReal: 0,
+    pedidos: 0,
+    participacionPct: 0,
   };
 
-  const abrirDetalleDevoluciones = () => {
-    onOpenModal({
-      titulo: "Detalle de devoluciones y reembolsos",
-      subtitulo: periodoLabel,
-      nota: "Los montos reembolsados ya están descontados del Ingreso real.",
-      columnas: [
-        { key: "codigo", label: "Código", tipo: "badge" },
-        { key: "venta", label: "Venta #", tipo: "badge" },
-        { key: "fecha", label: "Fecha", tipo: "texto" },
-        { key: "producto", label: "Producto", tipo: "texto" },
-        { key: "motivo", label: "Motivo", tipo: "texto" },
-        { key: "resolucion", label: "Resolución", tipo: "texto" },
-        { key: "monto_reembolso", label: "Reembolso (COP)", tipo: "moneda" },
-      ],
-      filas: devoluciones?.detalle || [],
-    });
-  };
+  const cantDev = devoluciones?.totalDevoluciones ?? 0;
+  const montoDev = Number(devoluciones?.montoReembolsado || 0);
+  const cantCanc = cancelaciones?.totalCanceladas ?? 0;
+  const montoCanc = Number(cancelaciones?.montoCancelado || 0);
+  const totalPerdidasCant = cantDev + cantCanc;
+  const totalPerdidasMonto = montoDev + montoCanc;
 
-  const abrirDetalleCancelaciones = () => {
+  const abrirDetallePerdidas = () => {
+    const filasDev = (devoluciones?.detalle || []).map((d, i) => ({
+      id: `dev-${i}`,
+      tipo: "Devolución",
+      referencia: `${d.codigo} (Venta #${d.venta})`,
+      fecha: d.fecha,
+      motivo: d.motivo,
+      monto: d.monto_reembolso,
+    }));
+    const filasCanc = (cancelaciones?.detalle || []).map((c, i) => ({
+      id: `canc-${i}`,
+      tipo: "Cancelación",
+      referencia: `Venta #${c.codigo}`,
+      fecha: c.fecha,
+      motivo: c.motivo,
+      monto: c.monto,
+    }));
     onOpenModal({
-      titulo: "Ventas canceladas en el periodo",
+      titulo: "Ventas perdidas — Devoluciones y cancelaciones",
       subtitulo: periodoLabel,
-      nota: "Las ventas canceladas no se incluyen en el Ingreso real.",
+      nota: `${cantDev} devolución(es) por ${fmtCop(montoDev)} y ${cantCanc} cancelación(es) por ${fmtCop(montoCanc)}.`,
       columnas: [
-        { key: "codigo", label: "Venta #", tipo: "badge" },
+        { key: "tipo", label: "Tipo", tipo: "badge" },
+        { key: "referencia", label: "Referencia", tipo: "texto" },
         { key: "fecha", label: "Fecha", tipo: "texto" },
-        { key: "cliente", label: "Cliente", tipo: "texto" },
-        { key: "canal", label: "Canal", tipo: "badge" },
         { key: "motivo", label: "Motivo", tipo: "texto" },
         { key: "monto", label: "Monto (COP)", tipo: "moneda" },
       ],
-      filas: cancelaciones?.detalle || [],
+      filas: [...filasCanc, ...filasDev],
+    });
+  };
+
+  const abrirTodoRopa = () => {
+    onOpenModal({
+      titulo: `Ropa (reventa) — ${modoRopa === "mas" ? "Más vendidos" : "Menos vendidos"}`,
+      subtitulo: periodoLabel,
+      nota: "Incluye todas las variantes activas de Ropa (también las que tienen 0 ventas en el periodo).",
+      columnas: [
+        { key: "producto", label: "Producto", tipo: "texto" },
+        { key: "variante", label: "Talla · Color", tipo: "badge" },
+        { key: "unidadesVendidas", label: "Vendidas", tipo: "numero" },
+        { key: "ingresoReal", label: "Ingreso real (COP)", tipo: "moneda" },
+        { key: "stock", label: "Stock", tipo: "numero" },
+        { key: "diasSinVentaLabel", label: "Días sin venta", tipo: "texto" },
+      ],
+      filas: ropaOrdenada,
+    });
+  };
+
+  const abrirTodoAcc = () => {
+    onOpenModal({
+      titulo: `Accesorios (fabricados) — ${modoAcc === "mas" ? "Más vendidos" : "Menos vendidos"}`,
+      subtitulo: periodoLabel,
+      nota: "Unidades fabricadas en órdenes de producción dentro del periodo seleccionado.",
+      columnas: [
+        { key: "producto", label: "Producto", tipo: "texto" },
+        { key: "variante", label: "Variante", tipo: "badge" },
+        { key: "unidadesVendidas", label: "Vendidas", tipo: "numero" },
+        { key: "unidadesProducidas", label: "Producidas", tipo: "numero" },
+        { key: "ingresoReal", label: "Ingreso real (COP)", tipo: "moneda" },
+        { key: "stock", label: "Stock", tipo: "numero" },
+      ],
+      filas: accOrdenada,
     });
   };
 
   return (
     <div className="ru-tab-stack">
-      {/* FILA 1: CANALES + EMBUDO DE CARRITOS */}
-      <section className="ru-charts-grid">
-        <article className="ru-panel-card">
-          <div className="ru-panel-header">
-            <div>
-              <h2 className="ru-panel-title">Ventas por canal: Web vs. Físico / Panel</h2>
-              <p className="ru-panel-subtitle">
-                {periodoLabel} · valores en pesos colombianos (COP)
-              </p>
-            </div>
+      {/* FILA DE 4 KPIS COMPACTOS */}
+      <section className="ru-kpi-grid cols-4" aria-label="Indicadores de ventas">
+        <div className="ru-kpi-card">
+          <div className="ru-kpi-top">
+            <span className="ru-kpi-label">Ingreso real</span>
+            <span className="ru-kpi-icon" aria-hidden="true"><DollarSign size={15} /></span>
           </div>
-
-          <div className="ru-channel-cards">
-            {resumenCanales.map((c) => (
-              <div key={c.clave} className="ru-channel-card">
-                <div className="ru-channel-top">
-                  <span className="ru-channel-name">
-                    {c.clave === "web" ? <Globe size={15} /> : <Store size={15} />}
-                    <span>{c.canal}</span>
-                  </span>
-                  <span className="ru-dash-table-badge">{Number(c.participacionPct || 0).toFixed(1)} %</span>
-                </div>
-                <div className="ru-channel-val">{fmtCop(c.ingresoReal)}</div>
-                <div className="ru-channel-meta">
-                  <span>{c.pedidos} pedido(s)</span>
-                  <span>·</span>
-                  <span>{c.unidades} ud(s)</span>
-                  <span>·</span>
-                  <span>Ticket: {fmtCop(c.ticketPromedio)}</span>
-                </div>
-              </div>
-            ))}
+          <div className="ru-kpi-value-row">
+            <span className="ru-kpi-value">{fmtCop(ingresoRealTotal)}</span>
+            <span className="ru-kpi-unit">COP</span>
           </div>
-        </article>
+          <span className="ru-kpi-subtext">{pedidosCompletados} pedido(s) completado(s)</span>
+        </div>
 
-        <article className="ru-panel-card">
-          <div className="ru-panel-header">
-            <div>
-              <h2 className="ru-panel-title">Estado actual de carritos (tienda online)</h2>
-              <p className="ru-panel-subtitle">
-                Instantánea actual en base de datos · pedidos web del periodo: {embudoCarritos?.pedidosWebPeriodo ?? 0}
-              </p>
-            </div>
-            <span className="ru-kpi-icon" aria-hidden="true">
-              <ShoppingCart size={16} />
-            </span>
+        <div className="ru-kpi-card">
+          <div className="ru-kpi-top">
+            <span className="ru-kpi-label">Canal Web</span>
+            <span className="ru-kpi-icon" aria-hidden="true"><Globe size={15} /></span>
           </div>
-
-          <div className="ru-mini-kpi-grid">
-            <div className="ru-mini-kpi">
-              <span>Carritos activos</span>
-              <strong>{embudoCarritos?.carritosActivos ?? 0}</strong>
-            </div>
-            <div className="ru-mini-kpi">
-              <span>Con productos</span>
-              <strong>{embudoCarritos?.carritosConProductos ?? 0}</strong>
-            </div>
-            <div className="ru-mini-kpi">
-              <span>Artículos en carrito</span>
-              <strong>{embudoCarritos?.articulosEnCarrito ?? 0}</strong>
-            </div>
-            <div className="ru-mini-kpi">
-              <span>Valor potencial</span>
-              <strong>{fmtCop(embudoCarritos?.valorEnCarrito ?? 0)}</strong>
-            </div>
+          <div className="ru-kpi-value-row">
+            <span className="ru-kpi-value">{fmtCop(canalWeb.ingresoReal)}</span>
+            <span className="ru-kpi-unit">COP</span>
           </div>
+          <span className="ru-kpi-subtext">
+            {canalWeb.pedidos} pedido(s) · {Number(canalWeb.participacionPct || 0).toFixed(1)} %
+          </span>
+        </div>
 
-          {embudoCarritos?.notaLimitacion && (
-            <div className="ru-inline-note">
-              <Info size={14} />
-              <span>{embudoCarritos.notaLimitacion}</span>
-            </div>
-          )}
-        </article>
+        <div className="ru-kpi-card">
+          <div className="ru-kpi-top">
+            <span className="ru-kpi-label">Canal Físico / Panel</span>
+            <span className="ru-kpi-icon" aria-hidden="true"><Store size={15} /></span>
+          </div>
+          <div className="ru-kpi-value-row">
+            <span className="ru-kpi-value">{fmtCop(canalFisico.ingresoReal)}</span>
+            <span className="ru-kpi-unit">COP</span>
+          </div>
+          <span className="ru-kpi-subtext">
+            {canalFisico.pedidos} pedido(s) · {Number(canalFisico.participacionPct || 0).toFixed(1)} %
+          </span>
+        </div>
+
+        <div
+          className="ru-kpi-card is-clickable"
+          role="button"
+          tabIndex={0}
+          onClick={abrirDetallePerdidas}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              abrirDetallePerdidas();
+            }
+          }}
+        >
+          <div className="ru-kpi-top">
+            <span className="ru-kpi-label">Ventas perdidas</span>
+            <span className="ru-kpi-icon" aria-hidden="true"><Ban size={15} /></span>
+          </div>
+          <div className="ru-kpi-value-row">
+            <span className="ru-kpi-value">{fmtCop(totalPerdidasMonto)}</span>
+            <span className="ru-kpi-unit">COP</span>
+          </div>
+          <span className="ru-kpi-subtext">
+            {totalPerdidasCant} caso(s) ({cantDev} dev. · {cantCanc} canc.) · ver detalle
+          </span>
+        </div>
       </section>
 
-      {/* FILA 2: EVOLUCIÓN MENSUAL + VENTAS POR DÍA DE LA SEMANA */}
-      <section className="ru-charts-grid">
+      {/* 2 GRÁFICAS SEPARADAS LADO A LADO */}
+      <section className="ru-charts-grid ru-dash-row-grow">
         <article className="ru-panel-card">
           <div className="ru-panel-header">
             <div>
-              <h2 className="ru-panel-title">Evolución de ventas y pedidos por mes</h2>
-              <p className="ru-panel-subtitle">
-                {periodoLabel} · barras en COP · línea en cantidad de pedidos
-              </p>
+              <h2 className="ru-panel-title">Ingreso real por mes</h2>
+              <p className="ru-panel-subtitle">{periodoLabel} · Valores en COP</p>
             </div>
           </div>
 
-          <div className="ru-chart-wrap">
+          <div className="ru-chart-wrap is-compact">
             {ventasPorMes.length < 2 ? (
               <div className="ru-dash-empty-state">
                 No hay suficientes datos en este periodo para graficar la tendencia mensual.
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height={290}>
-                <ComposedChart data={ventasPorMes} margin={{ top: 14, right: 20, left: 10, bottom: 20 }}>
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={ventasPorMes} margin={{ top: 18, right: 12, left: 6, bottom: 14 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} vertical={false} />
                   <XAxis
                     dataKey="mes"
-                    tick={{ fill: CHART.tickAlt, fontSize: 12 }}
+                    tick={{ fill: CHART.tickAlt, fontSize: 11.5 }}
                     axisLine={{ stroke: CHART.grid }}
                     tickLine={false}
-                    label={{ value: "Mes", position: "insideBottom", offset: -12, fill: CHART.tick, fontSize: 11 }}
+                    label={{ value: "Mes", position: "insideBottom", offset: -10, fill: CHART.tick, fontSize: 11 }}
                   />
                   <YAxis
-                    yAxisId="cop"
                     tickFormatter={fmtTickCop}
                     tick={{ fill: CHART.tick, fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}
-                    width={64}
-                    label={{
-                      value: "Ingreso real (COP)",
-                      angle: -90,
-                      position: "insideLeft",
-                      offset: 4,
-                      fill: CHART.tick,
-                      fontSize: 11,
-                      style: { textAnchor: "middle" },
-                    }}
-                  />
-                  <YAxis
-                    yAxisId="ped"
-                    orientation="right"
-                    allowDecimals={false}
-                    tick={{ fill: CHART.tick, fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={46}
-                    label={{
-                      value: "Pedidos",
-                      angle: 90,
-                      position: "insideRight",
-                      offset: 4,
-                      fill: CHART.tick,
-                      fontSize: 11,
-                      style: { textAnchor: "middle" },
-                    }}
+                    width={60}
+                    label={{ value: "Valor (COP)", angle: -90, position: "insideLeft", offset: 4, fill: CHART.tick, fontSize: 11, style: { textAnchor: "middle" } }}
                   />
                   <Tooltip content={<TooltipVentasMes />} />
-                  <Legend verticalAlign="top" align="right" wrapperStyle={{ fontSize: 12, paddingBottom: 10 }} />
-                  <Bar yAxisId="cop" dataKey="ingresoReal" name="Ingreso real (COP)" fill={CHART.c1} radius={[6, 6, 0, 0]} maxBarSize={44} />
-                  <Line yAxisId="ped" type="monotone" dataKey="pedidos" name="Pedidos" stroke={CHART.c5} strokeWidth={2.5} dot={{ r: 4, fill: CHART.c5 }} />
-                </ComposedChart>
+                  <Bar dataKey="ingresoReal" name="Ingreso real (COP)" fill={CHART.c1} radius={[6, 6, 0, 0]} maxBarSize={48}>
+                    <LabelList
+                      dataKey="ingresoReal"
+                      position="top"
+                      formatter={(v) => fmtCop(v)}
+                      style={{ fill: "var(--primary)", fontSize: 10.5, fontWeight: 600 }}
+                    />
+                  </Bar>
+                </BarChart>
               </ResponsiveContainer>
             )}
           </div>
@@ -346,371 +323,206 @@ export default function DashboardTabVentas({ datos, cargando, onOpenModal }) {
         <article className="ru-panel-card">
           <div className="ru-panel-header">
             <div>
-              <h2 className="ru-panel-title">Ventas por día de la semana</h2>
-              <p className="ru-panel-subtitle">
-                {periodoLabel} · ingreso real en pesos colombianos (COP)
-              </p>
+              <h2 className="ru-panel-title">Pedidos completados por mes</h2>
+              <p className="ru-panel-subtitle">{periodoLabel} · Cantidad de pedidos</p>
             </div>
           </div>
 
-          <div className="ru-chart-wrap">
-            {diasConVentas < 2 ? (
+          <div className="ru-chart-wrap is-compact">
+            {ventasPorMes.length < 2 ? (
               <div className="ru-dash-empty-state">
-                No hay suficientes datos en este periodo para comparar días de la semana.
+                No hay suficientes datos en este periodo para graficar la tendencia mensual.
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height={290}>
-                <BarChart data={ventasPorDiaSemana} margin={{ top: 14, right: 16, left: 10, bottom: 20 }}>
+              <ResponsiveContainer width="100%" height={200}>
+                <LineChart data={ventasPorMes} margin={{ top: 18, right: 16, left: 4, bottom: 14 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} vertical={false} />
                   <XAxis
-                    dataKey="dia"
-                    tick={{ fill: CHART.tickAlt, fontSize: 12 }}
+                    dataKey="mes"
+                    tick={{ fill: CHART.tickAlt, fontSize: 11.5 }}
                     axisLine={{ stroke: CHART.grid }}
                     tickLine={false}
-                    label={{ value: "Día de la semana", position: "insideBottom", offset: -12, fill: CHART.tick, fontSize: 11 }}
+                    label={{ value: "Mes", position: "insideBottom", offset: -10, fill: CHART.tick, fontSize: 11 }}
                   />
                   <YAxis
-                    tickFormatter={fmtTickCop}
+                    allowDecimals={false}
                     tick={{ fill: CHART.tick, fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}
-                    width={64}
-                    label={{
-                      value: "Ingreso real (COP)",
-                      angle: -90,
-                      position: "insideLeft",
-                      offset: 4,
-                      fill: CHART.tick,
-                      fontSize: 11,
-                      style: { textAnchor: "middle" },
-                    }}
+                    width={48}
+                    label={{ value: "Pedidos", angle: -90, position: "insideLeft", offset: 8, fill: CHART.tick, fontSize: 11, style: { textAnchor: "middle" } }}
                   />
-                  <Tooltip content={<TooltipDiaSemana />} />
-                  <Bar dataKey="ingresoReal" name="Ingreso real (COP)" fill={CHART.c3} radius={[6, 6, 0, 0]} maxBarSize={40} />
-                </BarChart>
+                  <Tooltip content={<TooltipVentasMes />} />
+                  <Line type="monotone" dataKey="pedidos" name="Pedidos" stroke={CHART.c5} strokeWidth={2.4} dot={{ r: 4.5, fill: CHART.c5 }} activeDot={{ r: 6 }}>
+                    <LabelList dataKey="pedidos" position="top" offset={9} style={{ fill: "var(--primary)", fontSize: 11, fontWeight: 700 }} />
+                  </Line>
+                </LineChart>
               </ResponsiveContainer>
             )}
           </div>
         </article>
       </section>
 
-      {/* FILA 3: MÉTODOS DE PAGO + ESTADO DE PAGOS MERCADO PAGO */}
-      <section className="ru-charts-grid">
-        <article className="ru-panel-card">
-          <div className="ru-panel-header">
-            <div>
-              <h2 className="ru-panel-title">Ingreso real por método de pago</h2>
-              <p className="ru-panel-subtitle">{periodoLabel} · en pesos colombianos (COP)</p>
-            </div>
-          </div>
-
-          <div className="ru-chart-wrap">
-            {metodosPago.length === 0 ? (
-              <div className="ru-dash-empty-state">No hay suficientes datos en este periodo.</div>
-            ) : (
-              <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={metodosPago} layout="vertical" margin={{ top: 10, right: 20, left: 10, bottom: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} horizontal={false} />
-                  <XAxis
-                    type="number"
-                    tickFormatter={fmtTickCop}
-                    tick={{ fill: CHART.tick, fontSize: 11 }}
-                    axisLine={{ stroke: CHART.grid }}
-                    tickLine={false}
-                    label={{ value: "Ingreso real (COP)", position: "insideBottom", offset: -12, fill: CHART.tick, fontSize: 11 }}
-                  />
-                  <YAxis type="category" dataKey="metodo" width={135} tick={{ fill: CHART.tickAlt, fontSize: 11 }} axisLine={false} tickLine={false} />
-                  <Tooltip content={<TooltipMetodo />} />
-                  <Bar dataKey="ingresoReal" name="Ingreso real (COP)" fill={CHART.c1} radius={[0, 6, 6, 0]} maxBarSize={26} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </article>
-
-        <article className="ru-panel-card">
-          <div className="ru-panel-header">
-            <div>
-              <h2 className="ru-panel-title">Estado de pagos de Mercado Pago</h2>
-              <p className="ru-panel-subtitle">
-                {periodoLabel} · {mercadoPago?.totalPagos ?? 0} pago(s) registrados con pasarela
-              </p>
-            </div>
-            <span className="ru-kpi-icon" aria-hidden="true">
-              <CreditCard size={16} />
-            </span>
-          </div>
-
-          {(mercadoPago?.totalPagos || 0) === 0 ? (
-            <div className="ru-dash-empty-state">
-              No hay suficientes datos en este periodo (sin pagos registrados con Mercado Pago).
-            </div>
-          ) : (
-            <>
-              <div className="ru-mini-kpi-grid cols-3">
-                <div className="ru-mini-kpi">
-                  <span>Aprobados</span>
-                  <strong>{mercadoPago.aprobados}</strong>
-                </div>
-                <div className="ru-mini-kpi">
-                  <span>Pendientes</span>
-                  <strong>{mercadoPago.pendientes}</strong>
-                </div>
-                <div className="ru-mini-kpi is-danger">
-                  <span>Rechazados</span>
-                  <strong>{mercadoPago.rechazados}</strong>
-                </div>
+      {/* PRODUCTOS MÁS Y MENOS VENDIDOS SEPARADOS POR LÍNEA (2 TARJETAS LADO A LADO) */}
+      <section className={`${mostrarRopa && mostrarAcc ? "ru-charts-grid" : ""} ru-dash-row-grow`}>
+        {mostrarRopa && (
+          <article className="ru-panel-card ru-line-card-ropa">
+            <div className="ru-panel-header">
+              <div>
+                <h2 className="ru-panel-title">Ropa (reventa)</h2>
+                <p className="ru-panel-subtitle">
+                  {periodoLabel} · {modoRopa === "mas" ? "Top 10 más vendidos" : "Top 10 menos vendidos (incluye 0 ventas)"}
+                </p>
               </div>
+              <div className="ru-alerts-controls">
+                <button
+                  type="button"
+                  className={`ru-alert-filter-btn ${modoRopa === "mas" ? "is-active" : ""}`}
+                  onClick={() => setModoRopa("mas")}
+                >
+                  Más vendidos
+                </button>
+                <button
+                  type="button"
+                  className={`ru-alert-filter-btn ${modoRopa === "menos" ? "is-active" : ""}`}
+                  onClick={() => setModoRopa("menos")}
+                >
+                  Menos vendidos
+                </button>
+                {ropaOrdenada.length > 0 && (
+                  <button type="button" className="ru-detail-btn" onClick={abrirTodoRopa}>
+                    <Eye size={13} />
+                    <span>Ver todo ({ropaOrdenada.length})</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {ropaOrdenada.length === 0 ? (
+              <div className="ru-dash-empty-state">No hay datos en este periodo</div>
+            ) : (
               <div className="ru-table-wrap">
                 <table className="ru-data-table">
                   <thead>
                     <tr>
-                      <th>Estado</th>
-                      <th className="is-num">Pedidos</th>
-                      <th className="is-num">Monto (COP)</th>
+                      <th>Producto (variante)</th>
+                      <th className="is-num">Vend.</th>
+                      <th className="is-num">Ingreso (COP)</th>
+                      <th className="is-num">Stock</th>
+                      <th className="is-num">Sin venta</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {mercadoPago.porEstado.map((e) => (
-                      <tr key={e.estado}>
-                        <td><span className="ru-dash-table-badge">{e.estado}</span></td>
-                        <td className="is-num">{e.pedidos}</td>
-                        <td className="is-num">{fmtCop(e.monto)}</td>
+                    {ropaOrdenada.slice(0, 6).map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          <strong>{item.producto}</strong>
+                          <span className="ru-inline-variant">({item.variante})</span>
+                        </td>
+                        <td className="is-num">{item.unidadesVendidas}</td>
+                        <td className="is-num">{fmtCop(item.ingresoReal)}</td>
+                        <td className="is-num">{item.stock}</td>
+                        <td className="is-num">{item.diasSinVentaLabel}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </>
-          )}
-        </article>
-      </section>
-
-      {/* FILA 4: ESTADOS DE VENTA + DEVOLUCIONES + CANCELACIONES */}
-      <section className="ru-charts-grid">
-        <article className="ru-panel-card">
-          <div className="ru-panel-header">
-            <div>
-              <h2 className="ru-panel-title">Cancelaciones y motivos</h2>
-              <p className="ru-panel-subtitle">
-                {periodoLabel} · tasa sobre pedidos del periodo: {Number(cancelaciones?.tasaCancelacionPct || 0).toFixed(1)} %
-              </p>
-            </div>
-            {(cancelaciones?.totalCanceladas || 0) > 0 && (
-              <button type="button" className="ru-detail-btn" onClick={abrirDetalleCancelaciones}>
-                <Eye size={14} />
-                <span>Ver listado</span>
-              </button>
             )}
-          </div>
+          </article>
+        )}
 
-          <div className="ru-mini-kpi-grid cols-3">
-            <div className="ru-mini-kpi is-danger">
-              <span>Canceladas</span>
-              <strong>{cancelaciones?.totalCanceladas ?? 0}</strong>
-            </div>
-            <div className="ru-mini-kpi">
-              <span>Monto cancelado</span>
-              <strong>{fmtCop(cancelaciones?.montoCancelado ?? 0)}</strong>
-            </div>
-            <div className="ru-mini-kpi">
-              <span>Tasa cancelación</span>
-              <strong>{Number(cancelaciones?.tasaCancelacionPct || 0).toFixed(1)} %</strong>
-            </div>
-          </div>
-
-          {(cancelaciones?.porMotivo || []).length > 0 ? (
-            <div className="ru-table-wrap">
-              <table className="ru-data-table">
-                <thead>
-                  <tr>
-                    <th>Motivo</th>
-                    <th className="is-num">Casos</th>
-                    <th className="is-num">Monto (COP)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {cancelaciones.porMotivo.map((m) => (
-                    <tr key={m.motivo}>
-                      <td>{m.motivo}</td>
-                      <td className="is-num">{m.cantidad}</td>
-                      <td className="is-num">{fmtCop(m.monto)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="ru-inline-note">
-              <Ban size={14} />
-              <span>Sin ventas canceladas en este periodo.</span>
-            </div>
-          )}
-        </article>
-
-        <article className="ru-panel-card">
-          <div className="ru-panel-header">
-            <div>
-              <h2 className="ru-panel-title">Devoluciones y reembolsos</h2>
-              <p className="ru-panel-subtitle">
-                {periodoLabel} · tasa sobre pedidos completados: {Number(devoluciones?.tasaDevolucionPct || 0).toFixed(1)} %
-              </p>
-            </div>
-            {(devoluciones?.totalDevoluciones || 0) > 0 && (
-              <button type="button" className="ru-detail-btn" onClick={abrirDetalleDevoluciones}>
-                <Eye size={14} />
-                <span>Ver listado</span>
-              </button>
-            )}
-          </div>
-
-          <div className="ru-mini-kpi-grid cols-3">
-            <div className="ru-mini-kpi">
-              <span>Devoluciones</span>
-              <strong>{devoluciones?.totalDevoluciones ?? 0}</strong>
-            </div>
-            <div className="ru-mini-kpi">
-              <span>Reembolsado</span>
-              <strong>{fmtCop(devoluciones?.montoReembolsado ?? 0)}</strong>
-            </div>
-            <div className="ru-mini-kpi">
-              <span>Tasa devolución</span>
-              <strong>{Number(devoluciones?.tasaDevolucionPct || 0).toFixed(1)} %</strong>
-            </div>
-          </div>
-
-          {(devoluciones?.porMotivo || []).length > 0 ? (
-            <div className="ru-table-wrap">
-              <table className="ru-data-table">
-                <thead>
-                  <tr>
-                    <th>Motivo</th>
-                    <th className="is-num">Casos</th>
-                    <th className="is-num">Reembolso (COP)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {devoluciones.porMotivo.map((m) => (
-                    <tr key={m.motivo}>
-                      <td>{m.motivo}</td>
-                      <td className="is-num">{m.cantidad}</td>
-                      <td className="is-num">{fmtCop(m.monto_reembolso)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="ru-inline-note">
-              <RotateCcw size={14} />
-              <span>Sin devoluciones registradas en este periodo.</span>
-            </div>
-          )}
-        </article>
-      </section>
-
-      {/* FILA 5: ESTADOS DE VENTA + TOP 10 PRODUCTOS */}
-      {estadosVenta.length > 0 && (
-        <section className="ru-panel-card">
-          <div className="ru-panel-header">
-            <div>
-              <h2 className="ru-panel-title">Distribución por estado de venta</h2>
-              <p className="ru-panel-subtitle">{periodoLabel} · solo Completadas cuentan como ingreso real</p>
-            </div>
-          </div>
-          <div className="ru-table-wrap">
-            <table className="ru-data-table">
-              <thead>
-                <tr>
-                  <th>Estado</th>
-                  <th className="is-num">Pedidos</th>
-                  <th className="is-num">Monto (COP)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {estadosVenta.map((e) => (
-                  <tr key={e.estado}>
-                    <td><span className="ru-dash-table-badge">{e.estado}</span></td>
-                    <td className="is-num">{e.pedidos}</td>
-                    <td className="is-num">{fmtCop(e.monto)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-
-      <section className="ru-panel-card">
-        <div className="ru-panel-header">
-          <div>
-            <h2 className="ru-panel-title">Top 10 productos más vendidos</h2>
-            <p className="ru-panel-subtitle">
-              {periodoLabel} · ordenados por ingreso real (COP)
-              {puedeVerRentabilidad
-                ? ` · cobertura global de costos: ${Number(coberturaCostoPct || 0).toFixed(1)} % (${fmtCop(ingresoConCosto)})`
-                : ""}
-            </p>
-          </div>
-          {todosProductos.length > 0 && (
-            <button type="button" className="ru-detail-btn" onClick={abrirTodosProductos}>
-              <Eye size={14} />
-              <span>Ver todo ({todosProductos.length})</span>
-            </button>
-          )}
-        </div>
-
-        {topProductos.length === 0 ? (
-          <div className="ru-dash-empty-state">No hay productos vendidos en este periodo.</div>
-        ) : (
-          <div className="ru-table-wrap">
-            <table className="ru-data-table">
-              <thead>
-                <tr>
-                  <th>Producto</th>
-                  <th>Línea</th>
-                  <th>Categoría</th>
-                  <th className="is-num">Unidades</th>
-                  <th className="is-num">Ingreso real (COP)</th>
-                  {puedeVerRentabilidad && <th className="is-num">Ganancia bruta</th>}
-                  {puedeVerRentabilidad && <th className="is-num">Margen bruto %</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {topProductos.map((p) => (
-                  <tr key={p.id}>
-                    <td><strong>{p.producto}</strong></td>
-                    <td>
-                      <span className={`ru-line-pill ${p.claveLinea === "ropa" ? "is-ropa" : "is-acc"}`}>
-                        {p.linea}
+        {mostrarAcc && (
+          <article className="ru-panel-card ru-line-card-acc">
+            <div className="ru-panel-header">
+              <div>
+                <div className="ru-kpi-label-wrap">
+                  <h2 className="ru-panel-title">Accesorios (fabricados)</h2>
+                  <span
+                    className="ru-info-trigger-wrap"
+                    onMouseEnter={() => setInfoProdOpen(true)}
+                    onMouseLeave={() => setInfoProdOpen(false)}
+                  >
+                    <button
+                      type="button"
+                      className="ru-info-btn"
+                      aria-label="Información sobre unidades producidas"
+                      onClick={() => setInfoProdOpen((p) => !p)}
+                    >
+                      <Info size={14} />
+                    </button>
+                    {infoProdOpen && (
+                      <span className="ru-info-popover" role="tooltip">
+                        Unidades fabricadas en órdenes de producción dentro del periodo seleccionado.
                       </span>
-                    </td>
-                    <td>{p.categoria}</td>
-                    <td className="is-num">{p.unidades}</td>
-                    <td className="is-num">{fmtCop(p.ingresoReal)}</td>
-                    {puedeVerRentabilidad && (
-                      <td className="is-num">
-                        {p.tieneCosto ? (
-                          fmtCop(p.gananciaBruta)
-                        ) : (
-                          <span className="ru-no-cost-pill">
-                            <AlertTriangle size={12} /> Sin costo registrado
-                          </span>
-                        )}
-                      </td>
                     )}
-                    {puedeVerRentabilidad && (
-                      <td className="is-num">
-                        {p.tieneCosto && p.margenBrutoPct !== null
-                          ? `${Number(p.margenBrutoPct).toFixed(1)} %`
-                          : <span className="ru-muted-cell">Sin costo registrado</span>}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  </span>
+                </div>
+                <p className="ru-panel-subtitle">
+                  {periodoLabel} · {modoAcc === "mas" ? "Top 10 más vendidos" : "Top 10 menos vendidos (incluye 0 ventas)"}
+                </p>
+              </div>
+              <div className="ru-alerts-controls">
+                <button
+                  type="button"
+                  className={`ru-alert-filter-btn ${modoAcc === "mas" ? "is-active" : ""}`}
+                  onClick={() => setModoAcc("mas")}
+                >
+                  Más vendidos
+                </button>
+                <button
+                  type="button"
+                  className={`ru-alert-filter-btn ${modoAcc === "menos" ? "is-active" : ""}`}
+                  onClick={() => setModoAcc("menos")}
+                >
+                  Menos vendidos
+                </button>
+                {accOrdenada.length > 0 && (
+                  <button type="button" className="ru-detail-btn" onClick={abrirTodoAcc}>
+                    <Eye size={13} />
+                    <span>Ver todo ({accOrdenada.length})</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {accOrdenada.length === 0 ? (
+              <div className="ru-dash-empty-state">No hay datos en este periodo</div>
+            ) : (
+              <div className="ru-table-wrap">
+                <table className="ru-data-table">
+                  <thead>
+                    <tr>
+                      <th>Producto (variante)</th>
+                      <th className="is-num">Vend.</th>
+                      <th className="is-num">Prod.</th>
+                      <th className="is-num">Ingreso (COP)</th>
+                      <th className="is-num">Stock</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {accOrdenada.slice(0, 6).map((item) => (
+                      <tr key={item.id} className={item.produccionMayorVenta ? "is-warn-row" : ""}>
+                        <td>
+                          <strong>{item.producto}</strong>
+                          <span className="ru-inline-variant">({item.variante})</span>
+                          {item.produccionMayorVenta && (
+                            <span className="ru-prod-warn-tag" style={{ marginLeft: 5 }}>
+                              Producción mayor a la venta
+                            </span>
+                          )}
+                        </td>
+                        <td className="is-num">{item.unidadesVendidas}</td>
+                        <td className="is-num"><strong>{item.unidadesProducidas}</strong></td>
+                        <td className="is-num">{fmtCop(item.ingresoReal)}</td>
+                        <td className="is-num">{item.stock}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </article>
         )}
       </section>
     </div>

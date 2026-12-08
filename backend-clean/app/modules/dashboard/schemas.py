@@ -219,8 +219,25 @@ class CancelacionesResumen(CamelModel):
     detalle: list[dict[str, Any]] = Field(default_factory=list)
 
 
+class VarianteRendimientoVentasItem(CamelModel):
+    id: int
+    producto: str
+    variante: str
+    linea: str
+    clave_linea: str
+    categoria: str
+    unidades_vendidas: int = 0
+    unidades_producidas: int = 0
+    ingreso_real: float = 0.0
+    stock: int = 0
+    dias_sin_venta: int = 0
+    dias_sin_venta_label: str = "Reciente"
+    produccion_mayor_venta: bool = False
+
+
 class DashboardVentasResponse(CamelModel):
     periodo_label: str
+    linea_filtro: str = "todo"
     puede_ver_rentabilidad: bool = False
     cobertura_costo_pct: float = 0.0
     ingreso_con_costo: float = 0.0
@@ -237,6 +254,8 @@ class DashboardVentasResponse(CamelModel):
     devoluciones: DevolucionesResumen
     top_productos: list[ProductoVentaItem] = Field(default_factory=list)
     todos_productos: list[ProductoVentaItem] = Field(default_factory=list)
+    ropa_rendimiento_variantes: list[VarianteRendimientoVentasItem] = Field(default_factory=list)
+    accesorios_rendimiento_variantes: list[VarianteRendimientoVentasItem] = Field(default_factory=list)
 
 
 class RopaMargenProductoItem(CamelModel):

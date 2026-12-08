@@ -81,7 +81,7 @@ class CompraService:
         self,
         datos: CompraCreate,
     ) -> CompraResponse:
-        """Registra una compra y sus detalles. Siempre queda en estado Pendiente."""
+        """Registra una compra y sus detalles. Siempre queda en estado Registrada y suma stock."""
 
         if datos.estado == "Anulada":
             raise CompraInvalidaError(
@@ -89,7 +89,7 @@ class CompraService:
             )
 
         cabecera, detalles = self._preparar_datos(datos, es_creacion=True)
-        # Regla de negocio: toda compra nueva queda Pendiente (aún no suma stock).
+        # Regla de negocio: toda compra nueva queda Registrada y suma stock al inventario.
         cabecera["estado"] = ESTADO_POR_DEFECTO
 
         compra = self.repositorio.guardar_compra_transaccional(
@@ -216,9 +216,14 @@ class CompraService:
         compra_id: int,
         datos: CompraUpdate,
     ) -> CompraResponse:
-        """Actualiza los datos de una compra Pendiente y, si se indica, su estado."""
+        """Las compras registradas no editan ítems; si hubo un error, deben anularse."""
 
-        self._validar_compra_modificable(compra_id)
+        compra_actual = self._validar_compra_modificable(compra_id)
+        if compra_actual.get("estado") == "Registrada":
+            raise CompraInvalidaError(
+                f"La compra #{compra_id} está Registrada y ya impactó el inventario. "
+                "No se puede editar; si hubo un error, anúlala."
+            )
 
         cabecera, detalles = self._preparar_datos(datos, es_creacion=False)
 
@@ -235,9 +240,13 @@ class CompraService:
         compra_id: int,
         estado: str,
     ) -> CompraResponse:
-        """Cambia únicamente el estado de una compra Pendiente."""
+        """Cambia únicamente el estado de una compra Registrada hacia Anulada."""
 
         self._validar_compra_modificable(compra_id)
+        if str(estado or "").strip().lower() != "anulada":
+            raise CompraInvalidaError(
+                "Una compra Registrada únicamente puede pasar a estado Anulada."
+            )
 
         compra = self.repositorio.cambiar_estado(
             compra_id=compra_id,
@@ -250,7 +259,7 @@ class CompraService:
         self,
         compra_id: int,
     ) -> CompraResponse:
-        """Anula una compra Pendiente. No modifica el stock, porque aún no se había sumado."""
+        """Anula una compra Registrada y revierte sus cantidades del inventario."""
 
         self._validar_compra_modificable(compra_id)
 

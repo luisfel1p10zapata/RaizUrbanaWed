@@ -1,4 +1,5 @@
-import { AlertTriangle, Eye, Info, Repeat, UserPlus } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, Eye, Info } from "lucide-react";
 
 const fmtCop = (v) => {
   if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
@@ -6,6 +7,8 @@ const fmtCop = (v) => {
 };
 
 export default function DashboardTabClientes({ datos, cargando, onOpenModal }) {
+  const [subtabContactar, setSubtabContactar] = useState("inactivos"); // inactivos | nunca
+
   if (cargando && !datos) {
     return <div className="ru-dash-empty-state">Cargando estadísticas de Clientes...</div>;
   }
@@ -16,9 +19,6 @@ export default function DashboardTabClientes({ datos, cargando, onOpenModal }) {
     notaClientesNuevos,
     ventasUsuariosInternos = 0,
     kpis = [],
-    clientesNuevos = 0,
-    clientesRecurrentes = 0,
-    tasaRecompraPct = 0,
     topClientes = [],
     todosClientes = [],
     clientesInactivos = [],
@@ -26,10 +26,6 @@ export default function DashboardTabClientes({ datos, cargando, onOpenModal }) {
     clientesSinCompras = [],
     todosSinCompras = [],
   } = datos;
-
-  const totalComp = clientesNuevos + clientesRecurrentes;
-  const pctNuevos = totalComp > 0 ? ((clientesNuevos / totalComp) * 100).toFixed(1) : "0.0";
-  const pctRec = totalComp > 0 ? ((clientesRecurrentes / totalComp) * 100).toFixed(1) : "0.0";
 
   const abrirTodosClientes = () => {
     onOpenModal({
@@ -48,36 +44,36 @@ export default function DashboardTabClientes({ datos, cargando, onOpenModal }) {
     });
   };
 
-  const abrirTodosInactivos = () => {
-    onOpenModal({
-      titulo: "Clientes inactivos (más de 60 días sin comprar)",
-      subtitulo: "Clientes con historial de compra completada",
-      nota: "Útil para campañas de reactivación por WhatsApp o correo.",
-      columnas: [
-        { key: "cliente", label: "Cliente", tipo: "texto" },
-        { key: "correo", label: "Correo", tipo: "texto" },
-        { key: "telefono", label: "Teléfono", tipo: "texto" },
-        { key: "pedidosHistoricos", label: "Pedidos", tipo: "numero" },
-        { key: "totalHistorico", label: "Total histórico (COP)", tipo: "moneda" },
-        { key: "ultimaCompra", label: "Última compra", tipo: "texto" },
-        { key: "diasSinComprar", label: "Días sin comprar", tipo: "numero" },
-      ],
-      filas: todosInactivos,
-    });
-  };
-
-  const abrirTodosSinCompras = () => {
-    onOpenModal({
-      titulo: "Clientes registrados que nunca han comprado",
-      subtitulo: "Cuentas de rol Cliente activas sin pedidos completados",
-      nota: "Oportunidad de campaña de bienvenida o primer descuento.",
-      columnas: [
-        { key: "cliente", label: "Cliente", tipo: "texto" },
-        { key: "correo", label: "Correo", tipo: "texto" },
-        { key: "telefono", label: "Teléfono", tipo: "texto" },
-      ],
-      filas: todosSinCompras,
-    });
+  const abrirTodoContactar = () => {
+    if (subtabContactar === "inactivos") {
+      onOpenModal({
+        titulo: "Clientes inactivos (+60 días sin comprar)",
+        subtitulo: "Clientes con historial de compra completada",
+        nota: "Útil para campañas de reactivación por WhatsApp o correo.",
+        columnas: [
+          { key: "cliente", label: "Cliente", tipo: "texto" },
+          { key: "correo", label: "Correo", tipo: "texto" },
+          { key: "telefono", label: "Teléfono", tipo: "texto" },
+          { key: "pedidosHistoricos", label: "Pedidos", tipo: "numero" },
+          { key: "totalHistorico", label: "Total histórico (COP)", tipo: "moneda" },
+          { key: "ultimaCompra", label: "Última compra", tipo: "texto" },
+          { key: "diasSinComprar", label: "Días sin comprar", tipo: "numero" },
+        ],
+        filas: todosInactivos,
+      });
+    } else {
+      onOpenModal({
+        titulo: "Clientes registrados que nunca han comprado",
+        subtitulo: "Cuentas de rol Cliente activas sin pedidos completados",
+        nota: "Oportunidad de campaña de bienvenida o primer descuento.",
+        columnas: [
+          { key: "cliente", label: "Cliente", tipo: "texto" },
+          { key: "correo", label: "Correo", tipo: "texto" },
+          { key: "telefono", label: "Teléfono", tipo: "texto" },
+        ],
+        filas: todosSinCompras,
+      });
+    }
   };
 
   return (
@@ -124,54 +120,9 @@ export default function DashboardTabClientes({ datos, cargando, onOpenModal }) {
         ))}
       </section>
 
-      {/* CLIENTES NUEVOS VS RECURRENTES */}
-      <section className="ru-panel-card">
-        <div className="ru-panel-header">
-          <div>
-            <h2 className="ru-panel-title">Clientes nuevos vs. recurrentes</h2>
-            <p className="ru-panel-subtitle">
-              {periodoLabel} · tasa de recompra: <strong>{Number(tasaRecompraPct || 0).toFixed(1)} %</strong>
-            </p>
-          </div>
-        </div>
-
-        {totalComp === 0 ? (
-          <div className="ru-dash-empty-state">No hay suficientes datos en este periodo.</div>
-        ) : (
-          <div className="ru-channel-cards">
-            <div className="ru-channel-card">
-              <div className="ru-channel-top">
-                <span className="ru-channel-name">
-                  <UserPlus size={15} />
-                  <span>Clientes nuevos (1 compra)</span>
-                </span>
-                <span className="ru-dash-table-badge">{pctNuevos} %</span>
-              </div>
-              <div className="ru-channel-val">{clientesNuevos} cliente(s)</div>
-              <div className="ru-channel-meta">
-                <span>Primera compra completada registrada</span>
-              </div>
-            </div>
-
-            <div className="ru-channel-card">
-              <div className="ru-channel-top">
-                <span className="ru-channel-name">
-                  <Repeat size={15} />
-                  <span>Clientes recurrentes (2+ compras)</span>
-                </span>
-                <span className="ru-dash-table-badge">{pctRec} %</span>
-              </div>
-              <div className="ru-channel-val">{clientesRecurrentes} cliente(s)</div>
-              <div className="ru-channel-meta">
-                <span>Clientes que han vuelto a comprar</span>
-              </div>
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* TOP 10 CLIENTES POR VALOR */}
-      <section className="ru-panel-card">
+      {/* 2 TABLAS LADO A LADO EN ESCRITORIO: TOP 10 CLIENTES + CLIENTES PARA CONTACTAR */}
+      <section className="ru-charts-grid">
+        <article className="ru-panel-card">
         <div className="ru-panel-header">
           <div>
             <h2 className="ru-panel-title">Top 10 clientes por valor</h2>
@@ -194,11 +145,9 @@ export default function DashboardTabClientes({ datos, cargando, onOpenModal }) {
                 <tr>
                   <th>Cliente</th>
                   <th>Tipo</th>
-                  <th className="is-num">Pedidos</th>
-                  <th className="is-num">Unidades</th>
-                  <th className="is-num">Ingreso real (COP)</th>
-                  <th className="is-num">Ticket promedio</th>
-                  <th>Última compra</th>
+                  <th className="is-num">Ped.</th>
+                  <th className="is-num">Ingreso (COP)</th>
+                  <th>Última</th>
                 </tr>
               </thead>
               <tbody>
@@ -211,9 +160,7 @@ export default function DashboardTabClientes({ datos, cargando, onOpenModal }) {
                       </span>
                     </td>
                     <td className="is-num">{c.pedidos}</td>
-                    <td className="is-num">{c.unidades}</td>
                     <td className="is-num">{fmtCop(c.ingresoReal)}</td>
-                    <td className="is-num">{fmtCop(c.ticketPromedio)}</td>
                     <td>{c.ultimaCompra}</td>
                   </tr>
                 ))}
@@ -221,25 +168,48 @@ export default function DashboardTabClientes({ datos, cargando, onOpenModal }) {
             </table>
           </div>
         )}
-      </section>
+        </article>
 
-      {/* FILA INFERIOR: CLIENTES INACTIVOS (+60 DÍAS) + REGISTRADOS SIN COMPRAS */}
-      <section className="ru-charts-grid">
+        {/* TABLA UNIFICADA: CLIENTES PARA CONTACTAR (2 PESTAÑAS INTERNAS) */}
         <article className="ru-panel-card">
-          <div className="ru-panel-header">
-            <div>
-              <h2 className="ru-panel-title">Clientes inactivos (+60 días sin comprar)</h2>
-              <p className="ru-panel-subtitle">Compraron anteriormente · ordenados por valor histórico</p>
-            </div>
-            {todosInactivos.length > 0 && (
-              <button type="button" className="ru-detail-btn" onClick={abrirTodosInactivos}>
+        <div className="ru-panel-header">
+          <div>
+            <h2 className="ru-panel-title">Clientes para contactar</h2>
+            <p className="ru-panel-subtitle">
+              Oportunidades de reactivación y primera compra
+            </p>
+          </div>
+          <div className="ru-alerts-controls" role="tablist" aria-label="Segmentos de clientes para contactar">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subtabContactar === "inactivos"}
+              className={`ru-alert-filter-btn ${subtabContactar === "inactivos" ? "is-active" : ""}`}
+              onClick={() => setSubtabContactar("inactivos")}
+            >
+              Inactivos (+60 días) ({todosInactivos.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subtabContactar === "nunca"}
+              className={`ru-alert-filter-btn ${subtabContactar === "nunca" ? "is-active" : ""}`}
+              onClick={() => setSubtabContactar("nunca")}
+            >
+              Nunca han comprado ({todosSinCompras.length})
+            </button>
+            {((subtabContactar === "inactivos" && todosInactivos.length > 0) ||
+              (subtabContactar === "nunca" && todosSinCompras.length > 0)) && (
+              <button type="button" className="ru-detail-btn" onClick={abrirTodoContactar}>
                 <Eye size={14} />
-                <span>Ver todo ({todosInactivos.length})</span>
+                <span>Ver todo</span>
               </button>
             )}
           </div>
+        </div>
 
-          {clientesInactivos.length === 0 ? (
+        {subtabContactar === "inactivos" ? (
+          clientesInactivos.length === 0 ? (
             <div className="ru-dash-empty-state">No hay clientes inactivos de más de 60 días en este momento.</div>
           ) : (
             <div className="ru-table-wrap">
@@ -247,16 +217,19 @@ export default function DashboardTabClientes({ datos, cargando, onOpenModal }) {
                 <thead>
                   <tr>
                     <th>Cliente</th>
-                    <th className="is-num">Pedidos</th>
-                    <th className="is-num">Total hist. (COP)</th>
-                    <th>Última compra</th>
+                    <th className="is-num">Ped.</th>
+                    <th className="is-num">Total hist.</th>
+                    <th>Última</th>
                     <th className="is-num">Días</th>
                   </tr>
                 </thead>
                 <tbody>
                   {clientesInactivos.map((c) => (
                     <tr key={c.id}>
-                      <td><strong>{c.cliente}</strong></td>
+                      <td>
+                        <strong>{c.cliente}</strong>
+                        {c.telefono && <div className="ru-cell-sub">{c.telefono}</div>}
+                      </td>
                       <td className="is-num">{c.pedidosHistoricos}</td>
                       <td className="is-num">{fmtCop(c.totalHistorico)}</td>
                       <td>{c.ultimaCompra}</td>
@@ -266,47 +239,31 @@ export default function DashboardTabClientes({ datos, cargando, onOpenModal }) {
                 </tbody>
               </table>
             </div>
-          )}
-        </article>
-
-        <article className="ru-panel-card">
-          <div className="ru-panel-header">
-            <div>
-              <h2 className="ru-panel-title">Clientes registrados sin compras</h2>
-              <p className="ru-panel-subtitle">Cuentas de rol Cliente activas sin pedidos completados</p>
-            </div>
-            {todosSinCompras.length > 0 && (
-              <button type="button" className="ru-detail-btn" onClick={abrirTodosSinCompras}>
-                <Eye size={14} />
-                <span>Ver todo ({todosSinCompras.length})</span>
-              </button>
-            )}
-          </div>
-
-          {clientesSinCompras.length === 0 ? (
-            <div className="ru-dash-empty-state">Todos los clientes registrados activos tienen al menos una compra.</div>
-          ) : (
-            <div className="ru-table-wrap">
-              <table className="ru-data-table">
-                <thead>
-                  <tr>
-                    <th>Cliente</th>
-                    <th>Correo</th>
-                    <th>Teléfono</th>
+          )
+        ) : clientesSinCompras.length === 0 ? (
+          <div className="ru-dash-empty-state">Todos los clientes registrados activos tienen al menos una compra.</div>
+        ) : (
+          <div className="ru-table-wrap">
+            <table className="ru-data-table">
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Correo</th>
+                  <th>Teléfono</th>
+                </tr>
+              </thead>
+              <tbody>
+                {clientesSinCompras.map((c) => (
+                  <tr key={c.id}>
+                    <td><strong>{c.cliente}</strong></td>
+                    <td>{c.correo || "—"}</td>
+                    <td>{c.telefono || "—"}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {clientesSinCompras.map((c) => (
-                    <tr key={c.id}>
-                      <td><strong>{c.cliente}</strong></td>
-                      <td>{c.correo || "—"}</td>
-                      <td>{c.telefono || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         </article>
       </section>
     </div>

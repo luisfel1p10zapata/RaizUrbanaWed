@@ -137,9 +137,23 @@ const TALLAS = [
   "METRO",
 ];
 
+const TIPOS_ABASTECIMIENTO = [
+  {
+    valor: "reventa",
+    etiqueta: "Reventa",
+    detalle: "Comprado a proveedor",
+  },
+  {
+    valor: "fabricado",
+    etiqueta: "Fabricado",
+    detalle: "Producción propia",
+  },
+];
+
 const PRODUCTO_VACIO = {
   nombre: "",
   estado: "Activo",
+  tipo_abastecimiento: "reventa",
   descripcion: "",
   grupoTipo: "Ropa",
   tipo: "Camiseta",
@@ -701,6 +715,8 @@ export default function Productos() {
       grupoTipo: inicial.grupo,
       tipo: inicial.nombre,
       id_subcategoria: inicial.id,
+      tipo_abastecimiento:
+        inicial.grupo === "Accesorios" ? "fabricado" : "reventa",
     });
     setFotosProducto([]);
     setPasoRegistro(1);
@@ -722,6 +738,10 @@ export default function Productos() {
     setFormProducto({
       nombre: p.nombre,
       estado: p.estado,
+      tipo_abastecimiento:
+        p.tipoAbastecimiento ||
+        p.tipo_abastecimiento ||
+        (grupo === "Accesorios" ? "fabricado" : "reventa"),
       descripcion: p.descripcion || "",
       grupoTipo: grupo,
       tipo: subMatch ? subMatch.nombre : p.tipo,
@@ -753,6 +773,12 @@ export default function Productos() {
       grupoTipo: grupo,
       tipo: elegido ? elegido.nombre : prev.tipo,
       id_subcategoria: elegido ? elegido.id : prev.id_subcategoria,
+      ...(productoId === null
+        ? {
+            tipo_abastecimiento:
+              grupo === "Accesorios" ? "fabricado" : "reventa",
+          }
+        : {}),
     }));
 
     // Si cambia a Ropa, se limpian inmediatamente las fichas técnicas de insumos
@@ -1085,6 +1111,7 @@ export default function Productos() {
       publico: formProducto.publico,
       descripcion: formProducto.descripcion.trim(),
       estado: formProducto.estado,
+      tipo_abastecimiento: formProducto.tipo_abastecimiento || "reventa",
       fotos: fotosProducto,
       ...(primeraVariante
         ? { variante: formatearVariantePayload(primeraVariante, false) }
@@ -2165,6 +2192,49 @@ export default function Productos() {
                     </div>
                   </div>
 
+                  <div className="prod-field-group full">
+                    <label>Tipo de abastecimiento *</label>
+                    <div className="prod-estado-opciones">
+                      {TIPOS_ABASTECIMIENTO.map((opcion) => {
+                        const activo =
+                          (formProducto.tipo_abastecimiento || "reventa") ===
+                          opcion.valor;
+                        return (
+                          <button
+                            type="button"
+                            key={opcion.valor}
+                            className={`prod-estado-opcion ${
+                              activo ? "activo" : ""
+                            }`}
+                            onClick={() =>
+                              setFormProducto((prev) => ({
+                                ...prev,
+                                tipo_abastecimiento: opcion.valor,
+                              }))
+                            }
+                          >
+                            <span className="prod-estado-opcion-info">
+                              <span>
+                                {opcion.etiqueta}
+                                <small
+                                  style={{
+                                    display: "block",
+                                    fontWeight: 400,
+                                    fontSize: "11px",
+                                    opacity: 0.78,
+                                  }}
+                                >
+                                  {opcion.detalle}
+                                </small>
+                              </span>
+                            </span>
+                            {activo && <CheckCircle2 size={16} />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="prod-section-divider">Público objetivo</div>
                   <div className="prod-publicos-grid">
                     {PUBLICOS.map((p) => (
@@ -2686,6 +2756,16 @@ export default function Productos() {
                     <span className="lbl">Tipo de producto</span>
                     <span className="val">
                       {productoActual.tipo || "Sin especificar"}
+                    </span>
+                  </div>
+
+                  <div className="prod-view-row">
+                    <span className="lbl">Abastecimiento</span>
+                    <span className="val">
+                      {(productoActual.tipoAbastecimiento ||
+                        productoActual.tipo_abastecimiento) === "fabricado"
+                        ? "Fabricado (producción propia)"
+                        : "Reventa (compra a proveedor)"}
                     </span>
                   </div>
 

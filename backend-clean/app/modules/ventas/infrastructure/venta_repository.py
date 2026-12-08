@@ -1293,13 +1293,16 @@ class VentaPostgresRepository:
                 motivo_limpio = (
                     validar_motivo_cancelacion(motivo)
                     if (destino_norm == "cancelada" and origen_operacion == "manual")
-                    else (str(motivo or "").strip() or None)
+                    else (
+                        str(motivo or "").strip()
+                        or ("Cancelación automática por pasarela de pagos" if destino_norm == "cancelada" else None)
+                    )
                 )
 
                 try:
                     cursor.execute(
-                        "SELECT sp_actualizar_estado_venta(%s, %s);",
-                        (venta_id, int(id_estado_destino)),
+                        "SELECT sp_actualizar_estado_venta(%s, %s, %s);",
+                        (venta_id, int(id_estado_destino), motivo_limpio),
                     )
                     fila_res = cursor.fetchone()
                     ok = (

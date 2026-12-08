@@ -20,11 +20,20 @@ class ProductoCreateDTO(CamelModel):
     publico: str = 'Hombre'
     descripcion: str = Field(default='', max_length=255)
     estado: str = 'Activo'
+    tipo_abastecimiento: str = 'reventa'
     foto: str | None = None
     fotos: list[str] | None = None
     variante: VarianteInicialDTO | None = None
     id_categoria: int | None = None
     id_subcategoria: int | None = None
+
+    @field_validator('tipo_abastecimiento')
+    @classmethod
+    def tipo_abastecimiento_valido(cls, v):
+        val = str(v or 'reventa').strip().lower()
+        if val not in ('reventa', 'fabricado'):
+            raise ValueError("Tipo de abastecimiento debe ser 'reventa' o 'fabricado'.")
+        return val
 
     @field_validator('nombre')
     @classmethod
@@ -55,10 +64,21 @@ class ProductoUpdateDTO(CamelModel):
     publico: str | None = None
     descripcion: str | None = Field(default=None, max_length=255)
     estado: str | None = None
+    tipo_abastecimiento: str | None = None
     foto: str | None = None
     fotos: list[str] | None = None
     id_categoria: int | None = None
     id_subcategoria: int | None = None
+
+    @field_validator('tipo_abastecimiento')
+    @classmethod
+    def tipo_abastecimiento_valido_upd(cls, v):
+        if v is None:
+            return None
+        val = str(v).strip().lower()
+        if val not in ('reventa', 'fabricado'):
+            raise ValueError("Tipo de abastecimiento debe ser 'reventa' o 'fabricado'.")
+        return val
 
 class ProductoResponseDTO(CamelModel):
     id: int
@@ -67,6 +87,7 @@ class ProductoResponseDTO(CamelModel):
     publico: str
     descripcion: str = ''
     estado: str = 'Activo'
+    tipo_abastecimiento: str = 'reventa'
     foto: str = ''
     fotos: list[str] = Field(default_factory=list)
     variantes: list[dict] = Field(default_factory=list)
