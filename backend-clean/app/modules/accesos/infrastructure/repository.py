@@ -15,7 +15,6 @@ class AccesoRepository:
 
     HORAS_SESION = 8
     MINUTOS_RECUPERACION = 30
-    CORREO_CLIENTE_GENERAL = "cliente.general@raizurbana.local"
 
     # Esta versión corresponde al texto de términos
     # que actualmente se muestra en el frontend.
@@ -64,10 +63,7 @@ class AccesoRepository:
         correo: str,
         password: str,
     ) -> dict[str, Any] | None:
-        """Verifica credenciales y obtiene permisos."""
-
-        if correo.strip().lower() == self.CORREO_CLIENTE_GENERAL:
-            return None
+        """Verifica credenciales y obtiene datos personales, IDs de perfil y permisos."""
 
         with get_connection() as conn:
             with conn.cursor(
@@ -96,6 +92,8 @@ class AccesoRepository:
 
                 return {
                     "id": usuario["id_usuario"],
+                    "id_empleado": usuario["id_empleado"],
+                    "id_cliente": usuario["id_cliente"],
                     "nombres": usuario["nombres"],
                     "apellidos": usuario["apellidos"],
                     "correo": usuario["correo"],
@@ -136,14 +134,12 @@ class AccesoRepository:
                     WHERE u.id_usuario = %s
                       AND u.estado = 'Activo'
                       AND r.estado = TRUE
-                      AND LOWER(BTRIM(u.correo)) <> %s
                     RETURNING id_sesion
                     """,
                     (
                         token_hash,
                         self.HORAS_SESION,
                         usuario_id,
-                        self.CORREO_CLIENTE_GENERAL,
                     ),
                 )
 
@@ -158,7 +154,7 @@ class AccesoRepository:
         self,
         token: str,
     ) -> dict[str, Any] | None:
-        """Consulta una sesión vigente y sus permisos."""
+        """Consulta una sesión vigente, datos personales (empleado/cliente) y permisos."""
 
         if not token:
             return None
@@ -173,22 +169,40 @@ class AccesoRepository:
                     """
                     SELECT
                         u.id_usuario,
-                        u.nombres,
-                        u.apellidos,
+                        CASE
+                            WHEN LOWER(BTRIM(r.nombre)) = 'cliente'
+                                THEN COALESCE(c.nombres, e.nombres, '')
+                            ELSE COALESCE(e.nombres, c.nombres, '')
+                        END AS nombres,
+                        CASE
+                            WHEN LOWER(BTRIM(r.nombre)) = 'cliente'
+                                THEN COALESCE(c.apellidos, e.apellidos, '')
+                            ELSE COALESCE(e.apellidos, c.apellidos, '')
+                        END AS apellidos,
                         u.correo,
                         u.estado,
                         r.nombre AS rol,
+                        e.id_empleado,
+                        c.id_cliente,
                         s.fecha_expiracion
                     FROM public.tb_sesiones_acceso AS s
                     JOIN public.tb_usuario AS u
                         ON u.id_usuario = s.id_usuario
                     JOIN public.tb_roles AS r
                         ON r.id_rol = u.id_rol
+                    LEFT JOIN public.tb_empleado AS e
+                        ON e.id_usuario = u.id_usuario
+                    LEFT JOIN public.tb_cliente AS c
+                        ON c.id_usuario = u.id_usuario
                     WHERE s.token_hash = %s
                       AND s.fecha_cierre IS NULL
                       AND s.fecha_expiracion > now()
                       AND u.estado = 'Activo'
                       AND r.estado = TRUE
+                      AND (
+                          (LOWER(BTRIM(r.nombre)) = 'cliente' AND (c.id_cliente IS NULL OR c.estado = 'Activo'))
+                          OR (LOWER(BTRIM(r.nombre)) <> 'cliente' AND (e.id_empleado IS NULL OR e.estado = 'Activo'))
+                      )
                     """,
                     (token_hash,),
                 )
@@ -205,6 +219,8 @@ class AccesoRepository:
 
                 return {
                     "id": usuario["id_usuario"],
+                    "id_empleado": usuario["id_empleado"],
+                    "id_cliente": usuario["id_cliente"],
                     "nombres": usuario["nombres"],
                     "apellidos": usuario["apellidos"],
                     "correo": usuario["correo"],
@@ -356,9 +372,6 @@ class AccesoRepository:
         original se devuelve para enviarlo por correo.
         """
 
-        if correo.strip().lower() == self.CORREO_CLIENTE_GENERAL:
-            return None
-
         token = secrets.token_urlsafe(32)
         token_hash = self._hash_token(token)
 
@@ -467,3 +480,115 @@ class AccesoRepository:
                     """,
                     (usuario_id,),
                 )
+
+    def validar_token_activacion(
+        self,
+        token: str,
+    ) -> dict[str, Any]:
+        """Valida un token de activación mediante sp_validar_token_usuario."""
+
+        token_hash = self._hash_token(token.strip())
+
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    SELECT *
+                    FROM public.sp_validar_token_usuario(%s, 'Activacion')
+                    """,
+                    (token_hash,),
+                )
+                fila = cursor.fetchone()
+
+        if fila is None:
+            return {
+                "valido": False,
+                "usuario_id": None,
+                "nombre": None,
+                "correo": None,
+                "mensaje": (
+                    "El enlace de activación no es válido, "
+                    "ya fue utilizado o ha expirado."
+                ),
+            }
+
+        nombre_completo = (
+            f"{fila['nombres'] or ''} {fila['apellidos'] or ''}"
+        ).strip()
+
+        return {
+            "valido": True,
+            "usuario_id": fila["id_usuario"],
+            "nombre": nombre_completo,
+            "correo": fila["correo"],
+            "mensaje": "Token válido para activar la cuenta.",
+        }
+
+    def activar_cuenta(
+        self,
+        token: str,
+        password: str,
+    ) -> dict[str, Any]:
+        """Activa una cuenta pendiente y establece su contraseña."""
+
+        token_hash = self._hash_token(token.strip())
+
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    SELECT *
+                    FROM public.sp_validar_token_usuario(%s, 'Activacion')
+                    """,
+                    (token_hash,),
+                )
+                fila = cursor.fetchone()
+
+                if fila is None:
+                    raise ValueError(
+                        "El enlace de activación no es válido o ya expiró."
+                    )
+
+                usuario_id = fila["id_usuario"]
+
+                cursor.execute(
+                    """
+                    SELECT public.sp_activar_cuenta(%s, %s) AS activado
+                    """,
+                    (token_hash, password),
+                )
+                res = cursor.fetchone()
+
+                if not res or not res["activado"]:
+                    raise ValueError(
+                        "No fue posible activar la cuenta."
+                    )
+
+                cursor.execute(
+                    """
+                    SELECT
+                        u.id_usuario AS id,
+                        u.correo,
+                        u.estado,
+                        r.nombre AS rol,
+                        e.id_empleado,
+                        c.id_cliente,
+                        CASE
+                            WHEN LOWER(BTRIM(r.nombre)) = 'cliente'
+                                THEN COALESCE(c.nombres, e.nombres, '')
+                            ELSE COALESCE(e.nombres, c.nombres, '')
+                        END AS nombres,
+                        CASE
+                            WHEN LOWER(BTRIM(r.nombre)) = 'cliente'
+                                THEN COALESCE(c.apellidos, e.apellidos, '')
+                            ELSE COALESCE(e.apellidos, c.apellidos, '')
+                        END AS apellidos
+                    FROM public.tb_usuario u
+                    JOIN public.tb_roles r ON r.id_rol = u.id_rol
+                    LEFT JOIN public.tb_empleado e ON e.id_usuario = u.id_usuario
+                    LEFT JOIN public.tb_cliente c ON c.id_usuario = u.id_usuario
+                    WHERE u.id_usuario = %s
+                    """,
+                    (usuario_id,),
+                )
+                return dict(cursor.fetchone())

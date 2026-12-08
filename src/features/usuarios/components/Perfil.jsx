@@ -24,60 +24,13 @@ import AppAlert from '../../../components/ui/AppAlert';
 import CambiarContrasena from './CambiarContrasena';
 
 import {
+  actualizarPerfil,
   cerrarSesion,
-  obtenerToken,
+  esUsuarioAdministrativo,
+  obtenerPerfil,
 } from '../services/authService';
 
 import './perfil.css';
-
-const API_PERFIL =
-  'http://localhost:8000/api/auth/perfil';
-
-async function solicitarPerfil(opciones = {}) {
-  const token = obtenerToken();
-
-  if (!token) {
-    const error = new Error('Debes iniciar sesión.');
-    error.status = 401;
-    throw error;
-  }
-
-  let respuesta;
-
-  try {
-    respuesta = await fetch(API_PERFIL, {
-      ...opciones,
-
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-        ...opciones.headers,
-      },
-    });
-  } catch {
-    throw new Error(
-      'No fue posible conectar con el servidor.'
-    );
-  }
-
-  const datos = await respuesta
-    .json()
-    .catch(() => null);
-
-  if (!respuesta.ok) {
-    const mensaje =
-      typeof datos?.detail === 'string'
-        ? datos.detail
-        : 'No fue posible completar la solicitud.';
-
-    const error = new Error(mensaje);
-    error.status = respuesta.status;
-
-    throw error;
-  }
-
-  return datos;
-}
 
 function obtenerIniciales(nombre) {
   return nombre
@@ -90,15 +43,18 @@ function obtenerIniciales(nombre) {
     .toUpperCase();
 }
 
-function validarFormulario(formulario) {
+function validarFormulario(formulario, esEmpleado) {
   const errores = {};
 
   const campos = [
     ['nombres', 'Los nombres son obligatorios.'],
     ['apellidos', 'Los apellidos son obligatorios.'],
     ['telefono', 'El teléfono es obligatorio.'],
-    ['direccion', 'La dirección es obligatoria.'],
   ];
+
+  if (!esEmpleado) {
+    campos.push(['direccion', 'La dirección es obligatoria.']);
+  }
 
   campos.forEach(([campo, mensaje]) => {
     if (!formulario[campo].trim()) {
@@ -106,7 +62,7 @@ function validarFormulario(formulario) {
     }
   });
 
-  if (!formulario.genero) {
+  if (!esEmpleado && !formulario.genero) {
     errores.genero = 'Selecciona un género.';
   }
 
@@ -142,7 +98,7 @@ export default function Perfil() {
   useEffect(() => {
     let activo = true;
 
-    solicitarPerfil()
+    obtenerPerfil()
       .then((datos) => {
         if (!activo) return;
 
@@ -175,7 +131,11 @@ export default function Perfil() {
     };
   }, [navigate]);
 
-  const errores = validarFormulario(formulario);
+  const esEmpleadoPerfil =
+    perfil?.tipo_perfil === 'empleado' ||
+    (Boolean(perfil?.id_empleado) && perfil?.rol !== 'Cliente');
+
+  const errores = validarFormulario(formulario, esEmpleadoPerfil);
 
   const mostrarError = (campo) =>
     tocados[campo] || intentoGuardar
@@ -242,17 +202,17 @@ export default function Perfil() {
     setGuardando(true);
 
     try {
-      const datos = await solicitarPerfil({
-        method: 'PUT',
+      const payload = {
+        nombres: formulario.nombres.trim(),
+        apellidos: formulario.apellidos.trim(),
+        telefono: formulario.telefono.trim(),
+        direccion: formulario.direccion.trim(),
+      };
+      if (!esEmpleadoPerfil || formulario.genero) {
+        payload.genero = formulario.genero || null;
+      }
 
-        body: JSON.stringify({
-          nombres: formulario.nombres.trim(),
-          apellidos: formulario.apellidos.trim(),
-          telefono: formulario.telefono.trim(),
-          direccion: formulario.direccion.trim(),
-          genero: formulario.genero,
-        }),
-      });
+      const datos = await actualizarPerfil(payload);
 
       setPerfil(datos);
       setEditando(false);
@@ -341,18 +301,18 @@ export default function Perfil() {
   const nombreCompleto =
     `${perfil.nombres || ''} ${perfil.apellidos || ''}`.trim();
 
-  const volverA =
-    perfil.rol === 'Administrador' ||
-      perfil.rol === 'Empleado'
-      ? '/dashboard'
-      : '/inicio';
+  const volverA = esUsuarioAdministrativo(perfil)
+    ? '/dashboard'
+    : '/inicio';
 
   // Datos que se muestran en modo lectura (solo presentación)
   const datosPersonales = [
     { Icono: User, etiqueta: 'Nombre completo', valor: nombreCompleto },
     { Icono: Mail, etiqueta: 'Correo electrónico', valor: perfil.correo },
     { Icono: Phone, etiqueta: 'Teléfono', valor: perfil.telefono || '—' },
-    { Icono: UserCheck, etiqueta: 'Género', valor: perfil.genero || '—' },
+    esEmpleadoPerfil
+      ? { Icono: UserCheck, etiqueta: 'Cargo', valor: perfil.cargo || perfil.rol || '—' }
+      : { Icono: UserCheck, etiqueta: 'Género', valor: perfil.genero || '—' },
     { Icono: MapPin, etiqueta: 'Dirección', valor: perfil.direccion || '—', completo: true },
   ];
 
@@ -618,53 +578,55 @@ export default function Perfil() {
                   {errorCampo('telefono')}
                 </div>
 
-                <div className="profile-edit-field">
-                  <label htmlFor="perfil-genero">
-                    Género *
-                  </label>
+                {!esEmpleadoPerfil && (
+                  <div className="profile-edit-field">
+                    <label htmlFor="perfil-genero">
+                      Género *
+                    </label>
 
-                  <div className="profile-select-wrap">
-                    <select
-                      id="perfil-genero"
-                      name="genero"
-                      value={formulario.genero}
-                      onChange={cambiarCampo}
-                      aria-invalid={Boolean(
-                        mostrarError('genero')
-                      )}
-                      aria-describedby={describir('genero')}
-                      required
-                    >
-                      <option value="">
-                        Seleccionar
-                      </option>
+                    <div className="profile-select-wrap">
+                      <select
+                        id="perfil-genero"
+                        name="genero"
+                        value={formulario.genero}
+                        onChange={cambiarCampo}
+                        aria-invalid={Boolean(
+                          mostrarError('genero')
+                        )}
+                        aria-describedby={describir('genero')}
+                        required
+                      >
+                        <option value="">
+                          Seleccionar
+                        </option>
 
-                      <option value="Masculino">
-                        Masculino
-                      </option>
+                        <option value="Masculino">
+                          Masculino
+                        </option>
 
-                      <option value="Femenino">
-                        Femenino
-                      </option>
+                        <option value="Femenino">
+                          Femenino
+                        </option>
 
-                      <option value="Otro">
-                        Otro
-                      </option>
-                    </select>
+                        <option value="Otro">
+                          Otro
+                        </option>
+                      </select>
 
-                    <ChevronDown
-                      className="profile-select-chevron"
-                      size={16}
-                      aria-hidden="true"
-                    />
+                      <ChevronDown
+                        className="profile-select-chevron"
+                        size={16}
+                        aria-hidden="true"
+                      />
+                    </div>
+
+                    {errorCampo('genero')}
                   </div>
-
-                  {errorCampo('genero')}
-                </div>
+                )}
 
                 <div className="profile-edit-field profile-edit-field--full">
                   <label htmlFor="perfil-direccion">
-                    Dirección *
+                    {esEmpleadoPerfil ? 'Dirección' : 'Dirección *'}
                   </label>
 
                   <input
@@ -672,13 +634,13 @@ export default function Perfil() {
                     name="direccion"
                     value={formulario.direccion}
                     onChange={cambiarCampo}
-                    maxLength={200}
+                    maxLength={100}
                     autoComplete="street-address"
                     aria-invalid={Boolean(
                       mostrarError('direccion')
                     )}
                     aria-describedby={describir('direccion')}
-                    required
+                    required={!esEmpleadoPerfil}
                   />
 
                   {errorCampo('direccion')}

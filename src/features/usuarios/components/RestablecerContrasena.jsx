@@ -15,10 +15,8 @@ import {
 
 import InterruptorTema from '../../../components/ui/InterruptorTema';
 import LogoRaizUrbana from '../../../components/ui/LogoRaizUrbana';
+import { restablecerContrasena } from '../services/authService';
 import './recuperarcontraseña.css';
-
-const API_URL =
-    'http://localhost:8000/api/auth/restablecer-contrasena';
 
 function tieneCaracterEspecial(valor) {
     return [...valor].some((caracter) => {
@@ -67,23 +65,6 @@ function obtenerRequisitos(password) {
                 new TextEncoder().encode(password).length <= 72,
         },
     ];
-}
-
-function obtenerErrorRespuesta(data) {
-    if (typeof data?.detail === 'string') {
-        return data.detail;
-    }
-
-    if (Array.isArray(data?.detail)) {
-        return data.detail
-            .map((detalle) =>
-                String(detalle.msg || 'Dato inválido')
-                    .replace(/^Value error,\s*/i, '')
-            )
-            .join('. ');
-    }
-
-    return 'No se pudo cambiar la contraseña.';
 }
 
 // Frases cortas para indicar qué requisito falta (solo presentación)
@@ -211,26 +192,7 @@ export default function RestablecerContrasena() {
         setLoading(true);
 
         try {
-            const response = await fetch(API_URL, {
-                method: 'POST',
-
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-
-                body: JSON.stringify({
-                    token,
-                    password,
-                }),
-            });
-
-            const data = await response
-                .json()
-                .catch(() => null);
-
-            if (!response.ok) {
-                throw new Error(obtenerErrorRespuesta(data));
-            }
+            await restablecerContrasena(token, password);
 
             setPassword('');
             setConfirmacion('');
@@ -240,10 +202,8 @@ export default function RestablecerContrasena() {
             );
         } catch (err) {
             setError(
-                err instanceof TypeError
-                    ? 'No fue posible conectar con el servidor.'
-                    : err.message ||
-                    'No se pudo cambiar la contraseña.'
+                err.message ||
+                'No se pudo cambiar la contraseña.'
             );
         } finally {
             setLoading(false);

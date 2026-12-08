@@ -175,3 +175,31 @@ class AccesoService:
                 "Ya puedes iniciar sesión."
             )
         }
+
+    def validar_token_activacion(
+        self,
+        token: str,
+    ) -> dict[str, Any]:
+        """Valida si un enlace de activación es vigente."""
+
+        return self.repositorio.validar_token_activacion(token)
+
+    def activar_cuenta(
+        self,
+        token: str,
+        password: str,
+    ) -> dict[str, Any]:
+        """Activa la cuenta pendiente y devuelve los datos básicos."""
+
+        usuario = self.repositorio.activar_cuenta(
+            token=token,
+            password=password,
+        )
+
+        return {
+            "message": (
+                "Cuenta activada correctamente. "
+                "Ya puedes iniciar sesión."
+            ),
+            "usuario": usuario,
+        }

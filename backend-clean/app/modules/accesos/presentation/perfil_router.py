@@ -44,29 +44,29 @@ class PerfilUpdate(BaseModel):
 
     nombres: str = Field(
         min_length=1,
-        max_length=80,
+        max_length=50,
     )
 
     apellidos: str = Field(
         min_length=1,
-        max_length=80,
+        max_length=50,
     )
 
     telefono: str = Field(
         min_length=1,
-        max_length=20,
+        max_length=15,
     )
 
-    direccion: str = Field(
-        min_length=1,
-        max_length=200,
+    direccion: str | None = Field(
+        default=None,
+        max_length=100,
     )
 
     genero: Literal[
         "Masculino",
         "Femenino",
         "Otro",
-    ]
+    ] | None = None
 
     @field_validator(
         "nombres",
@@ -78,8 +78,15 @@ class PerfilUpdate(BaseModel):
     @classmethod
     def limpiar_texto(cls, valor):
         if isinstance(valor, str):
-            return valor.strip()
+            limpio = valor.strip()
+            return limpio
+        return valor
 
+    @field_validator("genero", mode="before")
+    @classmethod
+    def normalizar_genero(cls, valor):
+        if isinstance(valor, str) and not valor.strip():
+            return None
         return valor
 
 
@@ -125,7 +132,7 @@ class CambiarContrasenaSchema(BaseModel):
 def consultar_perfil(
     usuario_id: int,
 ) -> dict[str, Any] | None:
-    """Consulta los datos personales de un usuario activo."""
+    """Consulta los datos personales desde tb_empleado o tb_cliente según el rol."""
 
     with get_connection() as conn:
         with conn.cursor(
@@ -135,25 +142,63 @@ def consultar_perfil(
                 """
                 SELECT
                     u.id_usuario AS id,
-                    u.nombres,
-                    u.apellidos,
                     u.correo,
-                    u.telefono,
-                    u.direccion,
-                    u.genero,
                     u.estado,
-                    r.nombre AS rol
+                    r.nombre AS rol,
+                    e.id_empleado,
+                    c.id_cliente,
+                    CASE
+                        WHEN LOWER(BTRIM(r.nombre)) = 'cliente' THEN 'cliente'
+                        WHEN e.id_empleado IS NOT NULL THEN 'empleado'
+                        ELSE 'cliente'
+                    END AS tipo_perfil,
+                    CASE
+                        WHEN LOWER(BTRIM(r.nombre)) = 'cliente'
+                            THEN COALESCE(c.nombres, e.nombres, '')
+                        ELSE COALESCE(e.nombres, c.nombres, '')
+                    END AS nombres,
+                    CASE
+                        WHEN LOWER(BTRIM(r.nombre)) = 'cliente'
+                            THEN COALESCE(c.apellidos, e.apellidos, '')
+                        ELSE COALESCE(e.apellidos, c.apellidos, '')
+                    END AS apellidos,
+                    CASE
+                        WHEN LOWER(BTRIM(r.nombre)) = 'cliente'
+                            THEN COALESCE(c.telefono, e.telefono, '')
+                        ELSE COALESCE(e.telefono, c.telefono, '')
+                    END AS telefono,
+                    CASE
+                        WHEN LOWER(BTRIM(r.nombre)) = 'cliente'
+                            THEN COALESCE(c.direccion, e.direccion, '')
+                        ELSE COALESCE(e.direccion, c.direccion, '')
+                    END AS direccion,
+                    CASE
+                        WHEN LOWER(BTRIM(r.nombre)) = 'cliente'
+                            THEN COALESCE(c.documento, e.documento)
+                        ELSE COALESCE(e.documento, c.documento)
+                    END AS documento,
+                    c.genero,
+                    e.cargo
                 FROM public.tb_usuario AS u
                 JOIN public.tb_roles AS r
                     ON r.id_rol = u.id_rol
+                LEFT JOIN public.tb_empleado AS e
+                    ON e.id_usuario = u.id_usuario
+                LEFT JOIN public.tb_cliente AS c
+                    ON c.id_usuario = u.id_usuario
                 WHERE u.id_usuario = %s
                   AND u.estado = 'Activo'
                   AND r.estado = TRUE
+                  AND (
+                      (LOWER(BTRIM(r.nombre)) = 'cliente' AND (c.id_cliente IS NULL OR c.estado = 'Activo'))
+                      OR (LOWER(BTRIM(r.nombre)) <> 'cliente' AND (e.id_empleado IS NULL OR e.estado = 'Activo'))
+                  )
                 """,
                 (usuario_id,),
             )
 
-            return cursor.fetchone()
+            fila = cursor.fetchone()
+            return dict(fila) if fila is not None else None
 
 
 @router.get("")
@@ -199,7 +244,7 @@ def actualizar_mi_perfil(
         obtener_usuario_actual
     ),
 ):
-    """Actualiza los datos personales permitidos."""
+    """Actualiza los datos personales en tb_empleado o tb_cliente según el rol."""
 
     try:
         with get_connection() as conn:
@@ -208,42 +253,27 @@ def actualizar_mi_perfil(
             ) as cursor:
                 cursor.execute(
                     """
-                    UPDATE public.tb_usuario AS u
-                    SET
-                        nombres = %s,
-                        apellidos = %s,
-                        telefono = %s,
-                        direccion = %s,
-                        genero = %s
-                    FROM public.tb_roles AS r
+                    SELECT
+                        u.id_usuario,
+                        r.nombre AS rol,
+                        e.id_empleado,
+                        c.id_cliente
+                    FROM public.tb_usuario AS u
+                    JOIN public.tb_roles AS r
+                        ON r.id_rol = u.id_rol
+                    LEFT JOIN public.tb_empleado AS e
+                        ON e.id_usuario = u.id_usuario
+                    LEFT JOIN public.tb_cliente AS c
+                        ON c.id_usuario = u.id_usuario
                     WHERE u.id_usuario = %s
-                      AND u.id_rol = r.id_rol
                       AND u.estado = 'Activo'
                       AND r.estado = TRUE
-                    RETURNING
-                        u.id_usuario AS id,
-                        u.nombres,
-                        u.apellidos,
-                        u.correo,
-                        u.telefono,
-                        u.direccion,
-                        u.genero,
-                        u.estado,
-                        r.nombre AS rol
                     """,
-                    (
-                        datos.nombres,
-                        datos.apellidos,
-                        datos.telefono,
-                        datos.direccion,
-                        datos.genero,
-                        usuario["id"],
-                    ),
+                    (usuario["id"],),
                 )
+                cuenta = cursor.fetchone()
 
-                actualizado = cursor.fetchone()
-
-                if actualizado is None:
+                if cuenta is None:
                     raise HTTPException(
                         status_code=status.HTTP_401_UNAUTHORIZED,
                         detail="La cuenta no está disponible.",
@@ -252,7 +282,100 @@ def actualizar_mi_perfil(
                         },
                     )
 
-                return actualizado
+                es_cliente = (cuenta["rol"] or "").strip().lower() == "cliente"
+                direccion_limpia = (datos.direccion or "").strip() or None
+
+                if es_cliente:
+                    if not direccion_limpia:
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="La dirección es obligatoria.",
+                        )
+                    if not datos.genero:
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Selecciona un género.",
+                        )
+                    if cuenta["id_cliente"] is None:
+                        raise HTTPException(
+                            status_code=status.HTTP_404_NOT_FOUND,
+                            detail="No se encontró la ficha de cliente asociada a esta cuenta.",
+                        )
+                    cursor.execute(
+                        """
+                        UPDATE public.tb_cliente
+                        SET
+                            nombres = %s,
+                            apellidos = %s,
+                            telefono = %s,
+                            direccion = %s,
+                            genero = %s
+                        WHERE id_cliente = %s
+                        """,
+                        (
+                            datos.nombres,
+                            datos.apellidos,
+                            datos.telefono,
+                            direccion_limpia,
+                            datos.genero,
+                            cuenta["id_cliente"],
+                        ),
+                    )
+                else:
+                    if cuenta["id_empleado"] is None:
+                        raise HTTPException(
+                            status_code=status.HTTP_404_NOT_FOUND,
+                            detail="No se encontró la ficha de empleado asociada a esta cuenta.",
+                        )
+                    cursor.execute(
+                        """
+                        UPDATE public.tb_empleado
+                        SET
+                            nombres = %s,
+                            apellidos = %s,
+                            telefono = %s,
+                            direccion = %s
+                        WHERE id_empleado = %s
+                        """,
+                        (
+                            datos.nombres,
+                            datos.apellidos,
+                            datos.telefono,
+                            direccion_limpia,
+                            cuenta["id_empleado"],
+                        ),
+                    )
+                    # Si el empleado también tiene ficha de cliente, mantenerla sincronizada
+                    if cuenta["id_cliente"] is not None:
+                        cursor.execute(
+                            """
+                            UPDATE public.tb_cliente
+                            SET
+                                nombres = %s,
+                                apellidos = %s,
+                                telefono = %s,
+                                direccion = COALESCE(%s, direccion),
+                                genero = COALESCE(%s, genero)
+                            WHERE id_cliente = %s
+                            """,
+                            (
+                                datos.nombres,
+                                datos.apellidos,
+                                datos.telefono,
+                                direccion_limpia,
+                                datos.genero,
+                                cuenta["id_cliente"],
+                            ),
+                        )
+
+        actualizado = consultar_perfil(usuario["id"])
+        if actualizado is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="La cuenta no está disponible.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        return actualizado
 
     except HTTPException:
         raise

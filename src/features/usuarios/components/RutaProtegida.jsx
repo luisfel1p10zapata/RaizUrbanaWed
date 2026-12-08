@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 
-import { consultarSesion } from '../services/authService';
+import {
+    consultarSesion,
+    esUsuarioAdministrativo,
+    tienePermisoUsuario,
+} from '../services/authService';
 import CargandoSesion from './CargandoSesion';
 
 export default function RutaProtegida({
@@ -68,19 +72,13 @@ export default function RutaProtegida({
         );
     }
 
-    const esAdministrativo =
-        usuario?.rol === 'Administrador' ||
-        usuario?.rol === 'Empleado';
+    const esAdministrativo = esUsuarioAdministrativo(usuario);
 
     if (soloAdministrativo && !esAdministrativo) {
         return <Navigate to="/inicio" replace />;
     }
 
-    if (
-        permiso &&
-        (!Array.isArray(usuario?.permisos) ||
-            !usuario.permisos.includes(permiso))
-    ) {
+    if (permiso && !tienePermisoUsuario(usuario, permiso)) {
         return (
             <div role="alert">
                 <p>No tienes permiso para acceder a esta página.</p>

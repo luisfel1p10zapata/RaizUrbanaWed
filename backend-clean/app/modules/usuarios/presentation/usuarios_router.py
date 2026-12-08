@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status # type: ignore
 
+from app.modules.accesos.application.service import AccesoService
 from app.modules.accesos.presentation.dependencies import exigir_permiso
 from app.modules.usuarios.application.actualizar_usuario import ActualizarUsuario
 from app.modules.usuarios.application.activar_usuario import ActivarUsuario
@@ -108,26 +109,17 @@ def obtener_auxiliares_usuarios(
 @router.get("/activar/{token}", response_model=ValidarTokenResponse, status_code=status.HTTP_200_OK)
 def validar_token_activacion(token: str):
     """Valida un token de activación de cuenta."""
-    caso_uso = ValidarTokenUsuario()
-    try:
-        return caso_uso.ejecutar(token)
-    except TokenInvalidoError as err:
-        return ValidarTokenResponse(
-            valido=False,
-            mensaje=str(err)
-        )
+    res = AccesoService().validar_token_activacion(token)
+    return ValidarTokenResponse(**res)
 
 
-@router.post("/activar", response_model=UsuarioResponse, status_code=status.HTTP_200_OK)
+@router.post("/activar", status_code=status.HTTP_200_OK)
 def activar_usuario(datos: ActivarUsuarioRequest):
     """Establece la contraseña y activa la cuenta del usuario mediante token."""
-    caso_uso = ActivarUsuario()
     try:
-        return caso_uso.ejecutar(datos)
-    except TokenInvalidoError as err:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(err)
+        return AccesoService().activar_cuenta(
+            token=datos.token,
+            password=datos.contrasena,
         )
     except ValueError as err:
         raise HTTPException(

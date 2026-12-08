@@ -14,6 +14,8 @@ import useCarrito from '../../hooks/useCarrito';
 import {
     cerrarSesion,
     consultarSesion,
+    esUsuarioAdministrativo,
+    tienePermisoUsuario,
 } from '../../features/usuarios/services/authService';
 
 import NotificacionesBell from '../notificaciones/NotificacionesBell';
@@ -131,10 +133,8 @@ const MainNavbar = () => {
             : currentUser?.rol || currentUser?.nombres || t('navbar.miPerfil');
 
     const puedeVerDashboard =
-        (currentUser?.rol === 'Administrador' ||
-            currentUser?.rol === 'Empleado') &&
-        Array.isArray(currentUser?.permisos) &&
-        currentUser.permisos.includes('Dashboard');
+        esUsuarioAdministrativo(currentUser) &&
+        tienePermisoUsuario(currentUser, 'Dashboard');
 
     // En la landing la barra es transparente sobre el hero hasta que se hace scroll
     const esTransparente = pathname === '/inicio' && !conScroll && !menuAbierto;
