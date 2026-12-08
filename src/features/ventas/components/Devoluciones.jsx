@@ -224,6 +224,16 @@ export default function Devoluciones() {
         ),
       },
       {
+        header: 'Empleado',
+        accessor: 'empleado',
+        className: 'ru-dev-col-empleado',
+        render: (row) => (
+          <span className="ru-v-cell-date" title={row.empleado || 'Sin empleado asignado'}>
+            {row.empleado || '—'}
+          </span>
+        ),
+      },
+      {
         header: 'Fecha Devolución',
         accessor: 'fecha_devolucion',
         className: 'ru-dev-col-fecha',

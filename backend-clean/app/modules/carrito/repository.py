@@ -27,35 +27,79 @@ class CarritoRepository:
     """Persistencia del carrito de compras y checkout en Supabase PostgreSQL."""
 
     @staticmethod
-    def _asegurar_carrito(cursor, id_usuario: int) -> int:
+    def _buscar_id_cliente(cursor, id_usuario: int) -> int | None:
         cursor.execute(
             """
-            INSERT INTO public.tb_carrito (id_usuario)
-            VALUES (%s::INT)
-            ON CONFLICT (id_usuario)
-            DO UPDATE SET fecha_actualizacion = NOW()
-            RETURNING id_carrito;
+            SELECT id_cliente
+            FROM public.tb_cliente
+            WHERE id_usuario = %s::INT
+            LIMIT 1;
             """,
             (int(id_usuario),),
         )
         fila = cursor.fetchone()
-        return int(fila["id_carrito"] if isinstance(fila, dict) else fila[0])
+        if not fila:
+            return None
+        return int(fila["id_cliente"] if isinstance(fila, dict) else fila[0])
 
     @staticmethod
-    def _leer_carrito_en_cursor(cursor, id_usuario: int) -> dict[str, Any]:
+    def _asegurar_cliente(cursor, id_usuario: int) -> int:
+        """Devuelve el id_cliente de la cuenta; si es un empleado sin ficha de cliente, crea su ficha espejo."""
+        try:
+            cursor.execute(
+                "SELECT public.sp_asegurar_cliente_usuario(%s::INT) AS id_cliente;",
+                (int(id_usuario),),
+            )
+            fila = cursor.fetchone()
+            return int(fila["id_cliente"] if isinstance(fila, dict) else fila[0])
+        except psycopg.Error as exc:
+            diag = getattr(exc, "diag", None)
+            msg = (diag.message_primary if diag and diag.message_primary else str(exc).split("\n")[0]).strip()
+            raise ValueError(msg or "No fue posible obtener la ficha de cliente del usuario.") from exc
+
+    @staticmethod
+    def _asegurar_carrito(cursor, id_cliente: int) -> int:
+        cursor.execute(
+            """
+            INSERT INTO public.tb_carrito (id_cliente)
+            VALUES (%s::INT)
+            ON CONFLICT (id_cliente)
+            DO UPDATE SET fecha_actualizacion = NOW()
+            RETURNING id_carrito;
+            """,
+            (int(id_cliente),),
+        )
+        fila = cursor.fetchone()
+        return int(fila["id_carrito"] if isinstance(fila, dict) else fila[0])
+
+    @classmethod
+    def _leer_carrito_en_cursor(cls, cursor, id_usuario: int) -> dict[str, Any]:
+        id_cliente = cls._buscar_id_cliente(cursor, id_usuario)
+        if id_cliente is None:
+            return {
+                "id_carrito": None,
+                "id_usuario": int(id_usuario),
+                "id_cliente": None,
+                "items": [],
+                "total_items": 0,
+                "subtotal": 0.0,
+                "total": 0.0,
+            }
+
         cursor.execute(
             """
             SELECT id_carrito
             FROM public.tb_carrito
-            WHERE id_usuario = %s::INT;
+            WHERE id_cliente = %s::INT;
             """,
-            (int(id_usuario),),
+            (id_cliente,),
         )
         cab = cursor.fetchone()
         if not cab:
             return {
                 "id_carrito": None,
                 "id_usuario": int(id_usuario),
+                "id_cliente": id_cliente,
                 "items": [],
                 "total_items": 0,
                 "subtotal": 0.0,
@@ -141,6 +185,7 @@ class CarritoRepository:
         return {
             "id_carrito": id_carrito,
             "id_usuario": int(id_usuario),
+            "id_cliente": id_cliente,
             "items": items,
             "total_items": total_items,
             "subtotal": subtotal,
@@ -179,7 +224,8 @@ class CarritoRepository:
                 if stock_real <= 0:
                     raise ValueError(f'El producto "{vari["nombre"]}" está agotado en inventario.')
 
-                id_carrito = self._asegurar_carrito(cursor, id_usuario)
+                id_cliente = self._asegurar_cliente(cursor, id_usuario)
+                id_carrito = self._asegurar_carrito(cursor, id_cliente)
                 cursor.execute(
                     """
                     SELECT id_det_carrito, cantidad
@@ -224,15 +270,19 @@ class CarritoRepository:
     ) -> dict[str, Any]:
         with get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
+                id_cliente = self._buscar_id_cliente(cursor, id_usuario)
+                if id_cliente is None:
+                    raise CarritoItemNoEncontradoError(id_det_carrito)
+
                 cursor.execute(
                     """
                     SELECT dc.id_det_carrito, dc.id_carrito, dc.id_producto_vari, dc.cantidad
                     FROM public.tb_det_carrito dc
                     JOIN public.tb_carrito c ON c.id_carrito = dc.id_carrito
                     WHERE dc.id_det_carrito = %s::INT
-                      AND c.id_usuario = %s::INT;
+                      AND c.id_cliente = %s::INT;
                     """,
-                    (int(id_det_carrito), int(id_usuario)),
+                    (int(id_det_carrito), id_cliente),
                 )
                 actual = cursor.fetchone()
                 if not actual:
@@ -319,16 +369,19 @@ class CarritoRepository:
     def eliminar_item(self, id_usuario: int, id_det_carrito: int) -> dict[str, Any]:
         with get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
+                id_cliente = self._buscar_id_cliente(cursor, id_usuario)
+                if id_cliente is None:
+                    raise CarritoItemNoEncontradoError(id_det_carrito)
                 cursor.execute(
                     """
                     DELETE FROM public.tb_det_carrito dc
                     USING public.tb_carrito c
                     WHERE dc.id_carrito = c.id_carrito
                       AND dc.id_det_carrito = %s::INT
-                      AND c.id_usuario = %s::INT
+                      AND c.id_cliente = %s::INT
                     RETURNING dc.id_det_carrito;
                     """,
-                    (int(id_det_carrito), int(id_usuario)),
+                    (int(id_det_carrito), id_cliente),
                 )
                 if not cursor.fetchone():
                     raise CarritoItemNoEncontradoError(id_det_carrito)
@@ -338,16 +391,18 @@ class CarritoRepository:
     def vaciar_carrito(self, id_usuario: int) -> dict[str, Any]:
         with get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
-                cursor.execute(
-                    """
-                    DELETE FROM public.tb_det_carrito dc
-                    USING public.tb_carrito c
-                    WHERE dc.id_carrito = c.id_carrito
-                      AND c.id_usuario = %s::INT;
-                    """,
-                    (int(id_usuario),),
-                )
-                conn.commit()
+                id_cliente = self._buscar_id_cliente(cursor, id_usuario)
+                if id_cliente is not None:
+                    cursor.execute(
+                        """
+                        DELETE FROM public.tb_det_carrito dc
+                        USING public.tb_carrito c
+                        WHERE dc.id_carrito = c.id_carrito
+                          AND c.id_cliente = %s::INT;
+                        """,
+                        (id_cliente,),
+                    )
+                    conn.commit()
                 return self._leer_carrito_en_cursor(cursor, id_usuario)
 
     def obtener_auxiliares(
@@ -361,12 +416,19 @@ class CarritoRepository:
                     """
                     SELECT
                         u.id_usuario AS id,
-                        BTRIM(concat_ws(' ', u.nombres, u.apellidos)) AS nombre,
+                        c.id_cliente,
+                        COALESCE(
+                            NULLIF(BTRIM(concat_ws(' ', c.nombres, c.apellidos)), ''),
+                            NULLIF(BTRIM(concat_ws(' ', e.nombres, e.apellidos)), ''),
+                            split_part(u.correo, '@', 1)
+                        ) AS nombre,
                         u.correo AS email,
-                        u.numerodoc AS documento,
+                        COALESCE(c.documento, e.documento) AS documento,
                         r.nombre AS rol
                     FROM public.tb_usuario u
                     JOIN public.tb_roles r ON r.id_rol = u.id_rol
+                    LEFT JOIN public.tb_cliente c ON c.id_usuario = u.id_usuario
+                    LEFT JOIN public.tb_empleado e ON e.id_usuario = u.id_usuario
                     WHERE u.id_usuario = %s::INT;
                     """,
                     (int(id_usuario),),
@@ -379,15 +441,16 @@ class CarritoRepository:
                     cursor.execute(
                         """
                         SELECT
-                            u.id_usuario AS id,
-                            BTRIM(concat_ws(' ', u.nombres, u.apellidos)) AS nombre,
-                            u.correo AS email,
-                            u.numerodoc AS documento,
-                            r.nombre AS rol
-                        FROM public.tb_usuario u
-                        JOIN public.tb_roles r ON r.id_rol = u.id_rol
-                        WHERE u.estado IN ('Activo', 'Pendiente')
-                        ORDER BY u.nombres, u.apellidos;
+                            c.id_cliente AS id,
+                            c.id_cliente,
+                            BTRIM(concat_ws(' ', c.nombres, c.apellidos)) AS nombre,
+                            COALESCE(u.correo, c.correo_contacto, '') AS email,
+                            c.documento,
+                            c.origen AS rol
+                        FROM public.tb_cliente c
+                        LEFT JOIN public.tb_usuario u ON u.id_usuario = c.id_usuario
+                        WHERE LOWER(BTRIM(c.estado)) = 'activo'
+                        ORDER BY c.es_cliente_general DESC, c.nombres, c.apellidos;
                         """
                     )
                     clientes = cursor.fetchall()
@@ -472,14 +535,12 @@ class CarritoRepository:
         fecha_entrega: date | None = None,
         usuario_actual: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        id_cliente_final = (
-            int(cliente_id)
-            if (es_personal_ventas and cliente_id)
-            else int(id_usuario_sesion)
-        )
-
         with get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
+                # 0. El carrito/checkout online SIEMPRE usa el id_cliente de la cuenta que inició sesión.
+                # Si un empleado compra en la tienda y aún no tiene ficha de cliente, se crea automáticamente (ficha espejo).
+                id_cliente_final = self._asegurar_cliente(cursor, id_usuario_sesion)
+
                 # 1. Resolver ítems desde override o desde tb_det_carrito
                 detalles_agrupados: dict[int, int] = {}
                 if items_override:
@@ -555,7 +616,7 @@ class CarritoRepository:
                     ]
                 )
 
-                # 5. Invocar sp_registrar_venta (descuenta stock y dispara notificaciones)
+                # 5. Invocar sp_registrar_venta con id_cliente y id_empleado = NULL (compra tienda online)
                 try:
                     cursor.execute(
                         """
@@ -565,7 +626,8 @@ class CarritoRepository:
                             %s,
                             %s,
                             %s::INT,
-                            %s::json
+                            %s::json,
+                            NULL
                         ) AS id_venta;
                         """,
                         (
@@ -578,25 +640,21 @@ class CarritoRepository:
                         ),
                     )
                     id_venta = int(cursor.fetchone()["id_venta"])
-                except psycopg.errors.RaiseException as exc:
+                except psycopg.Error as exc:
                     conn.rollback()
-                    raise ValueError(str(exc).split("\n")[0]) from exc
+                    diag = getattr(exc, "diag", None)
+                    msg = (diag.message_primary if diag and diag.message_primary else str(exc).split("\n")[0]).strip()
+                    raise ValueError(msg or "No fue posible registrar la compra.") from exc
 
                 # 6. Registrar origen 'carrito_web' y evento real de auditoría en la misma transacción
-                cursor.execute("SAVEPOINT sp_carrito_origen;")
-                try:
-                    cursor.execute(
-                        """
-                        UPDATE public.tb_ventas
-                           SET origen_creacion = 'carrito_web',
-                               id_usuario_creador = %s::INT
-                         WHERE id_venta = %s::INT;
-                        """,
-                        (int(id_usuario_sesion), id_venta),
-                    )
-                    cursor.execute("RELEASE SAVEPOINT sp_carrito_origen;")
-                except psycopg.errors.UndefinedColumn:
-                    cursor.execute("ROLLBACK TO SAVEPOINT sp_carrito_origen;")
+                cursor.execute(
+                    """
+                    UPDATE public.tb_ventas
+                       SET origen_creacion = 'carrito_web'
+                     WHERE id_venta = %s::INT;
+                    """,
+                    (id_venta,),
+                )
 
                 total_und = sum(detalles_agrupados.values())
                 etiqueta_resp = "Cliente web"
@@ -650,9 +708,9 @@ class CarritoRepository:
                     DELETE FROM public.tb_det_carrito dc
                     USING public.tb_carrito c
                     WHERE dc.id_carrito = c.id_carrito
-                      AND c.id_usuario = %s::INT;
+                      AND c.id_cliente = %s::INT;
                     """,
-                    (int(id_usuario_sesion),),
+                    (id_cliente_final,),
                 )
                 conn.commit()
 

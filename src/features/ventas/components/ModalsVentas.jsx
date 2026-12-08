@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Icons } from "../../../components/ui/Icons";
 import "../styles/ModalsVentas.css";
 import DevolucionFormModal from "./DevolucionFormModal";
-import { obtenerAuxiliaresVenta } from "../services/ventasService";
+import { crearClienteRapido, obtenerAuxiliaresVenta } from "../services/ventasService";
 import {
   ESTADO_VENTA_META,
   ESTADO_PAGO_META,
@@ -274,6 +274,15 @@ export function RegistrarVentaModal({ mpSandbox = false, onClose, onGuardar, onG
 
   const [clienteSel, setClienteSel] = useState(null);
   const [busqueda, setBusqueda] = useState("");
+  const [mostrarClienteRapido, setMostrarClienteRapido] = useState(false);
+  const [clienteRapidoForm, setClienteRapidoForm] = useState({
+    nombres: "",
+    apellidos: "",
+    documento: "",
+    telefono: "",
+  });
+  const [guardandoClienteRapido, setGuardandoClienteRapido] = useState(false);
+  const [errorClienteRapido, setErrorClienteRapido] = useState("");
   const [items, setItems] = useState([]);
   const [metodoPagoSel, setMetodoPagoSel] = useState(null);
   const [observaciones, setObservaciones] = useState("");
@@ -449,6 +458,30 @@ export function RegistrarVentaModal({ mpSandbox = false, onClose, onGuardar, onG
       ).includes(q);
     });
   }, [listaClientes, busqueda]);
+
+  const handleRegistrarClienteRapido = async (e) => {
+    e.preventDefault();
+    if (guardandoClienteRapido) return;
+    const nombresLimpio = clienteRapidoForm.nombres.trim();
+    if (nombresLimpio.length < 2) {
+      setErrorClienteRapido("Ingresa al menos el nombre del cliente (mínimo 2 caracteres).");
+      return;
+    }
+    setGuardandoClienteRapido(true);
+    setErrorClienteRapido("");
+    try {
+      const nuevoCliente = await crearClienteRapido(clienteRapidoForm);
+      setListaClientes((prev) => [nuevoCliente, ...prev]);
+      setClienteSel(nuevoCliente);
+      setBusqueda("");
+      setClienteRapidoForm({ nombres: "", apellidos: "", documento: "", telefono: "" });
+      setMostrarClienteRapido(false);
+    } catch (err) {
+      setErrorClienteRapido(err.message || "No se pudo registrar el cliente rápido.");
+    } finally {
+      setGuardandoClienteRapido(false);
+    }
+  };
 
   const ajustarCantidadAgregar = (delta) => {
     setCantidadTocada(true);
@@ -691,10 +724,115 @@ export function RegistrarVentaModal({ mpSandbox = false, onClose, onGuardar, onG
     >
       {paso === 1 && (
         <>
-          <p className="ru-v-hint">Selecciona el cliente para esta venta.</p>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", marginBottom: "10px" }}>
+            <p className="ru-v-hint" style={{ margin: 0 }}>
+              Selecciona el cliente para esta venta o registra uno nuevo de mostrador.
+            </p>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ padding: "6px 10px", fontSize: "12px", whiteSpace: "nowrap" }}
+              onClick={() => {
+                setMostrarClienteRapido((prev) => !prev);
+                setErrorClienteRapido("");
+              }}
+            >
+              <Icons.Plus width={14} height={14} />
+              <span>{mostrarClienteRapido ? "Cerrar registro" : "Nuevo cliente rápido"}</span>
+            </button>
+          </div>
+
+          {mostrarClienteRapido && (
+            <form
+              onSubmit={handleRegistrarClienteRapido}
+              className="ru-v-add-box"
+              style={{ marginBottom: "12px" }}
+            >
+              <div className="ru-v-add-title">REGISTRO RÁPIDO DE CLIENTE (SIN CUENTA)</div>
+              <div className="ru-form-grid">
+                <Field label="NOMBRES" required>
+                  <input
+                    className="ru-form-input"
+                    type="text"
+                    maxLength={100}
+                    placeholder="Ej: Laura Sofía"
+                    value={clienteRapidoForm.nombres}
+                    onChange={(e) =>
+                      setClienteRapidoForm((prev) => ({ ...prev, nombres: e.target.value }))
+                    }
+                    required
+                  />
+                </Field>
+                <Field label="APELLIDOS">
+                  <input
+                    className="ru-form-input"
+                    type="text"
+                    maxLength={100}
+                    placeholder="Ej: Gómez Pérez"
+                    value={clienteRapidoForm.apellidos}
+                    onChange={(e) =>
+                      setClienteRapidoForm((prev) => ({ ...prev, apellidos: e.target.value }))
+                    }
+                  />
+                </Field>
+                <Field label="DOCUMENTO">
+                  <input
+                    className="ru-form-input"
+                    type="text"
+                    maxLength={30}
+                    placeholder="Cédula o documento"
+                    value={clienteRapidoForm.documento}
+                    onChange={(e) =>
+                      setClienteRapidoForm((prev) => ({ ...prev, documento: e.target.value }))
+                    }
+                  />
+                </Field>
+                <Field label="TELÉFONO">
+                  <input
+                    className="ru-form-input"
+                    type="tel"
+                    maxLength={20}
+                    placeholder="Ej: 3001234567"
+                    value={clienteRapidoForm.telefono}
+                    onChange={(e) =>
+                      setClienteRapidoForm((prev) => ({ ...prev, telefono: e.target.value }))
+                    }
+                  />
+                </Field>
+              </div>
+              {errorClienteRapido && (
+                <p className="ru-v-field-error" role="alert" style={{ marginTop: "8px" }}>
+                  {errorClienteRapido}
+                </p>
+              )}
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "10px" }}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ padding: "6px 12px", fontSize: "12px" }}
+                  disabled={guardandoClienteRapido}
+                  onClick={() => {
+                    setMostrarClienteRapido(false);
+                    setErrorClienteRapido("");
+                  }}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={{ padding: "6px 12px", fontSize: "12px" }}
+                  disabled={guardandoClienteRapido}
+                >
+                  {guardandoClienteRapido ? "Guardando..." : "Guardar y seleccionar"}
+                </button>
+              </div>
+            </form>
+          )}
+
           <TextInput
             icon={<Icons.Search width={15} height={15} />}
-            placeholder="Buscar cliente por nombre, email o documento..."
+            placeholder="Buscar cliente por nombre, documento o correo..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
           />
@@ -736,7 +874,13 @@ export function RegistrarVentaModal({ mpSandbox = false, onClose, onGuardar, onG
                     <span className="ru-v-client-email">
                       {esGeneral
                         ? "Sin acceso web · Cliente para ventas presenciales / mostrador"
-                        : `${cl.email}${cl.documento ? ` · CC: ${cl.documento}` : ""}`}
+                        : [
+                            cl.email || "Sin correo registrado",
+                            cl.documento ? `Doc: ${cl.documento}` : null,
+                            cl.telefono ? `Tel: ${cl.telefono}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                     </span>
                   </div>
                 </div>
@@ -1077,6 +1221,14 @@ export function VerVentaModal({
         <span>Origen de registro</span>
         <strong>{obtenerEtiquetaOrigenVenta(venta)}</strong>
       </div>
+      <div className="ru-v-kv plain">
+        <span>Registrada por</span>
+        <strong>
+          {venta.empleado
+            ? `${venta.empleado.nombre}${venta.empleado.cargo ? ` (${venta.empleado.cargo})` : ""}`
+            : "Tienda online (autoservicio)"}
+        </strong>
+      </div>
       <div className="ru-v-kv plain"><span>Método de pago</span><strong>{venta.metodoPago}</strong></div>
       <div className="ru-v-kv plain">
         <span>Estado venta</span>
@@ -1237,7 +1389,16 @@ export function VerVentaModal({
         <div className="ru-v-recibo-block">
           <div className="ru-v-recibo-label">Cliente</div>
           <div className="ru-v-recibo-line"><strong>{venta.cliente?.nombre}</strong></div>
-          <div className="ru-v-recibo-line"><span className="ru-v-muted">{venta.cliente?.email}</span></div>
+          <div className="ru-v-recibo-line">
+            <span className="ru-v-muted">
+              {venta.cliente?.email || (venta.cliente?.documento ? `Doc: ${venta.cliente.documento}` : "Venta en mostrador")}
+            </span>
+          </div>
+          {venta.empleado && (
+            <div className="ru-v-recibo-line">
+              <span className="ru-v-muted">Atendido por: {venta.empleado.nombre}</span>
+            </div>
+          )}
         </div>
 
         <div className="ru-v-recibo-block">

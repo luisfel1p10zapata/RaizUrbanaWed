@@ -35,9 +35,30 @@ class MetodoPago(StrEnum):
 # --------------------------------------------------------------------------
 class ClienteResumen(CamelModel):
     id: int = 1
+    id_usuario: int | None = None
     nombre: str
-    email: str
+    email: str = ""
+    documento: str | None = None
+    telefono: str | None = None
+    es_cliente_general: bool = False
     rol: str | None = None
+
+
+class EmpleadoResumen(CamelModel):
+    id: int
+    nombre: str
+    cargo: str | None = None
+
+
+class ClienteRapidoCreate(CamelModel):
+    """Registro rápido de cliente sin cuenta (mostrador) desde el modal de venta."""
+
+    nombres: str = Field(min_length=2, max_length=100)
+    apellidos: str = Field(default="", max_length=100)
+    tipo_doc: int | None = Field(default=None, gt=0)
+    documento: str | None = Field(default=None, max_length=30)
+    telefono: str | None = Field(default=None, max_length=20)
+    correo: str | None = Field(default=None, max_length=150)
 
 
 class ProductoResumen(CamelModel):
@@ -105,6 +126,7 @@ class VentaCancelacionRequest(CamelModel):
 class VentaFiltros(CamelModel):
     """Parámetros de listado y métricas (búsqueda, filtro y paginación)."""
 
+    id_cliente: int | None = None
     search: str | None = None
     estado_venta: str | None = None   # None = "Todos los estados"
     metodo_pago: str | None = None    # None = "Todos los métodos"
@@ -145,6 +167,8 @@ class VentaResponse(CamelModel):
     id: int
     codigo: str
     cliente: ClienteResumen
+    id_empleado: int | None = None
+    empleado: EmpleadoResumen | None = None
     fecha: date
     fecha_entrega: date | None = None
     foto_comprobante: str | None = None
@@ -181,9 +205,11 @@ class VentasMetricas(CamelModel):
 class ClienteAuxiliar(CamelModel):
     id: int
     nombre: str
-    email: str
+    email: str = ""
     documento: str | None = None
     telefono: str | None = None
+    origen: str | None = None
+    tiene_cuenta: bool = False
     rol: str | None = None
     es_cliente_general: bool = False
 

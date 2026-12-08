@@ -586,7 +586,6 @@ export default function Carrito() {
     try {
       const resp = await confirmarCompraCarrito({
         idMetodoPago: selectedPaymentMethod.id,
-        clienteId: usuarioActual?.id,
         items: cart.map((it) => ({
           idProductoVari: it.idProductoVari,
           cantidad: Number(it.cantidad || 1),
@@ -633,7 +632,6 @@ export default function Carrito() {
     try {
       const resp = await confirmarCompraCarrito({
         idMetodoPago: selectedPaymentMethod.id,
-        clienteId: usuarioActual?.id,
         items: cart.map((it) => ({
           idProductoVari: it.idProductoVari,
           cantidad: Number(it.cantidad || 1),

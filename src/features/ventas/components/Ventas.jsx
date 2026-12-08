@@ -238,12 +238,24 @@ export default function Ventas() {
           <span className="ru-v-client-name" title={v.cliente?.nombre}>
             {v.cliente?.nombre}
           </span>
-          <span className="ru-v-client-email" title={v.cliente?.email}>
+          <span className="ru-v-client-email" title={v.cliente?.email || v.cliente?.documento || ""}>
             <span className="ru-v-inline-code">{v.codigo} · </span>
             <span className="ru-v-inline-status">{v.estadoVenta} · </span>
-            {v.cliente?.email}
+            {v.cliente?.email || (v.cliente?.documento ? `Doc: ${v.cliente.documento}` : "Mostrador")}
           </span>
         </div>
+      ),
+    },
+    {
+      header: "Empleado",
+      className: "ru-v-col-empleado",
+      render: (v) => (
+        <span
+          className="ru-v-cell-date"
+          title={v.empleado?.nombre || "Compra directa en tienda online"}
+        >
+          {v.empleado?.nombre || "Tienda online"}
+        </span>
       ),
     },
     {

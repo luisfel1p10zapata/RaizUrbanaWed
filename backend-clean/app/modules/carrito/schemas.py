@@ -46,6 +46,7 @@ class CarritoItemResponse(CamelModel):
 class CarritoResponse(CamelModel):
     id_carrito: int | None = None
     id_usuario: int
+    id_cliente: int | None = None
     items: list[CarritoItemResponse] = Field(default_factory=list)
     total_items: int = 0
     subtotal: float = 0.0
@@ -54,8 +55,9 @@ class CarritoResponse(CamelModel):
 
 class CarritoClienteAuxiliar(CamelModel):
     id: int
+    id_cliente: int | None = None
     nombre: str
-    email: str
+    email: str = ""
     documento: str | None = None
     rol: str | None = None
 

@@ -336,72 +336,51 @@ class VentaPostgresRepository:
 
         ids_unicos = list(dict.fromkeys(int(i) for i in ids_ordenados))
 
-        # 1. Cabeceras + cliente + rol + método de pago + estado + MP + auditoría (1 sola consulta)
-        cursor.execute("SAVEPOINT sp_cab_ext;")
-        try:
-            cursor.execute(
-                """
-                SELECT
-                    v.id_venta,
-                    v.id_usuario,
-                    concat_ws(' ', u.nombres, u.apellidos) AS cliente,
-                    u.correo,
-                    r.nombre AS rol_usuario,
-                    v.fecha,
-                    v.fecha_entrega,
-                    v.foto_comprobante,
-                    v.id_estado_comp,
-                    ec.nombre AS estado,
-                    v.id_metodo_pago,
-                    mp.nombre AS metodo_pago,
-                    v.costo_total,
-                    v.mp_preference_id,
-                    v.mp_payment_id,
-                    v.mp_status,
-                    v.mp_fecha_pago,
-                    COALESCE(v.origen_creacion, 'panel_admin') AS origen_creacion,
-                    v.id_usuario_creador,
-                    v.observaciones,
-                    v.motivo_cancelacion
-                FROM tb_ventas v
-                JOIN tb_usuario u ON u.id_usuario = v.id_usuario
-                JOIN tb_roles r ON r.id_rol = u.id_rol
-                JOIN tb_metodo_pago mp ON mp.id_metodo_pago = v.id_metodo_pago
-                JOIN tb_estado_comp ec ON ec.id_estado_comp = v.id_estado_comp
-                WHERE v.id_venta = ANY(%s);
-                """,
-                (ids_unicos,),
-            )
-            cabeceras_rows = cursor.fetchall()
-            cursor.execute("RELEASE SAVEPOINT sp_cab_ext;")
-        except psycopg.errors.UndefinedColumn:
-            cursor.execute("ROLLBACK TO SAVEPOINT sp_cab_ext;")
-            cursor.execute(
-                """
-                SELECT
-                    v.id_venta,
-                    v.id_usuario,
-                    concat_ws(' ', u.nombres, u.apellidos) AS cliente,
-                    u.correo,
-                    r.nombre AS rol_usuario,
-                    v.fecha,
-                    v.fecha_entrega,
-                    v.foto_comprobante,
-                    v.id_estado_comp,
-                    ec.nombre AS estado,
-                    v.id_metodo_pago,
-                    mp.nombre AS metodo_pago,
-                    v.costo_total
-                FROM tb_ventas v
-                JOIN tb_usuario u ON u.id_usuario = v.id_usuario
-                JOIN tb_roles r ON r.id_rol = u.id_rol
-                JOIN tb_metodo_pago mp ON mp.id_metodo_pago = v.id_metodo_pago
-                JOIN tb_estado_comp ec ON ec.id_estado_comp = v.id_estado_comp
-                WHERE v.id_venta = ANY(%s);
-                """,
-                (ids_unicos,),
-            )
-            cabeceras_rows = cursor.fetchall()
+        # 1. Cabeceras + cliente + empleado + método de pago + estado + MP + auditoría (1 sola consulta)
+        cursor.execute(
+            """
+            SELECT
+                v.id_venta,
+                v.id_cliente,
+                c.id_usuario AS id_usuario_cliente,
+                BTRIM(concat_ws(' ', c.nombres, c.apellidos)) AS cliente,
+                COALESCE(uc.correo, c.correo_contacto, '') AS correo,
+                c.documento AS documento_cliente,
+                c.telefono AS telefono_cliente,
+                c.es_cliente_general,
+                c.origen AS origen_cliente,
+                v.id_empleado,
+                CASE
+                    WHEN emp.id_empleado IS NULL THEN NULL
+                    ELSE BTRIM(concat_ws(' ', emp.nombres, emp.apellidos))
+                END AS empleado_nombre,
+                emp.cargo AS empleado_cargo,
+                v.fecha,
+                v.fecha_entrega,
+                v.foto_comprobante,
+                v.id_estado_comp,
+                ec.nombre AS estado,
+                v.id_metodo_pago,
+                mp.nombre AS metodo_pago,
+                v.costo_total,
+                v.mp_preference_id,
+                v.mp_payment_id,
+                v.mp_status,
+                v.mp_fecha_pago,
+                COALESCE(v.origen_creacion, 'panel_admin') AS origen_creacion,
+                v.observaciones,
+                v.motivo_cancelacion
+            FROM tb_ventas v
+            JOIN tb_cliente c ON c.id_cliente = v.id_cliente
+            LEFT JOIN tb_usuario uc ON uc.id_usuario = c.id_usuario
+            LEFT JOIN tb_empleado emp ON emp.id_empleado = v.id_empleado
+            JOIN tb_metodo_pago mp ON mp.id_metodo_pago = v.id_metodo_pago
+            JOIN tb_estado_comp ec ON ec.id_estado_comp = v.id_estado_comp
+            WHERE v.id_venta = ANY(%s);
+            """,
+            (ids_unicos,),
+        )
+        cabeceras_rows = cursor.fetchall()
 
         cab_por_id = {int(r["id_venta"]): r for r in cabeceras_rows}
         if not cab_por_id:
@@ -507,8 +486,19 @@ class VentaPostgresRepository:
             fecha_val = self._parsear_fecha(cab.get("fecha"), hoy_colombia()) or hoy_colombia()
             fecha_entrega_val = self._parsear_fecha(cab.get("fecha_entrega"), None)
             estado_nom = (cab.get("estado") or "Pendiente").strip()
-            rol_usuario = (cab.get("rol_usuario") or "Cliente").strip()
+            es_general = bool(cab.get("es_cliente_general"))
+            rol_usuario = "Mostrador" if es_general else (cab.get("origen_cliente") or "Cliente")
             origen_creacion = (cab.get("origen_creacion") or ORIGEN_PANEL_ADMIN).strip()
+            id_empleado_val = int(cab["id_empleado"]) if cab.get("id_empleado") is not None else None
+            empleado_obj = (
+                {
+                    "id": id_empleado_val,
+                    "nombre": (cab.get("empleado_nombre") or "").strip() or f"Empleado #{id_empleado_val}",
+                    "cargo": cab.get("empleado_cargo"),
+                }
+                if id_empleado_val is not None
+                else None
+            )
 
             items_armados = []
             for d in detalles_por_venta.get(int(vid), []):
@@ -551,19 +541,25 @@ class VentaPostgresRepository:
                 "id": int(vid),
                 "codigo": f"{int(vid):03d}",
                 "cliente": {
-                    "id": int(cab.get("id_usuario") or 1),
+                    "id": int(cab.get("id_cliente") or 1),
+                    "id_usuario": (
+                        int(cab["id_usuario_cliente"])
+                        if cab.get("id_usuario_cliente") is not None
+                        else None
+                    ),
                     "nombre": (cab.get("cliente") or "").strip() or "Cliente",
-                    "email": cab.get("correo") or "cliente@empresa.com",
+                    "email": (cab.get("correo") or "").strip(),
+                    "documento": cab.get("documento_cliente"),
+                    "telefono": cab.get("telefono_cliente"),
+                    "es_cliente_general": es_general,
                     "rol": rol_usuario,
                 },
+                "id_empleado": id_empleado_val,
+                "empleado": empleado_obj,
                 "rol_usuario": rol_usuario,
                 "creado_por_admin": normalizar_nombre(origen_creacion) == ORIGEN_PANEL_ADMIN,
                 "origen_creacion": origen_creacion,
-                "id_usuario_creador": (
-                    int(cab["id_usuario_creador"])
-                    if cab.get("id_usuario_creador") is not None
-                    else None
-                ),
+                "id_usuario_creador": None,
                 "observaciones": cab.get("observaciones"),
                 "motivo_cancelacion": cab.get("motivo_cancelacion"),
                 "tiene_devoluciones": int(vid) in ventas_con_dev,
@@ -676,11 +672,11 @@ class VentaPostgresRepository:
         buscar_param = filtros.search.strip() if filtros.search else None
 
         cursor.execute(
-            "SELECT * FROM sp_listar_ventas(NULL, %s, NULL, NULL, NULL, NULL);",
-            (id_estado_comp,),
+            "SELECT * FROM sp_listar_ventas(%s, %s, NULL, NULL, NULL, NULL);",
+            (filtros.id_cliente, id_estado_comp),
         )
         todas_filas = cursor.fetchall()
-        todas_filas.sort(key=lambda r: r["id_venta"])
+        todas_filas.sort(key=lambda r: r["id_venta"], reverse=True)
 
         # Filtro de método de pago
         if filtros.metodo_pago and filtros.metodo_pago.strip():
@@ -706,76 +702,49 @@ class VentaPostgresRepository:
 
         if buscar_param and todas_filas:
             ids_candidatos = [int(r["id_venta"]) for r in todas_filas]
-            cursor.execute("SAVEPOINT sp_search_ext;")
-            try:
-                cursor.execute(
-                    """
-                    SELECT
-                        v.id_venta,
-                        u.correo,
-                        u.numerodoc,
-                        u.telefono,
-                        u.direccion,
-                        r.nombre AS rol_usuario,
-                        mp.nro_cuenta,
-                        v.observaciones,
-                        v.motivo_cancelacion,
-                        v.origen_creacion,
-                        v.mp_payment_id,
-                        v.mp_preference_id,
-                        v.mp_status,
-                        COALESCE(STRING_AGG(DISTINCT p.nombre, ' '), '') AS productos_txt,
-                        COALESCE(STRING_AGG(DISTINCT c.nombre, ' '), '') AS colores_txt,
-                        COALESCE(STRING_AGG(DISTINCT t.nombre, ' '), '') AS tallas_txt
-                    FROM tb_ventas v
-                    JOIN tb_usuario u ON u.id_usuario = v.id_usuario
-                    JOIN tb_roles r ON r.id_rol = u.id_rol
-                    LEFT JOIN tb_metodo_pago mp ON mp.id_metodo_pago = v.id_metodo_pago
-                    LEFT JOIN tb_det_ventas dv ON dv.id_ventas = v.id_venta
-                    LEFT JOIN tb_producto_variante pv ON pv.id_producto_vari = dv.id_producto_vari
-                    LEFT JOIN tb_productos p ON p.id_producto = pv.id_producto
-                    LEFT JOIN tb_colores c ON c.id_color = pv.id_color
-                    LEFT JOIN tb_tallas t ON t.id_talla = pv.id_talla
-                    WHERE v.id_venta = ANY(%s)
-                    GROUP BY
-                        v.id_venta, u.correo, u.numerodoc, u.telefono, u.direccion,
-                        r.nombre, mp.nro_cuenta, v.observaciones, v.motivo_cancelacion,
-                        v.origen_creacion, v.mp_payment_id, v.mp_preference_id, v.mp_status;
-                    """,
-                    (ids_candidatos,),
-                )
-                extras = {int(row["id_venta"]): row for row in cursor.fetchall()}
-                cursor.execute("RELEASE SAVEPOINT sp_search_ext;")
-            except psycopg.errors.UndefinedColumn:
-                cursor.execute("ROLLBACK TO SAVEPOINT sp_search_ext;")
-                cursor.execute(
-                    """
-                    SELECT
-                        v.id_venta,
-                        u.correo,
-                        u.numerodoc,
-                        u.telefono,
-                        u.direccion,
-                        r.nombre AS rol_usuario,
-                        mp.nro_cuenta,
-                        COALESCE(STRING_AGG(DISTINCT p.nombre, ' '), '') AS productos_txt,
-                        COALESCE(STRING_AGG(DISTINCT c.nombre, ' '), '') AS colores_txt,
-                        COALESCE(STRING_AGG(DISTINCT t.nombre, ' '), '') AS tallas_txt
-                    FROM tb_ventas v
-                    JOIN tb_usuario u ON u.id_usuario = v.id_usuario
-                    JOIN tb_roles r ON r.id_rol = u.id_rol
-                    LEFT JOIN tb_metodo_pago mp ON mp.id_metodo_pago = v.id_metodo_pago
-                    LEFT JOIN tb_det_ventas dv ON dv.id_ventas = v.id_venta
-                    LEFT JOIN tb_producto_variante pv ON pv.id_producto_vari = dv.id_producto_vari
-                    LEFT JOIN tb_productos p ON p.id_producto = pv.id_producto
-                    LEFT JOIN tb_colores c ON c.id_color = pv.id_color
-                    LEFT JOIN tb_tallas t ON t.id_talla = pv.id_talla
-                    WHERE v.id_venta = ANY(%s)
-                    GROUP BY v.id_venta, u.correo, u.numerodoc, u.telefono, u.direccion, r.nombre, mp.nro_cuenta;
-                    """,
-                    (ids_candidatos,),
-                )
-                extras = {int(row["id_venta"]): row for row in cursor.fetchall()}
+            cursor.execute(
+                """
+                SELECT
+                    v.id_venta,
+                    COALESCE(uc.correo, c.correo_contacto, '') AS correo,
+                    c.documento AS numerodoc,
+                    c.telefono,
+                    c.direccion,
+                    c.origen AS rol_usuario,
+                    CASE
+                        WHEN emp.id_empleado IS NULL THEN ''
+                        ELSE BTRIM(concat_ws(' ', emp.nombres, emp.apellidos))
+                    END AS empleado_nombre,
+                    mp.nro_cuenta,
+                    v.observaciones,
+                    v.motivo_cancelacion,
+                    v.origen_creacion,
+                    v.mp_payment_id,
+                    v.mp_preference_id,
+                    v.mp_status,
+                    COALESCE(STRING_AGG(DISTINCT p.nombre, ' '), '') AS productos_txt,
+                    COALESCE(STRING_AGG(DISTINCT col.nombre, ' '), '') AS colores_txt,
+                    COALESCE(STRING_AGG(DISTINCT t.nombre, ' '), '') AS tallas_txt
+                FROM tb_ventas v
+                JOIN tb_cliente c ON c.id_cliente = v.id_cliente
+                LEFT JOIN tb_usuario uc ON uc.id_usuario = c.id_usuario
+                LEFT JOIN tb_empleado emp ON emp.id_empleado = v.id_empleado
+                LEFT JOIN tb_metodo_pago mp ON mp.id_metodo_pago = v.id_metodo_pago
+                LEFT JOIN tb_det_ventas dv ON dv.id_ventas = v.id_venta
+                LEFT JOIN tb_producto_variante pv ON pv.id_producto_vari = dv.id_producto_vari
+                LEFT JOIN tb_productos p ON p.id_producto = pv.id_producto
+                LEFT JOIN tb_colores col ON col.id_color = pv.id_color
+                LEFT JOIN tb_tallas t ON t.id_talla = pv.id_talla
+                WHERE v.id_venta = ANY(%s)
+                GROUP BY
+                    v.id_venta, uc.correo, c.correo_contacto, c.documento, c.telefono, c.direccion,
+                    c.origen, emp.id_empleado, emp.nombres, emp.apellidos,
+                    mp.nro_cuenta, v.observaciones, v.motivo_cancelacion,
+                    v.origen_creacion, v.mp_payment_id, v.mp_preference_id, v.mp_status;
+                """,
+                (ids_candidatos,),
+            )
+            extras = {int(row["id_venta"]): row for row in cursor.fetchall()}
 
             q_norm = self._normalizar_texto(buscar_param)
             raw_tokens = re.split(r"(?:[\s\u00a0·|;]+|,(?=\s))", q_norm)
@@ -819,6 +788,7 @@ class VentaPostgresRepository:
                     f"vt-{codigo}",
                     f"vt-{vid}",
                     str(row.get("cliente") or ""),
+                    str(ext.get("empleado_nombre") or ""),
                     str(ext.get("correo") or ""),
                     doc_val,
                     doc_dig,
@@ -1096,72 +1066,55 @@ class VentaPostgresRepository:
         """Registra una venta desde el panel utilizando sp_registrar_venta + metadatos de origen y auditoría."""
         with self._get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
-                # 1. Determinar el cliente / id_usuario y validar que esté Activo
-                id_usuario = None
+                # 1. Determinar el cliente (tb_cliente.id_cliente) y validar que esté Activo
+                id_cliente = None
                 if "cliente_id" in datos and datos["cliente_id"]:
-                    id_usuario = datos["cliente_id"]
+                    id_cliente = datos["cliente_id"]
                 elif "clienteId" in datos and datos["clienteId"]:
-                    id_usuario = datos["clienteId"]
+                    id_cliente = datos["clienteId"]
                 elif "cliente" in datos and isinstance(datos["cliente"], dict) and datos["cliente"].get("id"):
-                    id_usuario = datos["cliente"]["id"]
+                    id_cliente = datos["cliente"]["id"]
                 elif hasattr(datos.get("cliente"), "id"):
-                    id_usuario = getattr(datos.get("cliente"), "id")
+                    id_cliente = getattr(datos.get("cliente"), "id")
 
-                if id_usuario is not None:
+                if id_cliente is not None:
                     cursor.execute(
                         """
-                        SELECT
-                            u.id_usuario,
-                            u.estado,
-                            u.correo,
-                            r.nombre AS rol_nombre,
-                            r.estado AS rol_estado
-                        FROM tb_usuario u
-                        JOIN tb_roles r ON r.id_rol = u.id_rol
-                        WHERE u.id_usuario = %s;
+                        SELECT id_cliente, estado, es_cliente_general
+                        FROM public.tb_cliente
+                        WHERE id_cliente = %s;
                         """,
-                        (int(id_usuario),),
+                        (int(id_cliente),),
                     )
-                    fila_usr = cursor.fetchone()
-                    if not fila_usr:
+                    fila_cli = cursor.fetchone()
+                    if not fila_cli:
                         raise ValueError("El cliente seleccionado no existe en la base de datos.")
-                    es_cliente_general = (
-                        str(fila_usr.get("correo") or "").strip().lower()
-                        == CORREO_CLIENTE_GENERAL
-                    )
-                    es_rol_cliente = (
-                        normalizar_nombre(fila_usr.get("rol_nombre")) == "cliente"
-                        and bool(fila_usr.get("rol_estado"))
-                    )
-                    estado_usr = normalizar_nombre(fila_usr.get("estado"))
-
-                    if es_cliente_general:
-                        if estado_usr == "inactivo":
-                            raise ValueError("El usuario Cliente General se encuentra inactivo.")
-                    else:
-                        if origen_creacion == ORIGEN_PANEL_ADMIN and not es_rol_cliente:
-                            raise ValueError(
-                                "Solo se pueden registrar ventas para usuarios con rol Cliente o para Cliente General."
-                            )
-                        if estado_usr != "activo":
-                            raise ValueError(
-                                "El cliente seleccionado debe estar en estado Activo para registrar una venta."
-                            )
-                    id_usuario = int(fila_usr["id_usuario"])
+                    if normalizar_nombre(fila_cli.get("estado")) != "activo":
+                        raise ValueError(
+                            "El cliente seleccionado debe estar en estado Activo para registrar una venta."
+                        )
+                    id_cliente = int(fila_cli["id_cliente"])
                 else:
-                    cursor.execute(
-                        """
-                        SELECT id_usuario, estado, correo
-                        FROM tb_usuario
-                        WHERE LOWER(BTRIM(correo)) = %s
-                        LIMIT 1;
-                        """,
-                        (CORREO_CLIENTE_GENERAL,),
-                    )
+                    cursor.execute("SELECT public.sp_obtener_cliente_general() AS id_cliente;")
                     fila_gen = cursor.fetchone()
-                    if not fila_gen or normalizar_nombre(fila_gen.get("estado")) == "inactivo":
+                    if not fila_gen or fila_gen.get("id_cliente") is None:
                         raise ValueError("Debes seleccionar un cliente válido para registrar la venta.")
-                    id_usuario = int(fila_gen["id_usuario"])
+                    id_cliente = int(fila_gen["id_cliente"])
+
+                # 1b. Determinar el empleado que registra (solo ventas desde panel administrativo)
+                id_empleado = None
+                if origen_creacion == ORIGEN_PANEL_ADMIN and usuario_actual:
+                    emp_raw = usuario_actual.get("id_empleado")
+                    if emp_raw is not None:
+                        id_empleado = int(emp_raw)
+                    elif usuario_actual.get("id") is not None:
+                        cursor.execute(
+                            "SELECT id_empleado FROM public.tb_empleado WHERE id_usuario = %s AND LOWER(BTRIM(estado)) = 'activo' LIMIT 1;",
+                            (int(usuario_actual["id"]),),
+                        )
+                        f_emp = cursor.fetchone()
+                        if f_emp:
+                            id_empleado = int(f_emp["id_empleado"])
 
                 # 2. Resolver método de pago (solo Efectivo o Mercado Pago activos, por nombre normalizado)
                 id_mp_in = datos.get("id_metodo_pago") or datos.get("idMetodoPago")
@@ -1192,46 +1145,36 @@ class VentaPostgresRepository:
                 )
 
                 obs_limpia = str(datos.get("observaciones") or "").strip() or None
-                id_creador = (
-                    int(usuario_actual["id"])
-                    if usuario_actual and usuario_actual.get("id") is not None
-                    else None
-                )
 
                 # 5. Invocar sp_registrar_venta + registrar origen, observaciones y auditoría en la misma transacción
                 try:
                     cursor.execute(
                         """
-                        SELECT sp_registrar_venta(
-                            %s, %s, %s, %s, %s, %s::json
+                        SELECT public.sp_registrar_venta(
+                            %s, %s, %s, %s, %s, %s::json, %s
                         );
                         """,
                         (
-                            id_usuario,
+                            id_cliente,
                             int(id_metodo_pago),
                             None,
                             None,
                             int(id_estado_comp),
                             detalles_json_str,
+                            id_empleado,
                         ),
                     )
                     nuevo_id_venta = int(cursor.fetchone()["sp_registrar_venta"])
 
-                    cursor.execute("SAVEPOINT sp_meta_creacion;")
-                    try:
-                        cursor.execute(
-                            """
-                            UPDATE public.tb_ventas
-                               SET origen_creacion = %s,
-                                   id_usuario_creador = %s,
-                                   observaciones = %s
-                             WHERE id_venta = %s;
-                            """,
-                            (origen_creacion, id_creador, obs_limpia, nuevo_id_venta),
-                        )
-                        cursor.execute("RELEASE SAVEPOINT sp_meta_creacion;")
-                    except psycopg.errors.UndefinedColumn:
-                        cursor.execute("ROLLBACK TO SAVEPOINT sp_meta_creacion;")
+                    cursor.execute(
+                        """
+                        UPDATE public.tb_ventas
+                           SET origen_creacion = %s,
+                               observaciones = %s
+                         WHERE id_venta = %s;
+                        """,
+                        (origen_creacion, obs_limpia, nuevo_id_venta),
+                    )
 
                     total_und = sum(detalles_agrupados.values())
                     etiqueta_origen = (
@@ -1572,62 +1515,122 @@ class VentaPostgresRepository:
         except VentaConflictoError as err:
             raise VentaCancelacionNoPermitidaError(str(err)) from err
 
+    def obtener_id_cliente_de_usuario(self, id_usuario: int) -> int | None:
+        """Retorna el id_cliente asociado a una cuenta de usuario, si existe."""
+        with self._get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    "SELECT id_cliente FROM public.tb_cliente WHERE id_usuario = %s LIMIT 1;",
+                    (int(id_usuario),),
+                )
+                fila = cursor.fetchone()
+                return int(fila["id_cliente"]) if fila else None
+
+    def crear_cliente_rapido(self, datos: dict[str, Any]) -> dict[str, Any]:
+        """Registra un cliente rápido de tienda física sin cuenta usando sp_crear_cliente."""
+        nombres = str(datos.get("nombres") or "").strip()
+        apellidos = str(datos.get("apellidos") or "").strip()
+        documento = str(datos.get("documento") or "").strip() or None
+        telefono = str(datos.get("telefono") or "").strip() or None
+        correo = str(datos.get("correo") or "").strip() or None
+        tipo_doc = datos.get("tipo_doc")
+
+        if not nombres:
+            raise ValueError("El nombre del cliente es obligatorio.")
+
+        with self._get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                if tipo_doc is None and documento:
+                    cursor.execute(
+                        "SELECT id_tipodoc FROM public.tb_tipodoc WHERE UPPER(sigla) = 'CC' ORDER BY id_tipodoc LIMIT 1;"
+                    )
+                    f_td = cursor.fetchone()
+                    if f_td:
+                        tipo_doc = int(f_td["id_tipodoc"])
+
+                try:
+                    cursor.execute(
+                        """
+                        SELECT public.sp_crear_cliente(
+                            %s::VARCHAR,
+                            %s::VARCHAR,
+                            %s::INT,
+                            %s::VARCHAR,
+                            %s::VARCHAR,
+                            %s::VARCHAR,
+                            %s::VARCHAR,
+                            %s::VARCHAR
+                        ) AS id_cliente;
+                        """,
+                        (
+                            nombres,
+                            apellidos,
+                            tipo_doc,
+                            documento,
+                            telefono,
+                            correo,
+                            None,
+                            None,
+                        ),
+                    )
+                    id_cli = int(cursor.fetchone()["id_cliente"])
+                    cursor.execute(
+                        """
+                        SELECT
+                            c.id_cliente AS id,
+                            BTRIM(concat_ws(' ', c.nombres, c.apellidos)) AS nombre,
+                            COALESCE(c.correo_contacto, '') AS email,
+                            c.documento,
+                            c.telefono,
+                            c.origen,
+                            (c.id_usuario IS NOT NULL) AS tiene_cuenta,
+                            c.es_cliente_general
+                        FROM public.tb_cliente c
+                        WHERE c.id_cliente = %s;
+                        """,
+                        (id_cli,),
+                    )
+                    fila = cursor.fetchone()
+                    conn.commit()
+                except psycopg.Error as err:
+                    conn.rollback()
+                    msg = self._extraer_mensaje_pg(err, "No fue posible registrar el cliente.")
+                    if err.sqlstate == "23505":
+                        raise VentaConflictoError(msg) from err
+                    raise ValueError(msg) from err
+
+        return {
+            "id": int(fila["id"]),
+            "nombre": fila["nombre"],
+            "email": fila["email"] or "",
+            "documento": fila.get("documento"),
+            "telefono": fila.get("telefono"),
+            "origen": fila.get("origen") or "Tienda física",
+            "tiene_cuenta": bool(fila.get("tiene_cuenta")),
+            "rol": fila.get("origen") or "Tienda física",
+            "es_cliente_general": bool(fila.get("es_cliente_general")),
+        }
+
     def obtener_auxiliares(self) -> dict[str, Any]:
         """Obtiene listas maestras para Ventas + bandera mp_sandbox real del entorno del backend."""
         with self._get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
-                cursor.execute("SAVEPOINT sp_clientes_venta;")
-                try:
-                    cursor.execute(
-                        """
-                        SELECT
-                            id,
-                            nombre,
-                            email,
-                            documento,
-                            telefono,
-                            rol,
-                            es_cliente_general
-                        FROM public.sp_listar_clientes_venta();
-                        """
-                    )
-                    clientes = cursor.fetchall()
-                    cursor.execute("RELEASE SAVEPOINT sp_clientes_venta;")
-                except psycopg.errors.UndefinedFunction:
-                    cursor.execute("ROLLBACK TO SAVEPOINT sp_clientes_venta;")
-                    cursor.execute(
-                        """
-                        SELECT
-                            u.id_usuario AS id,
-                            BTRIM(concat_ws(' ', u.nombres, u.apellidos)) AS nombre,
-                            u.correo AS email,
-                            u.numerodoc AS documento,
-                            u.telefono,
-                            r.nombre AS rol,
-                            (LOWER(BTRIM(u.correo)) = %s) AS es_cliente_general
-                        FROM public.tb_usuario u
-                        JOIN public.tb_roles r ON r.id_rol = u.id_rol
-                        WHERE (
-                            LOWER(BTRIM(r.nombre)) = 'cliente'
-                            AND r.estado = TRUE
-                            AND LOWER(BTRIM(u.estado)) = 'activo'
-                        )
-                        OR (
-                            LOWER(BTRIM(u.correo)) = %s
-                            AND LOWER(BTRIM(u.estado)) <> 'inactivo'
-                        )
-                        ORDER BY
-                            (LOWER(BTRIM(u.correo)) = %s) DESC,
-                            u.nombres ASC,
-                            u.apellidos ASC;
-                        """,
-                        (
-                            CORREO_CLIENTE_GENERAL,
-                            CORREO_CLIENTE_GENERAL,
-                            CORREO_CLIENTE_GENERAL,
-                        ),
-                    )
-                    clientes = cursor.fetchall()
+                cursor.execute(
+                    """
+                    SELECT
+                        id,
+                        nombre,
+                        COALESCE(email, '') AS email,
+                        documento,
+                        telefono,
+                        origen,
+                        tiene_cuenta,
+                        origen AS rol,
+                        es_cliente_general
+                    FROM public.sp_listar_clientes_venta();
+                    """
+                )
+                clientes = cursor.fetchall()
 
                 cursor.execute(
                     """

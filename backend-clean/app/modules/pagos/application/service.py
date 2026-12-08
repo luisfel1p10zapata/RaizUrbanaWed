@@ -93,10 +93,24 @@ class MercadoPagoService:
         if "ventas" in permisos or "acceso total" in permisos:
             return True
         cliente_venta = venta.get("cliente") or {}
-        id_dueno = cliente_venta.get("id")
-        id_sesion = usuario_actual.get("id")
+        id_usuario_dueno = cliente_venta.get("id_usuario")
+        id_cliente_venta = cliente_venta.get("id")
+        id_usuario_sesion = usuario_actual.get("id")
+        id_cliente_sesion = usuario_actual.get("id_cliente")
         try:
-            return id_dueno is not None and id_sesion is not None and int(id_dueno) == int(id_sesion)
+            if (
+                id_usuario_dueno is not None
+                and id_usuario_sesion is not None
+                and int(id_usuario_dueno) == int(id_usuario_sesion)
+            ):
+                return True
+            if (
+                id_cliente_venta is not None
+                and id_cliente_sesion is not None
+                and int(id_cliente_venta) == int(id_cliente_sesion)
+            ):
+                return True
+            return False
         except (TypeError, ValueError):
             return False
 

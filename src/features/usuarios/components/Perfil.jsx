@@ -13,8 +13,10 @@ import {
   LogOut,
   Mail,
   MapPin,
+  Package,
   Phone,
   ShieldCheck,
+  ShoppingBag,
   User,
   UserCheck,
   X,
@@ -29,6 +31,8 @@ import {
   esUsuarioAdministrativo,
   obtenerPerfil,
 } from '../services/authService';
+import { obtenerMisPedidos } from '../../ventas/services/ventasService';
+import { formatoMoneda } from '../../../data/dataVentas';
 
 import './perfil.css';
 
@@ -94,6 +98,8 @@ export default function Perfil() {
 
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
+  const [pedidos, setPedidos] = useState([]);
+  const [cargandoPedidos, setCargandoPedidos] = useState(true);
 
   useEffect(() => {
     let activo = true;
@@ -123,6 +129,21 @@ export default function Perfil() {
       .finally(() => {
         if (activo) {
           setCargando(false);
+        }
+      });
+
+    obtenerMisPedidos({ page: 1, pageSize: 10 })
+      .then((res) => {
+        if (!activo) return;
+        setPedidos(Array.isArray(res?.items) ? res.items : []);
+      })
+      .catch(() => {
+        if (!activo) return;
+        setPedidos([]);
+      })
+      .finally(() => {
+        if (activo) {
+          setCargandoPedidos(false);
         }
       });
 
@@ -716,6 +737,84 @@ export default function Perfil() {
                   )
                 )}
               </dl>
+            )}
+          </section>
+
+          {/* Mis pedidos */}
+          <section
+            className="profile-details-card"
+            aria-labelledby="perfil-pedidos-titulo"
+          >
+            <div className="profile-details-header">
+              <div className="profile-details-heading">
+                <span className="profile-card-icon" aria-hidden="true">
+                  <ShoppingBag size={18} />
+                </span>
+
+                <div>
+                  <h2
+                    id="perfil-pedidos-titulo"
+                    className="profile-details-title"
+                  >
+                    Mis pedidos
+                  </h2>
+
+                  <p className="profile-details-desc">
+                    Historial de compras realizadas con tu cuenta en Raíz Urbana.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {cargandoPedidos ? (
+              <div className="profile-orders-empty">
+                <LoaderCircle className="profile-spinner" size={18} aria-hidden="true" />
+                <span>Cargando tus pedidos...</span>
+              </div>
+            ) : pedidos.length === 0 ? (
+              <div className="profile-orders-empty">
+                <Package size={20} aria-hidden="true" />
+                <span>Aún no tienes pedidos registrados con esta cuenta.</span>
+              </div>
+            ) : (
+              <div className="profile-orders-list">
+                {pedidos.map((pedido) => (
+                  <article key={pedido.id} className="profile-order-card">
+                    <div className="profile-order-top">
+                      <div>
+                        <strong className="profile-order-code">
+                          Pedido #{pedido.codigo}
+                        </strong>
+                        <span className="profile-order-date">
+                          {pedido.fecha} · {pedido.metodoPago}
+                        </span>
+                      </div>
+
+                      <div className="profile-order-badges">
+                        <span className={`profile-order-status profile-order-status--${String(pedido.estadoVenta || '').toLowerCase()}`}>
+                          {pedido.estadoVenta}
+                        </span>
+                        <strong className="profile-order-total">
+                          {formatoMoneda(pedido.total)}
+                        </strong>
+                      </div>
+                    </div>
+
+                    {Array.isArray(pedido.items) && pedido.items.length > 0 && (
+                      <ul className="profile-order-items">
+                        {pedido.items.map((it, idx) => (
+                          <li key={it.idDetVenta ?? idx}>
+                            <span>
+                              {it.producto?.nombre} ({it.talla}, {it.color}) × {it.cantidad}
+                            </span>
+                            <strong>{formatoMoneda(it.subtotal)}</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </article>
+                ))}
+              </div>
             )}
           </section>
         </div>

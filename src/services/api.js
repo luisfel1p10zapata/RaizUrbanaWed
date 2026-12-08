@@ -3,14 +3,18 @@
  * Con soporte para variables de entorno (VITE_API_URL) y extracción centralizada de errores
  */
 
+import { obtenerToken } from '../features/usuarios/services/authService';
+
 const BASE_URL =
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) ||
   'http://127.0.0.1:8000/api';
 
 async function request(endpoint, options = {}) {
   const url = `${BASE_URL}${endpoint}`;
+  const token = obtenerToken();
   const headers = {
     'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(options.headers || {}),
   };
 

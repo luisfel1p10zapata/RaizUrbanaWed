@@ -98,6 +98,34 @@ export async function obtenerAuxiliaresVenta() {
 }
 
 /**
+ * Registrar un cliente rápido sin cuenta (tienda física) sin salir del modal de venta.
+ */
+export async function crearClienteRapido({ nombres, apellidos = '', documento = '', telefono = '' }) {
+  return solicitar('/clientes-rapido', {
+    method: 'POST',
+    body: JSON.stringify({
+      nombres: String(nombres || '').trim(),
+      apellidos: String(apellidos || '').trim(),
+      ...(String(documento || '').trim() ? { documento: String(documento).trim() } : {}),
+      ...(String(telefono || '').trim() ? { telefono: String(telefono).trim() } : {}),
+    }),
+  });
+}
+
+/**
+ * Obtener los pedidos del cliente autenticado (filtrados por su id_cliente).
+ */
+export async function obtenerMisPedidos({ page = 1, pageSize = 10, estadoVenta = '' } = {}) {
+  const params = new URLSearchParams();
+  params.append('page', String(page));
+  params.append('pageSize', String(pageSize));
+  if (estadoVenta && estadoVenta !== 'Todos') {
+    params.append('estadoVenta', estadoVenta);
+  }
+  return solicitar(`/mis-pedidos?${params.toString()}`);
+}
+
+/**
  * Obtener el detalle completo de una venta por su ID (con historial real de auditoría).
  */
 export async function obtenerVentaPorId(id) {

@@ -172,6 +172,16 @@ export default function ModalVerDevoluciones({
                       Pago: {venta.metodo_pago || '—'}
                     </span>
                   </div>
+
+                  <div className="dev-view-detail-col">
+                    <span className="dev-view-detail-label">Procesada por</span>
+                    <strong className="dev-view-detail-val">
+                      {currentData.empleado?.nombre || currentData.atendido_por || '—'}
+                    </strong>
+                    <span className="dev-view-subtext">
+                      {currentData.empleado?.cargo || 'Personal de tienda'}
+                    </span>
+                  </div>
                 </div>
               </div>
 

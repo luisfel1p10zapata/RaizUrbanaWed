@@ -60,4 +60,5 @@ class DefinirResolucionRequest(BaseModel):
 
 
 class CompletarDevolucionRequest(BaseModel):
+    id_empleado: int | None = None
     id_usuario: int | None = None

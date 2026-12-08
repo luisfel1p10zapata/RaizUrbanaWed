@@ -56,6 +56,7 @@ class DevolucionRepository:
         fecha_devolucion,
         id_motivo: int,
         reintegra_stock: bool = True,
+        id_empleado: int | None = None,
     ):
         with get_connection() as conn:
             with conn.cursor() as cursor:
@@ -64,6 +65,7 @@ class DevolucionRepository:
                     """
                     CALL sp_insertardevolucion(
                         NULL,
+                        %s,
                         %s,
                         %s,
                         %s,
@@ -79,6 +81,7 @@ class DevolucionRepository:
                         fecha_devolucion,
                         id_motivo,
                         reintegra_stock,
+                        id_empleado,
                     ),
                 )
 
@@ -144,20 +147,21 @@ class DevolucionRepository:
                     return None
 
                 item = registros[0]
-                if item.get("id_usuario"):
+                if item.get("id_cliente"):
                     cursor.execute(
                         """
-                        SELECT u.correo, r.nombre
-                        FROM tb_usuario u
-                        LEFT JOIN tb_roles r ON r.id_rol = u.id_rol
-                        WHERE u.id_usuario = %s
+                        SELECT COALESCE(u.correo, c.correo_contacto, '') AS correo,
+                               c.origen
+                        FROM public.tb_cliente c
+                        LEFT JOIN public.tb_usuario u ON u.id_usuario = c.id_usuario
+                        WHERE c.id_cliente = %s
                         """,
-                        (item["id_usuario"],),
+                        (item["id_cliente"],),
                     )
-                    u_row = cursor.fetchone()
-                    if u_row:
-                        item["cliente_email"] = u_row[0]
-                        item["cliente_rol"] = u_row[1] or "Cliente"
+                    c_row = cursor.fetchone()
+                    if c_row:
+                        item["cliente_email"] = c_row[0] or ""
+                        item["cliente_rol"] = c_row[1] or "Cliente"
 
                 return item
 
@@ -391,9 +395,9 @@ class DevolucionRepository:
                         dv.id_det_venta,
                         v.id_venta,
                         v.fecha AS fecha_venta,
-                        u.id_usuario,
-                        CONCAT_WS(' ', u.nombres, u.apellidos) AS cliente,
-                        u.correo AS cliente_email,
+                        cl.id_cliente,
+                        BTRIM(CONCAT_WS(' ', cl.nombres, cl.apellidos)) AS cliente,
+                        COALESCE(uc.correo, cl.correo_contacto, '') AS cliente_email,
                         pv.id_producto_vari,
                         p.nombre AS producto,
                         c.nombre AS color,
@@ -417,8 +421,11 @@ class DevolucionRepository:
                     INNER JOIN tb_estado_comp ec
                         ON ec.id_estado_comp = v.id_estado_comp
 
-                    INNER JOIN tb_usuario u
-                        ON u.id_usuario = v.id_usuario
+                    INNER JOIN tb_cliente cl
+                        ON cl.id_cliente = v.id_cliente
+
+                    LEFT JOIN tb_usuario uc
+                        ON uc.id_usuario = cl.id_usuario
 
                     INNER JOIN tb_producto_variante pv
                         ON pv.id_producto_vari = dv.id_producto_vari
@@ -692,7 +699,7 @@ class DevolucionRepository:
     def completar_devolucion(
         self,
         id_devolucion: int,
-        id_usuario: int | None = None,
+        id_empleado: int | None = None,
     ):
         with get_connection() as conn:
             with conn.cursor() as cursor:
@@ -705,7 +712,7 @@ class DevolucionRepository:
                     """,
                     (
                         id_devolucion,
-                        id_usuario,
+                        id_empleado,
                     ),
                 )
                 conn.commit()
