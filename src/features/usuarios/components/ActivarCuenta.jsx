@@ -1,7 +1,10 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, CheckCircle2, XCircle, AlertCircle, Lock, ShieldCheck } from "lucide-react";
-import { validarTokenActivacion, activarUsuarioConToken } from "../services/usuariosService";
+import {
+  validarTokenActivacionCuenta,
+  activarCuentaConToken,
+} from "../services/authService";
 import "../styles/Usuarios.css";
 import "../styles/ModalsUsuarios.css";
 
@@ -10,9 +13,11 @@ export default function ActivarCuenta() {
   const navigate = useNavigate();
   const token = searchParams.get("token") || "";
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(token));
   const [tokenInfo, setTokenInfo] = useState(null);
-  const [errorToken, setErrorToken] = useState("");
+  const [errorToken, setErrorToken] = useState(
+    token ? "" : "No se proporcionó ningún token de activación en el enlace."
+  );
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -24,14 +29,12 @@ export default function ActivarCuenta() {
 
   useEffect(() => {
     if (!token) {
-      setLoading(false);
-      setErrorToken("No se proporcionó ningún token de activación en el enlace.");
       return;
     }
 
     async function validar() {
       try {
-        const res = await validarTokenActivacion(token);
+        const res = await validarTokenActivacionCuenta(token);
         if (res && res.valido) {
           setTokenInfo(res);
         } else {
@@ -53,11 +56,17 @@ export default function ActivarCuenta() {
     upper: /[A-Z]/.test(password),
     lower: /[a-z]/.test(password),
     number: /\d/.test(password),
+    special: /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/.test(password),
     match: password.length > 0 && password === confirmPassword,
   };
 
   const isFormValid =
-    rules.length && rules.upper && rules.lower && rules.number && rules.match;
+    rules.length &&
+    rules.upper &&
+    rules.lower &&
+    rules.number &&
+    rules.special &&
+    rules.match;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -67,7 +76,7 @@ export default function ActivarCuenta() {
     setSubmitError("");
 
     try {
-      await activarUsuarioConToken(token, password);
+      await activarCuentaConToken(token, password);
       setSuccess(true);
     } catch (err) {
       setSubmitError(err.message || "No se pudo activar la cuenta. Intenta de nuevo.");
@@ -146,7 +155,7 @@ export default function ActivarCuenta() {
               ¡Cuenta activada con éxito!
             </h3>
             <p style={{ fontSize: "13.5px", color: "var(--muted-text)", marginBottom: "24px" }}>
-              Tu contraseña ha sido guardada de forma segura en PostgreSQL. Ya puedes iniciar sesión con tu correo electrónico y tu nueva clave.
+              Tu contraseña se guardó correctamente. Ya puedes iniciar sesión con tu correo electrónico y tu nueva clave.
             </p>
             <button
               type="button"
@@ -264,6 +273,10 @@ export default function ActivarCuenta() {
               <div className={`ru-pwd-rule ${rules.number ? "valid" : ""}`}>
                 {rules.number ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
                 <span>Al menos un número (0-9)</span>
+              </div>
+              <div className={`ru-pwd-rule ${rules.special ? "valid" : ""}`}>
+                {rules.special ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+                <span>Al menos un carácter especial (p. ej. @, #, !, $)</span>
               </div>
               <div className={`ru-pwd-rule ${rules.match ? "valid" : ""}`}>
                 {rules.match ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}

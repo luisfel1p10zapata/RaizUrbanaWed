@@ -44,6 +44,7 @@ export default function ModalCambiarEstadoProduccion({
 
   useEffect(() => {
     if (isOpen && opcionesPermitidas.length > 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- preselecciona el estado al abrir el modal
       setSelectedStatus(opcionesPermitidas[0].id_estado_orden);
     } else {
       setSelectedStatus('');

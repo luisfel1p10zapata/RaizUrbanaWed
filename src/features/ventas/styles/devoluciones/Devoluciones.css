@@ -97,9 +97,9 @@
 }
 
 /* ==================================================================
-   2. CONTENCIÓN 100dvh SIN SCROLL (ESCRITORIO / PORTÁTILES)
+   2. CONTENCIÓN 100dvh SIN SCROLL (ESCRITORIO >= 1025px y >= 620px)
    ================================================================== */
-@media (min-width: 769px) and (min-height: 520px) {
+@media (min-width: 1025px) and (min-height: 620px) {
   html:has(.ru-devoluciones-root),
   body:has(.ru-devoluciones-root),
   #root:has(.ru-devoluciones-root),
@@ -640,8 +640,9 @@
   .ru-devoluciones-root .produccion-table-card button.produccion-pagination-button { min-width: 28px; height: 28px; font-size: 12.5px; }
 }
 
-@media (max-height: 519px) {
+@media (max-height: 619px) {
   .ru-devoluciones-root .produccion-table-wrapper {
+    overflow-x: auto;
     overflow-y: auto;
   }
 }
@@ -671,15 +672,24 @@
   .ru-devoluciones-root .ru-dev-col-acciones { width: 190px; }
 }
 
-/* <= 1024px: ocultar Código Venta (mostrar inline) -> 4 columnas esenciales */
+/* <= 1024px: ocultar Código Venta (mostrar inline) + scroll horizontal seguro */
 @media (max-width: 1024px) and (min-width: 769px) {
+  .ru-devoluciones-root .produccion-table-card .produccion-table-wrapper {
+    overflow-x: auto !important;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ru-devoluciones-root .produccion-table-card .produccion-table {
+    min-width: 640px;
+    table-layout: auto;
+  }
   .ru-devoluciones-root .ru-dev-col-codigo {
     display: none !important;
   }
   .ru-devoluciones-root .ru-v-inline-code {
     display: inline;
   }
-  .ru-devoluciones-root .ru-dev-col-cliente  { padding-left: 16px !important; }
+  .ru-devoluciones-root .ru-dev-col-cliente  { padding-left: 16px !important; min-width: 185px; }
   .ru-devoluciones-root .ru-dev-col-estado   { width: 140px; }
   .ru-devoluciones-root .ru-dev-col-acciones { width: 185px; }
 }

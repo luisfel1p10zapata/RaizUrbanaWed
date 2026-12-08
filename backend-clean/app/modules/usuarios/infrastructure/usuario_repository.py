@@ -278,14 +278,15 @@ class UsuarioPostgresRepository:
         with self._get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
                 id_rol = None
-                if filtros.rol:
+                if filtros.rol and filtros.rol.strip():
                     cursor.execute(
-                        "SELECT id_rol FROM tb_roles WHERE LOWER(nombre) = LOWER(%s) LIMIT 1;",
+                        "SELECT id_rol FROM tb_roles WHERE LOWER(BTRIM(nombre)) = LOWER(BTRIM(%s)) LIMIT 1;",
                         (filtros.rol.strip(),)
                     )
                     r_f = cursor.fetchone()
-                    if r_f:
-                        id_rol = r_f["id_rol"]
+                    if not r_f:
+                        return [], 0
+                    id_rol = r_f["id_rol"]
 
                 estado_param = str(filtros.estado) if filtros.estado else None
                 buscar_param = filtros.search.strip() if filtros.search else None
@@ -388,6 +389,7 @@ class UsuarioPostgresRepository:
                             str(idx),
                             f"#{item['id']}",
                             str(item["id"]),
+                            f"{int(item['id']):03d}",
                             tipo_val,
                             tipo_sigla,
                             td_sigla_bd,

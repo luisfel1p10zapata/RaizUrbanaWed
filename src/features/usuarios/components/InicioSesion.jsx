@@ -17,7 +17,11 @@ import {
 
 import InterruptorTema from '../../../components/ui/InterruptorTema';
 import LogoRaizUrbana from '../../../components/ui/LogoRaizUrbana';
-import { iniciarSesion } from '../services/authService';
+import {
+  esUsuarioAdministrativo,
+  iniciarSesion,
+  tienePermisoUsuario,
+} from '../services/authService';
 import {
   consumirRetornoAuth,
   esRutaCheckout,
@@ -100,13 +104,8 @@ export default function InicioSesion() {
         return;
       }
 
-      const esAdministrativo =
-        usuario.rol === 'Administrador' ||
-        usuario.rol === 'Empleado';
-
-      const tieneDashboard =
-        Array.isArray(usuario.permisos) &&
-        usuario.permisos.includes('Dashboard');
+      const esAdministrativo = esUsuarioAdministrativo(usuario);
+      const tieneDashboard = tienePermisoUsuario(usuario, 'Dashboard');
 
       if (esAdministrativo && tieneDashboard) {
         navigate('/dashboard', { replace: true });

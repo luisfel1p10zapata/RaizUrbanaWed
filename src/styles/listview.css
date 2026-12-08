@@ -28,9 +28,11 @@
 
 
 /* ==========================================================================
-   1. CONTENCIÓN 100dvh SIN SCROLL (ESCRITORIO / LAPTOP)
+   1. CONTENCIÓN 100dvh SIN SCROLL (ESCRITORIO / LAPTOP >= 1025px y >= 620px)
+   En pantallas más pequeñas (<= 1024px o alto < 620px) se permite scroll
+   vertical natural para no aplastar KPIs, filtros ni tablas.
    ========================================================================== */
-@media (min-width: 769px) and (min-height: 520px) {
+@media (min-width: 1025px) and (min-height: 620px) {
   html:has(.ru-list-view),
   body:has(.ru-list-view),
   #root:has(.ru-list-view),
@@ -47,7 +49,7 @@
     overflow: hidden !important;
     display: flex;
     flex-direction: column;
-    padding: clamp(14px, 2vh, 24px) clamp(16px, 2.2vw, 32px);
+    padding: clamp(12px, 1.8vh, 22px) clamp(14px, 2vw, 30px);
     box-sizing: border-box;
   }
 
@@ -104,11 +106,12 @@
 
 
 /* ==========================================================================
-   2. SINCRONIZACIÓN CON LA BARRA LATERAL (AdminSidebar)
+   2. SINCRONIZACIÓN CON LA BARRA LATERAL (AdminSidebar: 226px / 72px en <= 1200px)
    ========================================================================== */
-@media (max-width: 1024px) and (min-width: 769px) {
+@media (max-width: 1200px) and (min-width: 769px) {
   .admin-content:has(.ru-list-view) {
     margin-left: 226px !important;
+    padding: 14px 16px 18px;
   }
 
   .admin-layout.sidebar-collapsed .admin-content:has(.ru-list-view) {
@@ -298,7 +301,9 @@
     flex: 0 1 auto;
     min-height: 0;
     width: 100%;
-    overflow: hidden;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
   }
 
   .ru-list-view .produccion-table-card .produccion-table {
@@ -364,6 +369,121 @@
   }
 }
 
+/* Escritorio estándar sin scroll horizontal en la tabla */
+@media (min-width: 1201px) and (min-height: 620px) {
+  .ru-list-view .produccion-table-card .produccion-table-wrapper {
+    overflow: hidden;
+  }
+}
+
+/* Laptop compacta (1025px - 1200px): celdas y KPIs más compactos para evitar colisiones */
+@media (max-width: 1200px) and (min-width: 1025px) {
+  .ru-list-view .ru-kpis-container {
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .ru-list-view .ru-kpis-container .ru-kpi-card {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .ru-list-view .ru-kpi-icon-box {
+    width: 32px;
+    height: 32px;
+  }
+
+  .ru-list-view .ru-kpi-title {
+    font-size: 11px;
+  }
+
+  .ru-list-view .ru-kpi-number {
+    font-size: 15.5px;
+  }
+
+  .ru-list-view .produccion-table-card .produccion-table thead th {
+    padding: 10px 9px;
+    font-size: 10.5px;
+  }
+
+  .ru-list-view .produccion-table-card .produccion-table tbody td {
+    padding: 0 9px;
+    font-size: 12.5px;
+  }
+
+  .ru-list-view .produccion-table-card .produccion-table thead th:first-child,
+  .ru-list-view .produccion-table-card .produccion-table tbody td:first-child {
+    padding-left: 14px;
+    padding-right: 8px;
+  }
+
+  .ru-list-view .produccion-table-card .produccion-table thead th:last-child,
+  .ru-list-view .produccion-table-card .produccion-table tbody td:last-child {
+    padding-right: 14px;
+  }
+}
+
+/* Pantalla pequeña / Tablet horizontal (769px - 1024px):
+   Permite scroll vertical natural y desplazamiento horizontal suave dentro de
+   la tabla para que ninguna columna se aplaste o se corte. */
+@media (max-width: 1024px) and (min-width: 769px) {
+  .admin-content:has(.ru-list-view) {
+    height: auto;
+    max-height: none;
+    min-height: 100dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 14px 16px 24px;
+  }
+
+  .ru-list-view,
+  .ru-list-view .ru-list-page {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ru-list-view .ru-v-table-slot {
+    overflow: visible;
+  }
+
+  .ru-list-view .produccion-table-card {
+    max-height: none;
+  }
+
+  .ru-list-view .produccion-table-card .produccion-table-wrapper {
+    overflow-x: auto !important;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ru-list-view .produccion-table-card .produccion-table {
+    width: 100%;
+    min-width: 760px;
+    table-layout: auto;
+  }
+
+  .ru-list-view .produccion-table-card .produccion-table thead th {
+    padding: 10px 11px;
+    font-size: 10.5px;
+  }
+
+  .ru-list-view .produccion-table-card .produccion-table tbody tr,
+  .ru-list-view .produccion-table-card .produccion-table tbody td {
+    height: 48px;
+  }
+
+  .ru-list-view .produccion-table-card .produccion-table tbody td {
+    padding: 0 11px;
+    font-size: 12.5px;
+  }
+
+  .ru-list-view .produccion-table-card .produccion-pagination {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}
+
 
 /* ==========================================================================
    6. PORTÁTILES DE POCO ALTO (<= 780px de alto)
@@ -412,10 +532,29 @@
   .ru-list-view .produccion-table-card button.produccion-pagination-button { min-width: 28px; height: 28px; font-size: 12.5px; }
 }
 
-/* Ventanas muy bajas: se permite scroll vertical para no cortar contenido */
-@media (max-height: 519px) {
+/* Ventanas bajas (< 620px de alto): se permite scroll vertical para no cortar contenido */
+@media (max-height: 619px) and (min-width: 769px) {
   .admin-content:has(.ru-list-view) {
+    height: auto;
+    max-height: none;
     overflow-y: auto;
+  }
+
+  .ru-list-view,
+  .ru-list-view .ru-list-page,
+  .ru-list-view .ru-v-table-slot {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ru-list-view .produccion-table-card {
+    max-height: none;
+  }
+
+  .ru-list-view .produccion-table-card .produccion-table-wrapper {
+    overflow-x: auto;
+    overflow-y: visible;
   }
 }
 
@@ -514,6 +653,18 @@
   .ru-list-view.ru-root .produccion-table-card .produccion-table tbody td[data-label="Acciones"]::before,
   .ru-list-view.ru-root .produccion-table-card .produccion-table tbody td[data-label="ACCIONES"]::before {
     display: none !important;
+  }
+
+  .ru-list-view.ru-root .produccion-table-card .produccion-table tbody td[data-label="Acciones"] .ru-actions,
+  .ru-list-view.ru-root .produccion-table-card .produccion-table tbody td[data-label="ACCIONES"] .ru-actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .ru-list-view.ru-root .produccion-table-card .produccion-table tbody td .ru-icon-btn {
+    width: 34px;
+    height: 34px;
   }
 
   .ru-list-view.ru-root .produccion-table-card .produccion-table tbody tr.produccion-empty-tr {

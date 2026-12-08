@@ -3,12 +3,15 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowLeft,
   Bell,
   CheckCheck,
+  History,
   CreditCard,
   Factory,
   Inbox,
   PackageCheck,
+  ShoppingBag,
   X,
 } from 'lucide-react';
 
@@ -22,8 +25,20 @@ import { obtenerToken } from '../../features/usuarios/services/authService';
 import './NotificacionesBell.css';
 
 const POLL_INTERVAL_MS = 20000;
+const LIMITE_LEIDAS = 100;
 
 const TIPO_META = {
+  venta_nueva: {
+    label: 'Venta nueva',
+    icon: ShoppingBag,
+    tone: 'success',
+  },
+  venta_sin_stock: {
+    label: 'Urgente: venta sin stock',
+    icon: AlertTriangle,
+    tone: 'danger',
+  },
+  // Tipo antiguo: ya no se generan (una venta solo existe si está pagada)
   pago_pendiente: {
     label: 'Pago pendiente',
     icon: CreditCard,
@@ -44,7 +59,24 @@ const TIPO_META = {
     icon: AlertTriangle,
     tone: 'danger',
   },
+  stockminimo: {
+    label: 'Stock bajo',
+    icon: AlertTriangle,
+    tone: 'danger',
+  },
 };
+
+function normalizarTexto(valor) {
+  return String(valor || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function esRolCliente(currentUser) {
+  return normalizarTexto(currentUser?.rol) === 'cliente';
+}
 
 function formatearTiempoRelativo(fechaIso) {
   if (!fechaIso) return '';
@@ -71,30 +103,125 @@ function formatearTiempoRelativo(fechaIso) {
 
 function tienePermiso(permisos, objetivo) {
   if (!Array.isArray(permisos)) return false;
-  const objNorm = objetivo.toLowerCase();
+  const objNorm = normalizarTexto(objetivo);
   return permisos.some((p) => {
-    const pNorm = String(p || '').trim().toLowerCase();
+    const pNorm = normalizarTexto(p);
     return pNorm === objNorm || pNorm === 'acceso total';
   });
 }
 
-function resolverRutaDestino(notif, currentUser, pathname) {
-  const permisos = currentUser?.permisos || [];
-  const tipo = String(notif?.tipo || '').toLowerCase();
-  const mensaje = String(notif?.mensaje || '').toLowerCase();
+function notificacionPermitidaParaUsuario(notif, currentUser) {
+  const tipo = normalizarTexto(notif?.tipo);
+  if (!tipo) return false;
 
-  if (tipo === 'pago_pendiente') {
-    return tienePermiso(permisos, 'Ventas') ? '/ventas' : '/cuenta/perfil';
+  if (tipo === 'estado_pedido') {
+    return true;
+  }
+
+  if (esRolCliente(currentUser)) {
+    return false;
+  }
+
+  const permisos = currentUser?.permisos || [];
+  const mensaje = normalizarTexto(notif?.mensaje);
+
+  if (tipo === 'venta_nueva' || tipo === 'venta_sin_stock' || tipo === 'pago_pendiente') {
+    return tienePermiso(permisos, 'Ventas');
   }
 
   if (tipo === 'asignacion_produccion') {
-    return tienePermiso(permisos, 'Orden de Produccion')
-      ? '/procesos/produccion'
-      : '/cuenta/perfil';
+    return (
+      tienePermiso(permisos, 'Orden de Produccion') ||
+      tienePermiso(permisos, 'Produccion')
+    );
   }
 
-  if (tipo === 'stock_bajo') {
-    if (mensaje.includes('insumo') && tienePermiso(permisos, 'Insumos')) {
+  if (tipo === 'stock_bajo' || tipo === 'stockminimo') {
+    if (tipo === 'stockminimo' || mensaje.includes('insumo')) {
+      return (
+        tienePermiso(permisos, 'Insumos') ||
+        tienePermiso(permisos, 'Control de Existencias') ||
+        tienePermiso(permisos, 'Inventario')
+      );
+    }
+    if (mensaje.includes('producto')) {
+      return (
+        tienePermiso(permisos, 'Productos') ||
+        tienePermiso(permisos, 'Producto Variante') ||
+        tienePermiso(permisos, 'Control de Existencias') ||
+        tienePermiso(permisos, 'Inventario')
+      );
+    }
+    return (
+      tienePermiso(permisos, 'Productos') ||
+      tienePermiso(permisos, 'Insumos') ||
+      tienePermiso(permisos, 'Control de Existencias') ||
+      tienePermiso(permisos, 'Inventario')
+    );
+  }
+
+  return tienePermiso(permisos, 'Notificaciones');
+}
+
+function obtenerSubtituloNotificaciones(currentUser) {
+  if (esRolCliente(currentUser)) {
+    return 'Revisa las actualizaciones recientes de tus pedidos';
+  }
+
+  const permisos = currentUser?.permisos || [];
+  const areas = [];
+
+  if (tienePermiso(permisos, 'Ventas')) areas.push('ventas');
+  if (
+    tienePermiso(permisos, 'Orden de Produccion') ||
+    tienePermiso(permisos, 'Produccion')
+  ) {
+    areas.push('producción');
+  }
+  areas.push('pedidos');
+  if (
+    tienePermiso(permisos, 'Productos') ||
+    tienePermiso(permisos, 'Insumos') ||
+    tienePermiso(permisos, 'Control de Existencias') ||
+    tienePermiso(permisos, 'Inventario')
+  ) {
+    areas.push('inventario');
+  }
+
+  if (areas.length <= 1) {
+    return 'Revisa tus alertas y actualizaciones recientes';
+  }
+
+  const ultima = areas.pop();
+  const conector = ultima.startsWith('i') ? ' e ' : ' y ';
+  return `Revisa alertas recientes de ${areas.join(', ')}${conector}${ultima}`;
+}
+
+function resolverRutaDestino(notif, currentUser, pathname) {
+  if (!notificacionPermitidaParaUsuario(notif, currentUser)) {
+    return null;
+  }
+
+  const permisos = currentUser?.permisos || [];
+  const tipo = normalizarTexto(notif?.tipo);
+  const mensaje = normalizarTexto(notif?.mensaje);
+
+  if (tipo === 'venta_nueva' || tipo === 'venta_sin_stock' || tipo === 'pago_pendiente') {
+    return tienePermiso(permisos, 'Ventas') ? '/ventas' : null;
+  }
+
+  if (tipo === 'asignacion_produccion') {
+    return tienePermiso(permisos, 'Orden de Produccion') ||
+      tienePermiso(permisos, 'Produccion')
+      ? '/procesos/produccion'
+      : null;
+  }
+
+  if (tipo === 'stock_bajo' || tipo === 'stockminimo') {
+    if (
+      (tipo === 'stockminimo' || mensaje.includes('insumo')) &&
+      tienePermiso(permisos, 'Insumos')
+    ) {
       return '/inventario/insumos';
     }
     if (tienePermiso(permisos, 'Productos')) {
@@ -107,6 +234,9 @@ function resolverRutaDestino(notif, currentUser, pathname) {
   }
 
   if (tipo === 'estado_pedido') {
+    if (esRolCliente(currentUser)) {
+      return '/cuenta/perfil';
+    }
     const enPortalCliente = pathname === '/inicio' || pathname.startsWith('/cuenta');
     if (!enPortalCliente && tienePermiso(permisos, 'Ventas')) {
       return '/ventas';
@@ -151,6 +281,12 @@ export default function NotificacionesBell({
   const [marcandoTodas, setMarcandoTodas] = useState(false);
   const [error, setError] = useState('');
   const [alertaPendiente, setAlertaPendiente] = useState(null);
+  // Vista del modal: 'nuevas' (sin leer) o 'leidas' (historial del mes)
+  const [vista, setVista] = useState('nuevas');
+  const [itemsLeidos, setItemsLeidos] = useState([]);
+  const [totalLeidas, setTotalLeidas] = useState(0);
+  const [cargandoLeidas, setCargandoLeidas] = useState(false);
+  const [errorLeidas, setErrorLeidas] = useState('');
 
   const userId = currentUser?.id ?? currentUser?.idUsuario ?? null;
   const autenticado = Boolean(currentUser && obtenerToken());
@@ -187,6 +323,29 @@ export default function NotificacionesBell({
     ultimoTotalRef.current = noLeidas;
   }, []);
 
+  const filtrarRespuesta = useCallback(
+    (res) => {
+      const listaOriginal = Array.isArray(res?.items) ? res.items : [];
+      const filtradas = listaOriginal.filter((item) =>
+        notificacionPermitidaParaUsuario(item, currentUser)
+      );
+      const descartadasNoLeidas = listaOriginal.filter(
+        (item) => !item.leida && !notificacionPermitidaParaUsuario(item, currentUser)
+      ).length;
+      const totalSeguro =
+        filtradas.length === listaOriginal.length
+          ? Number(res?.totalNoLeidas || 0)
+          : Math.max(0, Number(res?.totalNoLeidas || 0) - descartadasNoLeidas);
+
+      return {
+        items: filtradas,
+        totalNoLeidas: totalSeguro,
+        totalLeidas: Number(res?.totalLeidas || 0),
+      };
+    },
+    [currentUser]
+  );
+
   const cargarNotificaciones = useCallback(
     async ({ silencioso = true } = {}) => {
       if (!autenticado || inFlightRef.current) return;
@@ -194,9 +353,12 @@ export default function NotificacionesBell({
       if (!silencioso) setCargando(true);
 
       try {
-        const res = await obtenerNotificaciones({ limite: 30, offset: 0 });
+        const res = filtrarRespuesta(
+          await obtenerNotificaciones({ limite: 30, offset: 0, estado: 'no_leidas' })
+        );
         setItems(res.items);
         setTotalNoLeidas(res.totalNoLeidas);
+        setTotalLeidas(res.totalLeidas);
         setError('');
         evaluarAlertaPendiente(res);
       } catch (err) {
@@ -213,7 +375,7 @@ export default function NotificacionesBell({
         if (!silencioso) setCargando(false);
       }
     },
-    [autenticado, evaluarAlertaPendiente]
+    [autenticado, evaluarAlertaPendiente, filtrarRespuesta]
   );
 
   // Carga inicial + polling cada 20 segundos (pausado cuando la pestaña está oculta)
@@ -232,10 +394,13 @@ export default function NotificacionesBell({
       inFlightRef.current = true;
 
       try {
-        const res = await obtenerNotificaciones({ limite: 30, offset: 0 });
+        const res = filtrarRespuesta(
+          await obtenerNotificaciones({ limite: 30, offset: 0, estado: 'no_leidas' })
+        );
         if (!activo) return;
         setItems(res.items);
         setTotalNoLeidas(res.totalNoLeidas);
+        setTotalLeidas(res.totalLeidas);
         setError('');
         evaluarAlertaPendiente(res);
       } catch {
@@ -266,7 +431,7 @@ export default function NotificacionesBell({
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [autenticado, userId, evaluarAlertaPendiente]);
+  }, [autenticado, userId, evaluarAlertaPendiente, filtrarRespuesta]);
 
   // Cierre con Escape y bloqueo de scroll del fondo mientras el modal esté abierto
   useEffect(() => {
@@ -296,18 +461,35 @@ export default function NotificacionesBell({
     const nextOpen = !open;
     if (nextOpen) {
       setAlertaPendiente(null);
+      setVista('nuevas');
       cargarNotificaciones({ silencioso: items.length > 0 });
     }
     setOpen(nextOpen);
   };
 
+  // Historial de mensajes leídos (se vacía automáticamente al iniciar cada mes)
+  const abrirLeidas = async () => {
+    setVista('leidas');
+    setCargandoLeidas(true);
+    setErrorLeidas('');
+    try {
+      const res = filtrarRespuesta(
+        await obtenerNotificaciones({ limite: LIMITE_LEIDAS, offset: 0, estado: 'leidas' })
+      );
+      setItemsLeidos(res.items);
+      setTotalLeidas(res.totalLeidas);
+    } catch {
+      setErrorLeidas('No se pudieron cargar los mensajes leídos.');
+    } finally {
+      setCargandoLeidas(false);
+    }
+  };
+
   const handleClickNotificacion = async (notif) => {
     if (!notif.leida) {
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === notif.id ? { ...item, leida: true } : item
-        )
-      );
+      // Al leerla pasa al historial de mensajes leídos
+      setItems((prev) => prev.filter((item) => item.id !== notif.id));
+      setTotalLeidas((prev) => prev + 1);
       setTotalNoLeidas((prev) => {
         const next = Math.max(0, prev - 1);
         ultimoTotalRef.current = next;
@@ -332,7 +514,8 @@ export default function NotificacionesBell({
     if (marcandoTodas || totalNoLeidas === 0) return;
 
     setMarcandoTodas(true);
-    setItems((prev) => prev.map((item) => ({ ...item, leida: true })));
+    setTotalLeidas((prev) => prev + items.length);
+    setItems([]);
     setTotalNoLeidas(0);
     ultimoTotalRef.current = 0;
 
@@ -346,6 +529,10 @@ export default function NotificacionesBell({
   };
 
   const badgeText = totalNoLeidas > 99 ? '99+' : String(totalNoLeidas);
+  const enLeidas = vista === 'leidas';
+  const listaVista = enLeidas ? itemsLeidos : items;
+  const cargandoVista = enLeidas ? cargandoLeidas : cargando;
+  const errorVista = enLeidas ? errorLeidas : error;
 
   return (
     <>
@@ -439,37 +626,68 @@ export default function NotificacionesBell({
               <div className="ru-notif-header">
                 <div className="ru-notif-header-title">
                   <span className="ru-notif-header-icon" aria-hidden="true">
-                    <Bell size={20} />
+                    {enLeidas ? <History size={20} /> : <Bell size={20} />}
                   </span>
                   <div className="ru-notif-header-copy">
                     <div className="ru-notif-header-line">
-                      <h3>Centro de Notificaciones</h3>
-                      {totalNoLeidas > 0 && (
+                      <h3>{enLeidas ? 'Mensajes leídos' : 'Centro de Notificaciones'}</h3>
+                      {!enLeidas && totalNoLeidas > 0 && (
                         <span className="ru-notif-header-badge">
                           {totalNoLeidas} nueva{totalNoLeidas === 1 ? '' : 's'}
                         </span>
                       )}
                     </div>
                     <p className="ru-notif-header-subtitle">
-                      Revisa alertas recientes de ventas, producción, pedidos e inventario
+                      {enLeidas
+                        ? 'Se eliminan automáticamente al iniciar cada mes'
+                        : obtenerSubtituloNotificaciones(currentUser)}
                     </p>
                   </div>
                 </div>
 
                 <div className="ru-notif-header-actions">
-                  {totalNoLeidas > 0 && (
+                  {enLeidas ? (
                     <button
                       type="button"
                       className="ru-notif-mark-all"
-                      onClick={handleMarcarTodas}
-                      disabled={marcandoTodas}
-                      title="Marcar todas como leídas"
+                      onClick={() => setVista('nuevas')}
+                      title="Volver a las notificaciones nuevas"
                     >
-                      <CheckCheck size={15} />
-                      <span>
-                        {marcandoTodas ? 'Marcando...' : 'Marcar todas'}
-                      </span>
+                      <ArrowLeft size={15} />
+                      <span>Volver</span>
                     </button>
+                  ) : (
+                    <>
+                      {totalNoLeidas > 0 && (
+                        <button
+                          type="button"
+                          className="ru-notif-mark-all"
+                          onClick={handleMarcarTodas}
+                          disabled={marcandoTodas}
+                          title="Marcar todas como leídas"
+                        >
+                          <CheckCheck size={15} />
+                          <span>
+                            {marcandoTodas ? 'Marcando...' : 'Marcar todas'}
+                          </span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        className="ru-notif-mark-all ru-notif-read-btn"
+                        onClick={abrirLeidas}
+                        title="Ver los mensajes que ya leíste este mes"
+                      >
+                        <History size={15} />
+                        <span>Mensajes leídos</span>
+                        {totalLeidas > 0 && (
+                          <span className="ru-notif-read-count">
+                            {totalLeidas > 99 ? '99+' : totalLeidas}
+                          </span>
+                        )}
+                      </button>
+                    </>
                   )}
 
                   <button
@@ -484,26 +702,30 @@ export default function NotificacionesBell({
               </div>
 
               <div className="ru-notif-body">
-                {cargando ? (
+                {cargandoVista ? (
                   <div className="ru-notif-empty" role="status">
-                    Cargando notificaciones...
+                    {enLeidas ? 'Cargando mensajes leídos...' : 'Cargando notificaciones...'}
                   </div>
-                ) : error ? (
+                ) : errorVista ? (
                   <div className="ru-notif-empty ru-notif-error" role="alert">
-                    {error}
+                    {errorVista}
                   </div>
-                ) : items.length === 0 ? (
+                ) : listaVista.length === 0 ? (
                   <div className="ru-notif-empty">
                     <Inbox size={34} />
-                    <strong>Sin notificaciones por ahora</strong>
+                    <strong>
+                      {enLeidas ? 'No hay mensajes leídos este mes' : 'No tienes notificaciones nuevas'}
+                    </strong>
                     <span>
-                      Cuando ocurran novedades relevantes aparecerán aquí.
+                      {enLeidas
+                        ? 'Los mensajes que marques como leídos aparecerán aquí hasta fin de mes.'
+                        : 'Cuando ocurran novedades relevantes aparecerán aquí.'}
                     </span>
                   </div>
                 ) : (
                   <ul className="ru-notif-list">
-                    {items.map((notif) => {
-                      const meta = TIPO_META[notif.tipo] || {
+                    {listaVista.map((notif) => {
+                      const meta = TIPO_META[normalizarTexto(notif.tipo)] || {
                         label: 'Aviso',
                         icon: Bell,
                         tone: 'neutral',
@@ -534,6 +756,12 @@ export default function NotificacionesBell({
                               <span className="ru-notif-message">
                                 {notif.mensaje}
                               </span>
+
+                              {enLeidas && notif.fechaLectura && (
+                                <span className="ru-notif-read-at">
+                                  <CheckCheck size={12} /> Leída {formatearTiempoRelativo(notif.fechaLectura).toLowerCase()}
+                                </span>
+                              )}
                             </span>
 
                             {!notif.leida && (
@@ -552,11 +780,11 @@ export default function NotificacionesBell({
 
               <div className="ru-notif-footer">
                 <span className="ru-notif-footer-summary">
-                  {items.length === 0
-                    ? 'Estás al día'
+                  {enLeidas
+                    ? `${totalLeidas} mensaje${totalLeidas === 1 ? '' : 's'} leído${totalLeidas === 1 ? '' : 's'} este mes`
                     : totalNoLeidas > 0
-                      ? `${totalNoLeidas} sin leer de ${items.length} mostradas`
-                      : `${items.length} notificación${items.length === 1 ? '' : 'es'} revisada${items.length === 1 ? '' : 's'}`}
+                      ? `${totalNoLeidas} sin leer`
+                      : 'Estás al día'}
                 </span>
 
                 <button

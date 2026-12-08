@@ -16,6 +16,7 @@ from fastapi.security import ( # type: ignore
 )
 
 from app.modules.accesos.application.schemas import (
+    ActivateAccountSchema,
     LoginSchema,
     RecoverPasswordSchema,
     RegisterSchema,
@@ -160,12 +161,16 @@ def registrar_cliente(datos: RegisterSchema):
         ) from error
 
     except psycopg.Error as error:
+        mensaje_pg = (
+            getattr(getattr(error, "diag", None), "message_primary", None)
+            or str(error).split("\n")[0].replace("ERROR:", "").strip()
+        )
         if error.sqlstate == "23505":
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=(
-                    "No fue posible completar el registro: "
-                    "el correo o documento ya está registrado."
+                    mensaje_pg
+                    or "No fue posible completar el registro: el correo o documento ya está registrado."
                 ),
             ) from error
 
@@ -177,8 +182,8 @@ def registrar_cliente(datos: RegisterSchema):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=(
-                    "Algunos datos del registro no son válidos. "
-                    "Revísalos e inténtalo nuevamente."
+                    mensaje_pg
+                    or "Algunos datos del registro no son válidos. Revísalos e inténtalo nuevamente."
                 ),
             ) from error
 
@@ -274,4 +279,70 @@ def restablecer_contrasena(datos: ResetPasswordSchema):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="No fue posible restablecer la contraseña.",
+        ) from error
+
+
+@router.get("/activar/{token}")
+def validar_token_activacion(token: str):
+    """Valida si un token de activación sigue vigente."""
+
+    try:
+        return AccesoService().validar_token_activacion(token)
+    except Exception as error:
+        logger.error(
+            "Error al validar el token de activación."
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No fue posible validar el enlace de activación.",
+        ) from error
+
+
+@router.post("/activar")
+def activar_cuenta(datos: ActivateAccountSchema):
+    """Establece la contraseña y activa una cuenta pendiente."""
+
+    try:
+        return AccesoService().activar_cuenta(
+            token=datos.token,
+            password=datos.password or "",
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error),
+        ) from error
+
+    except psycopg.Error as error:
+        if error.sqlstate == "28000":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "El enlace de activación no es válido "
+                    "o ya expiró."
+                ),
+            ) from error
+
+        if error.sqlstate == "22023":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="La contraseña no cumple los requisitos mínimos.",
+            ) from error
+
+        logger.error(
+            "Error de base de datos al activar cuenta."
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No fue posible activar la cuenta.",
+        ) from error
+
+    except Exception as error:
+        logger.error(
+            "Error inesperado al activar cuenta."
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No fue posible activar la cuenta.",
         ) from error

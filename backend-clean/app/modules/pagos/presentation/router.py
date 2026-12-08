@@ -10,15 +10,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status  # type: 
 from app.modules.accesos.presentation.dependencies import obtener_usuario_actual
 from app.modules.pagos.application.schemas import (
     ConfigMercadoPagoResponse,
-    CrearPreferenciaMPRequest,
-    CrearPreferenciaMPResponse,
-    VerificarPagoMPResponse,
+    CrearCheckoutMPRequest,
+    CrearCheckoutMPResponse,
+    VerificarPedidoMPResponse,
     WebhookMPResponse,
 )
 from app.modules.pagos.application.service import MercadoPagoService
 from app.modules.pagos.domain.exceptions import (
     PagoConfiguracionError,
-    PagoConflictoError,
     PagoInvalidoError,
     PagoNoAutorizadoError,
     PagoPasarelaError,
@@ -44,89 +43,54 @@ def obtener_config_mercadopago(
 
 
 @router.post(
-    "/crear",
-    response_model=CrearPreferenciaMPResponse,
+    "/checkout",
+    response_model=CrearCheckoutMPResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Crear preferencia de pago en Mercado Pago",
+    summary="Pagar el carrito con Mercado Pago (crea un pedido, no una venta)",
 )
-def crear_preferencia_mercadopago(
-    datos: CrearPreferenciaMPRequest,
+def crear_checkout_mercadopago(
+    datos: CrearCheckoutMPRequest,
     usuario_actual: dict[str, Any] = Depends(obtener_usuario_actual),
-) -> CrearPreferenciaMPResponse:
-    """Crea una preferencia Checkout Pro vinculada por external_reference al ID de la venta.
+) -> CrearCheckoutMPResponse:
+    """Valida el stock del carrito, guarda el pedido (tb_pedido_pago) y crea la preferencia.
 
-    Permite cobrar cualquier venta a usuarios con permiso 'Ventas' o 'Acceso Total',
-    y permite a un cliente autenticado iniciar el pago de su propia venta.
+    La venta se registra solo cuando Mercado Pago aprueba el pago.
     """
-    servicio = MercadoPagoService()
     try:
-        return servicio.crear_preferencia(datos, usuario_actual=usuario_actual)
+        return MercadoPagoService().crear_checkout(datos, usuario_actual=usuario_actual)
     except PagoNoAutorizadoError as err:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(err),
-        ) from err
-    except PagoVentaNoEncontradaError as err:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(err),
-        ) from err
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(err)) from err
     except PagoInvalidoError as err:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(err),
-        ) from err
-    except PagoConflictoError as err:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(err),
-        ) from err
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err)) from err
     except PagoConfiguracionError as err:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(err),
-        ) from err
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(err)) from err
     except PagoPasarelaError as err:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=str(err),
-        ) from err
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(err)) from err
 
 
 @router.post(
-    "/verificar/{venta_id}",
-    response_model=VerificarPagoMPResponse,
+    "/pedidos/{pedido_id}/verificar",
+    response_model=VerificarPedidoMPResponse,
     status_code=status.HTTP_200_OK,
-    summary="Verificar y sincronizar estado de pago en Mercado Pago",
+    summary="Verificar en Mercado Pago el pago de un pedido",
 )
-def verificar_pago_mercadopago(
-    venta_id: int,
+def verificar_pedido_mercadopago(
+    pedido_id: int,
     usuario_actual: dict[str, Any] = Depends(obtener_usuario_actual),
-) -> VerificarPagoMPResponse:
-    """Consulta en Mercado Pago el estado del pago de la venta y la actualiza si ya fue aprobado."""
-    servicio = MercadoPagoService()
+) -> VerificarPedidoMPResponse:
+    """Respaldo del webhook: consulta el pago y, si fue aprobado, crea la venta (una sola vez)."""
     try:
-        return servicio.verificar_y_sincronizar_pago(venta_id, usuario_actual=usuario_actual)
+        return MercadoPagoService().verificar_pedido(pedido_id, usuario_actual=usuario_actual)
     except PagoNoAutorizadoError as err:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(err),
-        ) from err
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(err)) from err
     except PagoVentaNoEncontradaError as err:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(err),
-        ) from err
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(err)) from err
+    except PagoInvalidoError as err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err)) from err
     except PagoConfiguracionError as err:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(err),
-        ) from err
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(err)) from err
     except PagoPasarelaError as err:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=str(err),
-        ) from err
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(err)) from err
 
 
 @router.post(
@@ -137,7 +101,7 @@ def verificar_pago_mercadopago(
 )
 async def webhook_mercadopago(request: Request) -> WebhookMPResponse:
     """Recibe notificaciones de Mercado Pago, consulta el pago real con MP_ACCESS_TOKEN
-    y actualiza el estado de la venta en PostgreSQL únicamente si status == 'approved'.
+    y lo aplica al pedido: si está aprobado se crea la venta en Procesando.
     """
     try:
         payload: dict[str, Any] | None = await request.json()
@@ -159,8 +123,8 @@ async def webhook_mercadopago(request: Request) -> WebhookMPResponse:
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=str(err),
         ) from err
-    except ValueError as err:
-        logger.warning("Regla de negocio al actualizar venta desde webhook MP: %s", err)
+    except (PagoInvalidoError, ValueError) as err:
+        logger.warning("Regla de negocio al aplicar webhook MP: %s", err)
         return WebhookMPResponse(
             recibido=True,
             procesado=True,

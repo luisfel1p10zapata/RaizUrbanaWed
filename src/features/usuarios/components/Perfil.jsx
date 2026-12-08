@@ -13,8 +13,10 @@ import {
   LogOut,
   Mail,
   MapPin,
+  Package,
   Phone,
   ShieldCheck,
+  ShoppingBag,
   User,
   UserCheck,
   X,
@@ -24,60 +26,15 @@ import AppAlert from '../../../components/ui/AppAlert';
 import CambiarContrasena from './CambiarContrasena';
 
 import {
+  actualizarPerfil,
   cerrarSesion,
-  obtenerToken,
+  esUsuarioAdministrativo,
+  obtenerPerfil,
 } from '../services/authService';
+import { obtenerMisPedidos } from '../../ventas/services/ventasService';
+import { formatoMoneda } from '../../../data/dataVentas';
 
 import './perfil.css';
-
-const API_PERFIL =
-  'http://localhost:8000/api/auth/perfil';
-
-async function solicitarPerfil(opciones = {}) {
-  const token = obtenerToken();
-
-  if (!token) {
-    const error = new Error('Debes iniciar sesión.');
-    error.status = 401;
-    throw error;
-  }
-
-  let respuesta;
-
-  try {
-    respuesta = await fetch(API_PERFIL, {
-      ...opciones,
-
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-        ...opciones.headers,
-      },
-    });
-  } catch {
-    throw new Error(
-      'No fue posible conectar con el servidor.'
-    );
-  }
-
-  const datos = await respuesta
-    .json()
-    .catch(() => null);
-
-  if (!respuesta.ok) {
-    const mensaje =
-      typeof datos?.detail === 'string'
-        ? datos.detail
-        : 'No fue posible completar la solicitud.';
-
-    const error = new Error(mensaje);
-    error.status = respuesta.status;
-
-    throw error;
-  }
-
-  return datos;
-}
 
 function obtenerIniciales(nombre) {
   return nombre
@@ -90,15 +47,18 @@ function obtenerIniciales(nombre) {
     .toUpperCase();
 }
 
-function validarFormulario(formulario) {
+function validarFormulario(formulario, esEmpleado) {
   const errores = {};
 
   const campos = [
     ['nombres', 'Los nombres son obligatorios.'],
     ['apellidos', 'Los apellidos son obligatorios.'],
     ['telefono', 'El teléfono es obligatorio.'],
-    ['direccion', 'La dirección es obligatoria.'],
   ];
+
+  if (!esEmpleado) {
+    campos.push(['direccion', 'La dirección es obligatoria.']);
+  }
 
   campos.forEach(([campo, mensaje]) => {
     if (!formulario[campo].trim()) {
@@ -106,7 +66,7 @@ function validarFormulario(formulario) {
     }
   });
 
-  if (!formulario.genero) {
+  if (!esEmpleado && !formulario.genero) {
     errores.genero = 'Selecciona un género.';
   }
 
@@ -138,11 +98,13 @@ export default function Perfil() {
 
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
+  const [pedidos, setPedidos] = useState([]);
+  const [cargandoPedidos, setCargandoPedidos] = useState(true);
 
   useEffect(() => {
     let activo = true;
 
-    solicitarPerfil()
+    obtenerPerfil()
       .then((datos) => {
         if (!activo) return;
 
@@ -170,12 +132,31 @@ export default function Perfil() {
         }
       });
 
+    obtenerMisPedidos({ page: 1, pageSize: 10 })
+      .then((res) => {
+        if (!activo) return;
+        setPedidos(Array.isArray(res?.items) ? res.items : []);
+      })
+      .catch(() => {
+        if (!activo) return;
+        setPedidos([]);
+      })
+      .finally(() => {
+        if (activo) {
+          setCargandoPedidos(false);
+        }
+      });
+
     return () => {
       activo = false;
     };
   }, [navigate]);
 
-  const errores = validarFormulario(formulario);
+  const esEmpleadoPerfil =
+    perfil?.tipo_perfil === 'empleado' ||
+    (Boolean(perfil?.id_empleado) && perfil?.rol !== 'Cliente');
+
+  const errores = validarFormulario(formulario, esEmpleadoPerfil);
 
   const mostrarError = (campo) =>
     tocados[campo] || intentoGuardar
@@ -242,17 +223,17 @@ export default function Perfil() {
     setGuardando(true);
 
     try {
-      const datos = await solicitarPerfil({
-        method: 'PUT',
+      const payload = {
+        nombres: formulario.nombres.trim(),
+        apellidos: formulario.apellidos.trim(),
+        telefono: formulario.telefono.trim(),
+        direccion: formulario.direccion.trim(),
+      };
+      if (!esEmpleadoPerfil || formulario.genero) {
+        payload.genero = formulario.genero || null;
+      }
 
-        body: JSON.stringify({
-          nombres: formulario.nombres.trim(),
-          apellidos: formulario.apellidos.trim(),
-          telefono: formulario.telefono.trim(),
-          direccion: formulario.direccion.trim(),
-          genero: formulario.genero,
-        }),
-      });
+      const datos = await actualizarPerfil(payload);
 
       setPerfil(datos);
       setEditando(false);
@@ -341,18 +322,18 @@ export default function Perfil() {
   const nombreCompleto =
     `${perfil.nombres || ''} ${perfil.apellidos || ''}`.trim();
 
-  const volverA =
-    perfil.rol === 'Administrador' ||
-      perfil.rol === 'Empleado'
-      ? '/dashboard'
-      : '/inicio';
+  const volverA = esUsuarioAdministrativo(perfil)
+    ? '/dashboard'
+    : '/inicio';
 
   // Datos que se muestran en modo lectura (solo presentación)
   const datosPersonales = [
     { Icono: User, etiqueta: 'Nombre completo', valor: nombreCompleto },
     { Icono: Mail, etiqueta: 'Correo electrónico', valor: perfil.correo },
     { Icono: Phone, etiqueta: 'Teléfono', valor: perfil.telefono || '—' },
-    { Icono: UserCheck, etiqueta: 'Género', valor: perfil.genero || '—' },
+    esEmpleadoPerfil
+      ? { Icono: UserCheck, etiqueta: 'Cargo', valor: perfil.cargo || perfil.rol || '—' }
+      : { Icono: UserCheck, etiqueta: 'Género', valor: perfil.genero || '—' },
     { Icono: MapPin, etiqueta: 'Dirección', valor: perfil.direccion || '—', completo: true },
   ];
 
@@ -618,53 +599,55 @@ export default function Perfil() {
                   {errorCampo('telefono')}
                 </div>
 
-                <div className="profile-edit-field">
-                  <label htmlFor="perfil-genero">
-                    Género *
-                  </label>
+                {!esEmpleadoPerfil && (
+                  <div className="profile-edit-field">
+                    <label htmlFor="perfil-genero">
+                      Género *
+                    </label>
 
-                  <div className="profile-select-wrap">
-                    <select
-                      id="perfil-genero"
-                      name="genero"
-                      value={formulario.genero}
-                      onChange={cambiarCampo}
-                      aria-invalid={Boolean(
-                        mostrarError('genero')
-                      )}
-                      aria-describedby={describir('genero')}
-                      required
-                    >
-                      <option value="">
-                        Seleccionar
-                      </option>
+                    <div className="profile-select-wrap">
+                      <select
+                        id="perfil-genero"
+                        name="genero"
+                        value={formulario.genero}
+                        onChange={cambiarCampo}
+                        aria-invalid={Boolean(
+                          mostrarError('genero')
+                        )}
+                        aria-describedby={describir('genero')}
+                        required
+                      >
+                        <option value="">
+                          Seleccionar
+                        </option>
 
-                      <option value="Masculino">
-                        Masculino
-                      </option>
+                        <option value="Masculino">
+                          Masculino
+                        </option>
 
-                      <option value="Femenino">
-                        Femenino
-                      </option>
+                        <option value="Femenino">
+                          Femenino
+                        </option>
 
-                      <option value="Otro">
-                        Otro
-                      </option>
-                    </select>
+                        <option value="Otro">
+                          Otro
+                        </option>
+                      </select>
 
-                    <ChevronDown
-                      className="profile-select-chevron"
-                      size={16}
-                      aria-hidden="true"
-                    />
+                      <ChevronDown
+                        className="profile-select-chevron"
+                        size={16}
+                        aria-hidden="true"
+                      />
+                    </div>
+
+                    {errorCampo('genero')}
                   </div>
-
-                  {errorCampo('genero')}
-                </div>
+                )}
 
                 <div className="profile-edit-field profile-edit-field--full">
                   <label htmlFor="perfil-direccion">
-                    Dirección *
+                    {esEmpleadoPerfil ? 'Dirección' : 'Dirección *'}
                   </label>
 
                   <input
@@ -672,13 +655,13 @@ export default function Perfil() {
                     name="direccion"
                     value={formulario.direccion}
                     onChange={cambiarCampo}
-                    maxLength={200}
+                    maxLength={100}
                     autoComplete="street-address"
                     aria-invalid={Boolean(
                       mostrarError('direccion')
                     )}
                     aria-describedby={describir('direccion')}
-                    required
+                    required={!esEmpleadoPerfil}
                   />
 
                   {errorCampo('direccion')}
@@ -754,6 +737,84 @@ export default function Perfil() {
                   )
                 )}
               </dl>
+            )}
+          </section>
+
+          {/* Mis pedidos */}
+          <section
+            className="profile-details-card"
+            aria-labelledby="perfil-pedidos-titulo"
+          >
+            <div className="profile-details-header">
+              <div className="profile-details-heading">
+                <span className="profile-card-icon" aria-hidden="true">
+                  <ShoppingBag size={18} />
+                </span>
+
+                <div>
+                  <h2
+                    id="perfil-pedidos-titulo"
+                    className="profile-details-title"
+                  >
+                    Mis pedidos
+                  </h2>
+
+                  <p className="profile-details-desc">
+                    Historial de compras realizadas con tu cuenta en Raíz Urbana.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {cargandoPedidos ? (
+              <div className="profile-orders-empty">
+                <LoaderCircle className="profile-spinner" size={18} aria-hidden="true" />
+                <span>Cargando tus pedidos...</span>
+              </div>
+            ) : pedidos.length === 0 ? (
+              <div className="profile-orders-empty">
+                <Package size={20} aria-hidden="true" />
+                <span>Aún no tienes pedidos registrados con esta cuenta.</span>
+              </div>
+            ) : (
+              <div className="profile-orders-list">
+                {pedidos.map((pedido) => (
+                  <article key={pedido.id} className="profile-order-card">
+                    <div className="profile-order-top">
+                      <div>
+                        <strong className="profile-order-code">
+                          Pedido #{pedido.codigo}
+                        </strong>
+                        <span className="profile-order-date">
+                          {pedido.fecha} · {pedido.metodoPago}
+                        </span>
+                      </div>
+
+                      <div className="profile-order-badges">
+                        <span className={`profile-order-status profile-order-status--${String(pedido.estadoVenta || '').toLowerCase()}`}>
+                          {pedido.estadoVenta}
+                        </span>
+                        <strong className="profile-order-total">
+                          {formatoMoneda(pedido.total)}
+                        </strong>
+                      </div>
+                    </div>
+
+                    {Array.isArray(pedido.items) && pedido.items.length > 0 && (
+                      <ul className="profile-order-items">
+                        {pedido.items.map((it, idx) => (
+                          <li key={it.idDetVenta ?? idx}>
+                            <span>
+                              {it.producto?.nombre} ({it.talla}, {it.color}) × {it.cantidad}
+                            </span>
+                            <strong>{formatoMoneda(it.subtotal)}</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </article>
+                ))}
+              </div>
             )}
           </section>
         </div>

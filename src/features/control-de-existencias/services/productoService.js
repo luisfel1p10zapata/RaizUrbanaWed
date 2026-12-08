@@ -200,7 +200,7 @@ export async function descontarStockInsumoApi(insumoActual, cantidadDescontar) {
   const idInsumo = Number(insumoActual?.id ?? insumoActual?.id_insumo);
   if (!idInsumo || cantidadDescontar <= 0) return null;
 
-  let detalle = null;
+  let detalle;
   try {
     detalle = await obtenerInsumoApi(idInsumo);
   } catch {

@@ -16,14 +16,10 @@ import {
   exportarVentasPDF,
   obtenerTodasLasVentasFiltradas,
 } from "../services/ventasReportesService";
-import {
-  crearPreferenciaMercadoPago,
-  obtenerConfigMercadoPago,
-  tieneClavePublicaMP,
-  verificarEstadoMercadoPago,
-} from "../services/mercadoPagoService";
+import { obtenerConfigMercadoPago } from "../services/mercadoPagoService";
 import { consultarSesion } from "../../usuarios/services/authService";
 import {
+  esMetodoMercadoPago,
   esRolEditorVentas,
   normalizarNombre,
   obtenerHoyBogotaISO,
@@ -40,10 +36,8 @@ export function useVentas(pageSize = PAGE_SIZE) {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [estadoFilter, setEstadoFilter] = useState("Todos los estados");
-  const [metodoPagoFilter, setMetodoPagoFilter] = useState("Todos los métodos");
   const [fechaDesde, setFechaDesde] = useState("");
   const [fechaHasta, setFechaHasta] = useState("");
-  const [metodosPago, setMetodosPago] = useState(["Efectivo", "Mercado Pago"]);
   const [mpSandbox, setMpSandbox] = useState(false);
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState(null); // { type: "create" | "view" | "edit" | "devolucion", ventaId? }
@@ -55,8 +49,6 @@ export function useVentas(pageSize = PAGE_SIZE) {
   const [puedeCancelarVentas, setPuedeCancelarVentas] = useState(false);
   const [exportando, setExportando] = useState("");
   const [cargandoFacturaId, setCargandoFacturaId] = useState(null);
-  const [cobrandoMPId, setCobrandoMPId] = useState(null);
-  const [verificandoMPId, setVerificandoMPId] = useState(null);
   const [facturaActiva, setFacturaActiva] = useState(null);
 
   const requestSeqRef = useRef(0);
@@ -98,15 +90,6 @@ export function useVentas(pageSize = PAGE_SIZE) {
     obtenerAuxiliaresVenta()
       .then((aux) => {
         if (!activo || !aux) return;
-        const lista = aux.metodosPago || aux.metodos_pago || [];
-        if (Array.isArray(lista) && lista.length > 0) {
-          const nombres = lista
-            .map((m) => (typeof m === "string" ? m : m?.nombre))
-            .filter(Boolean);
-          if (nombres.length > 0) {
-            setMetodosPago(Array.from(new Set(nombres)));
-          }
-        }
         if (typeof aux.mpSandbox === "boolean") {
           setMpSandbox(aux.mpSandbox);
         } else if (typeof aux.mp_sandbox === "boolean") {
@@ -154,11 +137,10 @@ export function useVentas(pageSize = PAGE_SIZE) {
     () => ({
       search: debouncedSearch,
       estadoVenta: estadoFilter,
-      metodoPago: metodoPagoFilter,
       fechaDesde: filtroFechasError ? "" : fechaDesde,
       fechaHasta: filtroFechasError ? "" : fechaHasta,
     }),
-    [debouncedSearch, estadoFilter, metodoPagoFilter, fechaDesde, fechaHasta, filtroFechasError]
+    [debouncedSearch, estadoFilter, fechaDesde, fechaHasta, filtroFechasError]
   );
 
   /* ---------------- Cargar datos del Backend ---------------- */
@@ -229,72 +211,6 @@ export function useVentas(pageSize = PAGE_SIZE) {
     };
   }, [modal?.type, modal?.ventaId]);
 
-  // Detectar retorno desde Checkout Pro de Mercado Pago (/ventas?mp_status=...&venta_id=...)
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const mpStatus = (params.get("mp_status") || params.get("status") || "").toLowerCase();
-    const ventaIdParam = params.get("venta_id") || params.get("external_reference") || "";
-
-    if (!mpStatus) return;
-
-    let activo = true;
-    window.history.replaceState({}, "", window.location.pathname);
-
-    const sincronizarRetorno = async () => {
-      const etiquetaVenta = ventaIdParam ? ` (Venta #${ventaIdParam})` : "";
-      const ventaIdNum = Number(ventaIdParam);
-
-      if (Number.isInteger(ventaIdNum) && ventaIdNum > 0 && (mpStatus === "approved" || mpStatus === "pending" || mpStatus === "in_process")) {
-        try {
-          const syncRes = await verificarEstadoMercadoPago(ventaIdNum);
-          if (!activo) return;
-          if (typeof syncRes?.sandbox === "boolean") {
-            setMpSandbox(syncRes.sandbox);
-          }
-          setAlertMessage({
-            type: syncRes?.actualizado ? "success" : mpStatus === "approved" ? "info" : "warning",
-            title: syncRes?.actualizado
-              ? "Pago confirmado en Mercado Pago"
-              : "Estado verificado en Mercado Pago",
-            message: syncRes?.mensaje || `Se verificó el estado de pago${etiquetaVenta}.`,
-          });
-          await cargarDatos();
-          return;
-        } catch {
-          // Si falla la sincronización inmediata, mostramos el aviso de retorno estándar y recargamos
-        }
-      }
-
-      if (!activo) return;
-      if (mpStatus === "approved") {
-        setAlertMessage({
-          type: "success",
-          title: "Pago aprobado en Mercado Pago",
-          message: `El cobro${etiquetaVenta} fue aprobado. Usa "Verificar estado en Mercado Pago" si aún no refleja el cambio.`,
-        });
-      } else if (mpStatus === "pending" || mpStatus === "in_process") {
-        setAlertMessage({
-          type: "warning",
-          title: "Pago pendiente en Mercado Pago",
-          message: `El pago${etiquetaVenta} quedó pendiente de acreditación.`,
-        });
-      } else if (mpStatus === "failure" || mpStatus === "rejected") {
-        setAlertMessage({
-          type: "error",
-          title: "Pago no completado",
-          message: `El intento de pago${etiquetaVenta} fue rechazado o cancelado en Mercado Pago.`,
-        });
-      }
-      await cargarDatos();
-    };
-
-    sincronizarRetorno();
-    return () => {
-      activo = false;
-    };
-  }, [cargarDatos]);
-
   /* ---------------- KPIs ---------------- */
   const metricas = useMemo(() => {
     if (metricasData) {
@@ -302,28 +218,32 @@ export function useVentas(pageSize = PAGE_SIZE) {
         ventasTotales: metricasData.ventasTotales ?? metricasData.ventas_totales ?? 0,
         ventasDelMes: metricasData.ventasDelMes ?? metricasData.ventas_del_mes ?? 0,
         montoTotal: metricasData.montoTotal ?? metricasData.monto_total ?? 0,
-        ventasPendientes: metricasData.ventasPendientes ?? metricasData.ventas_pendientes ?? 0,
+        canceladasDelMes: metricasData.canceladasDelMes ?? metricasData.canceladas_del_mes ?? 0,
       };
     }
 
     // Respaldo local alineado con backend (America/Bogota, sin Canceladas y solo cobrado)
     const hoyIso = obtenerHoyBogotaISO();
     const anioMesHoy = hoyIso.slice(0, 7);
+    const esDelMes = (v) => String(v.fecha || "").slice(0, 7) === anioMesHoy;
     const activas = ventas.filter((v) => normalizarNombre(v.estadoVenta) !== "cancelada");
-    const ventasDelMes = activas.filter((v) => String(v.fecha || "").slice(0, 7) === anioMesHoy).length;
+    const ventasDelMes = activas.filter(esDelMes).length;
     const montoTotal = ventas
       .filter((v) => {
         const est = normalizarNombre(v.estadoVenta);
         return est === "procesando" || est === "completada";
       })
       .reduce((s, v) => s + (Number(v.total) || 0), 0);
-    const ventasPendientes = ventas.filter((v) => normalizarNombre(v.estadoVenta) === "pendiente").length;
+    // Ventas canceladas o anuladas del mes actual
+    const canceladasDelMes = ventas.filter(
+      (v) => normalizarNombre(v.estadoVenta) === "cancelada" && esDelMes(v)
+    ).length;
 
     return {
       ventasTotales: activas.length,
       ventasDelMes,
       montoTotal,
-      ventasPendientes,
+      canceladasDelMes,
     };
   }, [metricasData, ventas]);
 
@@ -344,11 +264,6 @@ export function useVentas(pageSize = PAGE_SIZE) {
     setPage(1);
   }, []);
 
-  const handleMetodoPagoChange = useCallback((value) => {
-    setMetodoPagoFilter(value);
-    setPage(1);
-  }, []);
-
   const handleFechaDesdeChange = useCallback((value) => {
     setFechaDesde(value);
     setPage(1);
@@ -361,7 +276,6 @@ export function useVentas(pageSize = PAGE_SIZE) {
 
   const limpiarFiltros = useCallback(() => {
     setEstadoFilter("Todos los estados");
-    setMetodoPagoFilter("Todos los métodos");
     setFechaDesde("");
     setFechaHasta("");
     setPage(1);
@@ -377,108 +291,6 @@ export function useVentas(pageSize = PAGE_SIZE) {
   }, [ventas, modal, ventaDetalle]);
 
   /* ---------------- Acciones Asíncronas (Backend) ---------------- */
-  const abrirCheckoutMercadoPago = useCallback(async (ventaId, codigoVenta = "") => {
-    if (!tieneClavePublicaMP()) {
-      console.info(
-        "Aviso: VITE_MP_PUBLIC_KEY no está definida en el frontend; continuando con Checkout Pro vía backend."
-      );
-    }
-
-    const preferencia = await crearPreferenciaMercadoPago({ ventaId });
-    if (typeof preferencia.sandbox === "boolean") {
-      setMpSandbox(preferencia.sandbox);
-    }
-    const urlDestino = preferencia.checkoutUrl;
-
-    const nuevaVentana = window.open(urlDestino, "_blank", "noopener,noreferrer");
-    if (!nuevaVentana) {
-      window.location.assign(urlDestino);
-    }
-
-    setAlertMessage({
-      type: "info",
-      title: preferencia.sandbox
-        ? "Mercado Pago (Modo Prueba)"
-        : "Checkout de Mercado Pago",
-      message: `Se generó el enlace de cobro para la venta "${preferencia.codigoVenta || codigoVenta || ventaId}". Completa el pago en la ventana de Mercado Pago.`,
-    });
-
-    await cargarDatos();
-    if (modal?.ventaId === ventaId) {
-      obtenerVentaPorId(ventaId)
-        .then((det) => det && setVentaDetalle(det))
-        .catch(() => {});
-    }
-
-    return preferencia;
-  }, [cargarDatos, modal]);
-
-  const handleCreateAndPayMP = useCallback(async (nueva) => {
-    const ventaRegistrada = await crearVenta(nueva);
-    setModal(null);
-    await cargarDatos();
-
-    try {
-      await abrirCheckoutMercadoPago(ventaRegistrada.id, ventaRegistrada.codigo);
-    } catch (mpError) {
-      setAlertMessage({
-        type: "warning",
-        title: "Venta registrada, pero falló Mercado Pago",
-        message: `La venta "${ventaRegistrada.codigo || ventaRegistrada.id}" se guardó como Pendiente. Error de Mercado Pago: ${mpError.message}`,
-      });
-    }
-  }, [cargarDatos, abrirCheckoutMercadoPago]);
-
-  const handlePayWithMP = useCallback(async (venta) => {
-    if (!venta?.id || cobrandoMPId) return;
-    setCobrandoMPId(venta.id);
-    try {
-      await abrirCheckoutMercadoPago(venta.id, venta.codigo);
-    } catch (error) {
-      setAlertMessage({
-        type: "error",
-        title: "Error en Mercado Pago",
-        message: error.message || "No se pudo generar el enlace de cobro en Mercado Pago.",
-      });
-      throw error;
-    } finally {
-      setCobrandoMPId(null);
-    }
-  }, [abrirCheckoutMercadoPago, cobrandoMPId]);
-
-  const handleVerificarPagoMP = useCallback(async (venta) => {
-    if (!venta?.id || verificandoMPId) return null;
-    setVerificandoMPId(venta.id);
-    try {
-      const resp = await verificarEstadoMercadoPago(venta.id);
-      if (typeof resp?.sandbox === "boolean") {
-        setMpSandbox(resp.sandbox);
-      }
-      await cargarDatos();
-      if (modal?.ventaId === venta.id) {
-        const det = await obtenerVentaPorId(venta.id).catch(() => null);
-        if (det) setVentaDetalle(det);
-      }
-      setAlertMessage({
-        type: resp?.actualizado ? "success" : "info",
-        title: resp?.actualizado
-          ? "Pago aprobado y sincronizado"
-          : "Estado en Mercado Pago",
-        message: resp?.mensaje || "Se consultó el estado del pago en Mercado Pago.",
-      });
-      return resp;
-    } catch (error) {
-      setAlertMessage({
-        type: "error",
-        title: "No se pudo verificar en Mercado Pago",
-        message: error.message || "Error al consultar el estado del pago en Mercado Pago.",
-      });
-      return null;
-    } finally {
-      setVerificandoMPId(null);
-    }
-  }, [cargarDatos, modal, verificandoMPId]);
-
   const handleCreate = useCallback(async (nueva) => {
     try {
       const ventaRegistrada = await crearVenta(nueva);
@@ -487,7 +299,7 @@ export function useVentas(pageSize = PAGE_SIZE) {
       setAlertMessage({
         type: "success",
         title: "¡Éxito!",
-        message: `La venta "${ventaRegistrada.codigo || "Nueva"}" fue registrada correctamente en la base de datos.`,
+        message: `La venta "${ventaRegistrada.codigo || "Nueva"}" se registró pagada y entregada (Completada).`,
       });
     } catch (error) {
       setAlertMessage({
@@ -507,7 +319,7 @@ export function useVentas(pageSize = PAGE_SIZE) {
       setAlertMessage({
         type: "success",
         title: "Venta actualizada",
-        message: `Los cambios de la venta "${updated.codigo}" se guardaron correctamente y el stock fue sincronizado.`,
+        message: `Las notas y la fecha de entrega de la venta "${updated.codigo}" se guardaron correctamente.`,
       });
     } catch (error) {
       setAlertMessage({
@@ -546,6 +358,8 @@ export function useVentas(pageSize = PAGE_SIZE) {
     async (motivoCancelacion) => {
       if (!cancelTarget) return;
       const codigo = cancelTarget.codigo;
+      const esAnulacion = normalizarNombre(cancelTarget.estadoVenta) === "completada";
+      const pagadaConMP = esMetodoMercadoPago(cancelTarget.metodoPago) || Boolean(cancelTarget.mpPaymentId);
       try {
         if (!puedeCancelarVentas) {
           throw new Error(
@@ -559,8 +373,10 @@ export function useVentas(pageSize = PAGE_SIZE) {
         await cargarDatos();
         setAlertMessage({
           type: "warning",
-          title: "Venta cancelada",
-          message: `La venta "${codigo}" fue cancelada con motivo auditado y sus existencias se reintegraron al inventario.`,
+          title: esAnulacion ? "Venta anulada" : "Venta cancelada",
+          message:
+            `La venta "${codigo}" fue ${esAnulacion ? "anulada" : "cancelada"} y sus existencias se reintegraron al inventario.` +
+            (pagadaConMP ? " Recuerda hacer el reembolso en Mercado Pago." : ""),
         });
       } catch (error) {
         setAlertMessage({
@@ -679,17 +495,13 @@ export function useVentas(pageSize = PAGE_SIZE) {
     mpSandbox,
     exportando,
     cargandoFacturaId,
-    cobrandoMPId,
-    verificandoMPId,
     facturaActiva,
     metricas,
     search,
     estadoFilter,
-    metodoPagoFilter,
     fechaDesde,
     fechaHasta,
     filtroFechasError,
-    metodosPago,
     safePage,
     totalPages,
     pageItems: ventas,
@@ -706,7 +518,6 @@ export function useVentas(pageSize = PAGE_SIZE) {
     closeAlert,
     setSearch: handleSearchChange,
     setEstadoFilter: handleEstadoChange,
-    setMetodoPagoFilter: handleMetodoPagoChange,
     setFechaDesde: handleFechaDesdeChange,
     setFechaHasta: handleFechaHastaChange,
     limpiarFiltros,
@@ -716,9 +527,6 @@ export function useVentas(pageSize = PAGE_SIZE) {
     setDeleteTarget: setCancelTarget,
     setAvanceTarget,
     handleCreate,
-    handleCreateAndPayMP,
-    handlePayWithMP,
-    handleVerificarPagoMP,
     handleSave,
     handleChangeStatus,
     confirmCancel,

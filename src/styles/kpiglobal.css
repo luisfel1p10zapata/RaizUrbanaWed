@@ -142,24 +142,66 @@
    RESPONSIVE
    ========================================================================== */
 /* Breakpoints estándar del panel: ver src/styles/listview.css */
-/* Tablet: 2 por fila */
-@media (max-width: 768px) {
+
+/* Laptop compacta (<= 1280px): tarjetas ligeramente más compactas */
+@media (max-width: 1280px) {
   .ru-kpis-container {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
   }
-  .ru-kpi-card:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
+
   .ru-kpi-card {
-    padding: 18px 20px;
+    padding: 15px 16px;
+    gap: 12px;
+  }
+
+  .ru-kpi-icon-box {
+    width: 34px;
+    height: 34px;
+  }
+
+  .ru-kpi-title {
+    font-size: 12px;
+  }
+
+  .ru-kpi-number {
+    font-size: 17px;
+  }
+
+  .ru-kpi-label {
+    font-size: 12px;
   }
 }
 
-/* Móvil: 1 por fila */
-@media (max-width: 480px) {
+/* Pantallas medianas y tablet (<= 1024px): 2 por fila para evitar recortes */
+@media (max-width: 1024px) {
+  .ru-kpis-container {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .ru-kpi-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .ru-kpi-card {
+    padding: 14px 16px;
+  }
+}
+
+/* Móvil pequeño (<= 520px): 1 por fila para proteger montos largos */
+@media (max-width: 520px) {
   .ru-kpis-container {
     grid-template-columns: 1fr;
-    gap: 12px;
+    gap: 10px;
+  }
+
+  .ru-kpi-card:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+
+  .ru-kpi-card {
+    padding: 13px 15px;
   }
 }

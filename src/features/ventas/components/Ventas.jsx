@@ -17,7 +17,7 @@ import {
   RegistrarDevolucionModal,
 } from "./ModalsVentas";
 import FacturaVentaModal from "./FacturaVentaModal";
-import { ESTADO_VENTA_META, ESTADO_PAGO_META, formatoMoneda } from "../../../data/dataVentas";
+import { ESTADO_VENTA_META, formatoMoneda } from "../../../data/dataVentas";
 import {
   esVentaDevolvible,
   esVentaEditable,
@@ -52,15 +52,12 @@ export default function Ventas() {
     mpSandbox,
     exportando,
     cargandoFacturaId,
-    verificandoMPId,
     facturaActiva,
     search,
     estadoFilter,
-    metodoPagoFilter,
     fechaDesde,
     fechaHasta,
     filtroFechasError,
-    metodosPago,
     safePage,
     totalPages,
     pageItems,
@@ -78,16 +75,12 @@ export default function Ventas() {
     closeAlert,
     setSearch,
     setEstadoFilter,
-    setMetodoPagoFilter,
     setFechaDesde,
     setFechaHasta,
     limpiarFiltros,
     setPage,
     setModal,
     handleCreate,
-    handleCreateAndPayMP,
-    handlePayWithMP,
-    handleVerificarPagoMP,
     handleSave,
     handleChangeStatus,
     confirmCancel,
@@ -100,7 +93,6 @@ export default function Ventas() {
 
   const hayFiltrosActivos = Boolean(
     (estadoFilter && estadoFilter !== "Todos los estados") ||
-    (metodoPagoFilter && metodoPagoFilter !== "Todos los métodos") ||
     fechaDesde ||
     fechaHasta
   );
@@ -114,6 +106,13 @@ export default function Ventas() {
     if (window.innerWidth <= 768) {
       slot.style.removeProperty("--ru-row-h");
       setPageSize((prev) => (prev === 6 ? prev : 6));
+      return;
+    }
+
+    if (window.innerWidth <= 1024 || window.innerHeight < 620) {
+      slot.style.removeProperty("--ru-row-h");
+      const filasCompacto = Math.min(MAX_PAGE_SIZE, 8);
+      setPageSize((prev) => (prev === filasCompacto ? prev : filasCompacto));
       return;
     }
 
@@ -172,6 +171,8 @@ export default function Ventas() {
 
     const observer = new ResizeObserver(() => schedule(80));
     observer.observe(slot);
+    const onResize = () => schedule(80);
+    window.addEventListener("resize", onResize);
     schedule(40);
 
     if (document.fonts && document.fonts.ready) {
@@ -181,6 +182,7 @@ export default function Ventas() {
     return () => {
       clearTimeout(timeoutId);
       observer.disconnect();
+      window.removeEventListener("resize", onResize);
     };
   }, [recalcularFilas]);
 
@@ -211,10 +213,10 @@ export default function Ventas() {
       label: hayContextoFiltro ? "pagado en filtro" : "pagado acumulado",
     },
     {
-      icon: <Icons.Info width={18} height={18} />,
-      title: "Ventas pendientes",
-      value: metricas.ventasPendientes,
-      label: hayContextoFiltro ? "pendientes en filtro" : "por cobrar",
+      icon: <Icons.Cancel width={18} height={18} />,
+      title: "Canceladas del mes",
+      value: metricas.canceladasDelMes,
+      label: hayContextoFiltro ? "del mes (filtro)" : "canceladas o anuladas",
     },
   ];
 
@@ -232,12 +234,24 @@ export default function Ventas() {
           <span className="ru-v-client-name" title={v.cliente?.nombre}>
             {v.cliente?.nombre}
           </span>
-          <span className="ru-v-client-email" title={v.cliente?.email}>
+          <span className="ru-v-client-email" title={v.cliente?.email || v.cliente?.documento || ""}>
             <span className="ru-v-inline-code">{v.codigo} · </span>
             <span className="ru-v-inline-status">{v.estadoVenta} · </span>
-            {v.cliente?.email}
+            {v.cliente?.email || (v.cliente?.documento ? `Doc: ${v.cliente.documento}` : "Mostrador")}
           </span>
         </div>
+      ),
+    },
+    {
+      header: "Empleado",
+      className: "ru-v-col-empleado",
+      render: (v) => (
+        <span
+          className="ru-v-cell-date"
+          title={v.empleado?.nombre || "Compra directa en tienda online"}
+        >
+          {v.empleado?.nombre || "Tienda online"}
+        </span>
       ),
     },
     {
@@ -286,11 +300,6 @@ export default function Ventas() {
       },
     },
     {
-      header: "Estado pago",
-      className: "ru-v-col-estado-pago",
-      render: (v) => <Badge plain color={ESTADO_PAGO_META[v.estadoPago]}>{v.estadoPago}</Badge>,
-    },
-    {
       header: "Acciones",
       className: "ru-v-col-acciones",
       render: (v) => {
@@ -299,9 +308,13 @@ export default function Ventas() {
         const devolvible = esVentaDevolvible(v);
         const estaCancelada = v.estadoVenta === "Cancelada";
         const estaCompletada = v.estadoVenta === "Completada";
-        const bloqueoCancel = obtenerMotivoBloqueoCancelacion(v, puedeCancelarVentas);
+        const tituloCancelar = estaCompletada
+          ? "Anular venta en efectivo del mismo día (solo Administrador, con motivo)"
+          : "Cancelar venta (requiere motivo obligatorio)";
+        const bloqueoCancel = obtenerMotivoBloqueoCancelacion(v, puedeCancelarVentas, usuarioActual);
         const puedeCancelar = !bloqueoCancel;
-        const tieneFactura = !estaCancelada && (v.estadoPago === "Pagado" || estaCompletada);
+        // Toda venta que no esté cancelada ya está pagada
+        const tieneFactura = !estaCancelada;
         const generandoFactura = cargandoFacturaId === v.id;
 
         return (
@@ -325,9 +338,9 @@ export default function Ventas() {
               }}
               title={
                 editable
-                  ? "Editar venta pendiente (método, productos y observaciones)"
+                  ? "Editar notas y fecha de entrega"
                   : motivoBloqueoEdicion ||
-                    "Solo se pueden editar ventas en estado Pendiente creadas desde el panel administrativo"
+                    "Solo se pueden editar las notas y la fecha de entrega de ventas en Procesando"
               }
             >
               <Icons.Pencil width={15} height={15} />
@@ -358,7 +371,7 @@ export default function Ventas() {
                 if (!puedeCancelar) return;
                 setCancelTarget(v);
               }}
-              title={bloqueoCancel || "Cancelar venta (requiere motivo obligatorio)"}
+              title={bloqueoCancel || tituloCancelar}
             >
               <Icons.Ban width={15} height={15} />
             </button>
@@ -375,7 +388,7 @@ export default function Ventas() {
                 !tieneFactura
                   ? estaCancelada
                     ? "No disponible para ventas canceladas"
-                    : "Disponible solo para ventas pagadas o completadas"
+                    : "Comprobante no disponible"
                   : generandoFactura
                   ? "Generando comprobante PDF..."
                   : "Ver / descargar factura PDF"
@@ -405,7 +418,7 @@ export default function Ventas() {
 
         {/* Barra global de búsqueda + filtros en línea + botón crear */}
         <FiltrarBuscarGlobal
-          searchPlaceholder="Buscar por código, cliente, correo, fecha, total, estado, método u observación..."
+          searchPlaceholder="Buscar por código, cliente, correo, fecha, método de pago, total, estado, producto u observación..."
           searchValue={search}
           onSearchChange={setSearch}
           filters={
@@ -424,25 +437,6 @@ export default function Ventas() {
                   {Object.keys(ESTADO_VENTA_META).map((est) => (
                     <option key={est} value={est}>
                       {est}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="ru-filter-group">
-                <label htmlFor="ventas-filtro-metodo" className="ru-filter-label">
-                  Método de pago:
-                </label>
-                <select
-                  id="ventas-filtro-metodo"
-                  className="ru-filter-select"
-                  value={metodoPagoFilter}
-                  onChange={(e) => setMetodoPagoFilter(e.target.value)}
-                >
-                  <option value="Todos los métodos">Todos los métodos</option>
-                  {metodosPago.map((mp) => (
-                    <option key={mp} value={mp}>
-                      {mp}
                     </option>
                   ))}
                 </select>
@@ -554,7 +548,6 @@ export default function Ventas() {
           mpSandbox={mpSandbox}
           onClose={() => setModal(null)}
           onGuardar={handleCreate}
-          onGuardarYPagarMP={handleCreateAndPayMP}
         />
       )}
 
@@ -563,15 +556,12 @@ export default function Ventas() {
           venta={activeVenta}
           usuarioActual={usuarioActual}
           mpSandbox={mpSandbox}
-          verificandoMP={verificandoMPId === activeVenta.id}
           onClose={() => setModal(null)}
           onEdit={
             esVentaEditable(activeVenta, usuarioActual)
               ? () => setModal({ type: "edit", ventaId: activeVenta.id })
               : undefined
           }
-          onPagarMP={handlePayWithMP}
-          onVerificarMP={handleVerificarPagoMP}
         />
       )}
 
@@ -597,10 +587,9 @@ export default function Ventas() {
         <CancelarVentaModal
           venta={cancelTarget}
           puedeCancelarVentas={puedeCancelarVentas}
-          verificandoMP={verificandoMPId === cancelTarget.id}
+          usuarioActual={usuarioActual}
           onClose={() => setCancelTarget(null)}
           onConfirm={confirmCancel}
-          onVerificarMP={handleVerificarPagoMP}
         />
       )}
 

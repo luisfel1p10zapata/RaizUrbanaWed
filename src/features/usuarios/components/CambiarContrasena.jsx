@@ -9,12 +9,10 @@ import {
 } from 'lucide-react';
 
 import {
+    cambiarContrasena,
     eliminarToken,
     obtenerToken,
 } from '../services/authService';
-
-const API_CAMBIAR_CONTRASENA =
-    'http://localhost:8000/api/auth/perfil/cambiar-contrasena';
 
 function tieneCaracterEspecial(valor) {
     return [...valor].some((caracter) => {
@@ -112,23 +110,6 @@ function obtenerNivelPassword(password, requisitos) {
             .map((requisito) => PENDIENTE_PASSWORD[requisito.id])
             .join(', ')}.`,
     };
-}
-
-function mensajeRespuesta(datos) {
-    if (typeof datos?.detail === 'string') {
-        return datos.detail;
-    }
-
-    if (Array.isArray(datos?.detail)) {
-        return datos.detail
-            .map((detalle) =>
-                String(detalle.msg || 'Dato inválido')
-                    .replace(/^Value error,\s*/i, '')
-            )
-            .join('. ');
-    }
-
-    return 'No fue posible cambiar la contraseña.';
 }
 
 export default function CambiarContrasena() {
@@ -240,40 +221,7 @@ export default function CambiarContrasena() {
         setGuardando(true);
 
         try {
-            const respuesta = await fetch(
-                API_CAMBIAR_CONTRASENA,
-                {
-                    method: 'POST',
-
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Authorization: `Bearer ${token}`,
-                    },
-
-                    body: JSON.stringify({
-                        contrasenaActual: actual,
-                        contrasenaNueva: nueva,
-                    }),
-                }
-            );
-
-            const datos = await respuesta
-                .json()
-                .catch(() => null);
-
-            if (respuesta.status === 401) {
-                eliminarToken();
-
-                navigate('/cuenta/inicio-sesion', {
-                    replace: true,
-                });
-
-                return;
-            }
-
-            if (!respuesta.ok) {
-                throw new Error(mensajeRespuesta(datos));
-            }
+            await cambiarContrasena(actual, nueva);
 
             // El backend ya cerró todas las sesiones.
             eliminarToken();
@@ -292,11 +240,16 @@ export default function CambiarContrasena() {
                 });
             }, 2500);
         } catch (err) {
+            if (err.status === 401) {
+                eliminarToken();
+                navigate('/cuenta/inicio-sesion', {
+                    replace: true,
+                });
+                return;
+            }
             setError(
-                err instanceof TypeError
-                    ? 'No fue posible conectar con el servidor.'
-                    : err.message ||
-                    'No fue posible cambiar la contraseña.'
+                err.message ||
+                'No fue posible cambiar la contraseña.'
             );
         } finally {
             setGuardando(false);

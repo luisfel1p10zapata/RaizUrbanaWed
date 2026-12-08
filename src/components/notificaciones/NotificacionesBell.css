@@ -587,6 +587,18 @@
     display: flex;
   }
 
+  .ru-notif-modal-overlay {
+    padding: 12px;
+    align-items: flex-end;
+  }
+
+  .ru-notif-modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: 88dvh;
+    border-radius: 20px 20px 0 0;
+  }
+
   .ru-notif-header {
     padding: 15px 16px;
     flex-direction: column;
@@ -610,5 +622,40 @@
   .ru-notif-modal-overlay,
   .ru-notif-modal {
     animation: none;
+  }
+}
+
+/* ---------- Mensajes leídos ---------- */
+.ru-notif-read-btn {
+  color: var(--color-text-strong, #22223b);
+}
+
+.ru-notif-read-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: var(--color-secondary, #4a4e69);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.ru-notif-read-at {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--color-text-muted, #7c7889);
+}
+
+@media (max-width: 520px) {
+  .ru-notif-read-btn span:not(.ru-notif-read-count) {
+    display: none;
   }
 }

@@ -143,7 +143,7 @@ export function compraParaBackend(compra) {
     };
   });
 
-  // Al registrar no se envía el estado: el backend guarda toda compra nueva como "Pendiente".
+  // Al registrar no se envía el estado: el backend guarda toda compra nueva como "Registrada" y suma stock.
   // Al editar (la compra ya tiene backendId) sí se envía el estado elegido.
   const esEdicion = Boolean(compra.backendId);
 
@@ -180,6 +180,8 @@ export function compraDesdeBackend(compra) {
     status: compra.estado,
     observations: compra.observaciones || '',
     tipoCompra,
+    idEmpleado: compra.idEmpleado ?? null,
+    empleado: compra.empleado || null,
 
     products: (compra.detalles || []).map((detalle) => ({
       productId: detalle.productoId,

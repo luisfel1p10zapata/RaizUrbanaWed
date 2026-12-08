@@ -61,6 +61,7 @@ class NotificacionController:
         usuario_actual: dict[str, Any],
         limite: int = 20,
         offset: int = 0,
+        estado: str = "todas",
     ) -> NotificacionesListadoResponse:
         try:
             id_usuario = _extraer_id_usuario(usuario_actual)
@@ -68,6 +69,9 @@ class NotificacionController:
                 id_usuario=id_usuario,
                 limite=limite,
                 offset=offset,
+                rol=usuario_actual.get("rol"),
+                permisos=usuario_actual.get("permisos"),
+                estado=estado,
             )
         except Exception as error:
             _manejar_error(error)
@@ -82,6 +86,8 @@ class NotificacionController:
             return self.servicio.marcar_como_leida(
                 id_notificacion=id_notificacion,
                 id_usuario=id_usuario,
+                rol=usuario_actual.get("rol"),
+                permisos=usuario_actual.get("permisos"),
             )
         except Exception as error:
             _manejar_error(error)

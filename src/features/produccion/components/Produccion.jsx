@@ -7,15 +7,12 @@ import {
   CheckCircle,
   DollarSign,
   Ban,
-  Calendar,
-  Filter,
 } from 'lucide-react';
 import { Icons } from '../../../components/ui/Icons';
 import KpiGlobal from '../../../components/ui/KpiGlobal';
 import useProduccion from '../hooks/useProduccion';
 import TableGlobal from '../../../components/ui/TableGlobal';
 import FiltrarBuscarGlobal from '../../../components/ui/FiltrarBuscarGlobal';
-import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
 import AppAlert from '../../../components/ui/AppAlert';
 import ConfirmModal from '../../../components/ui/ConfirmModal';
@@ -86,8 +83,6 @@ export default function Produccion() {
     selectedOrden,
     abrirRegistrar,
     abrirEditar,
-    recargarSelectedOrden,
-    abrirCambiarEstado,
     abrirCancelar,
     abrirCosto,
     abrirVer,
@@ -111,6 +106,13 @@ export default function Produccion() {
     if (window.innerWidth <= 768) {
       slot.style.removeProperty("--ru-row-h");
       setPageSize((prev) => (prev === 6 ? prev : 6));
+      return;
+    }
+
+    if (window.innerWidth <= 1024 || window.innerHeight < 620) {
+      slot.style.removeProperty("--ru-row-h");
+      const filasCompacto = Math.min(MAX_PAGE_SIZE, 8);
+      setPageSize((prev) => (prev === filasCompacto ? prev : filasCompacto));
       return;
     }
 
@@ -169,6 +171,8 @@ export default function Produccion() {
 
     const observer = new ResizeObserver(() => schedule(80));
     observer.observe(slot);
+    const onResize = () => schedule(80);
+    window.addEventListener("resize", onResize);
     schedule(40);
 
     if (document.fonts && document.fonts.ready) {
@@ -178,15 +182,19 @@ export default function Produccion() {
     return () => {
       clearTimeout(timeoutId);
       observer.disconnect();
+      window.removeEventListener("resize", onResize);
     };
   }, [recalcularFilas]);
+
+  // Cantidad de filas visibles para recalcular el alto de la tabla
+  const totalOrdenesPagina = (paginatedOrdenes || []).length;
 
   useEffect(() => {
     if (!loading) {
       const id = requestAnimationFrame(recalcularFilas);
       return () => cancelAnimationFrame(id);
     }
-  }, [loading, (paginatedOrdenes || []).length, recalcularFilas]);
+  }, [loading, totalOrdenesPagina, recalcularFilas]);
 
   // KPIs de órdenes de producción (4 métricas fijas)
   const kpis = useMemo(() => {
@@ -600,8 +608,9 @@ export default function Produccion() {
                 >
                   <option value="">Todos los empleados</option>
                   {empleados.map((emp) => {
-                    const id = emp.id_usuario ?? emp.id;
-                    const nom = emp.nombre_completo || `${emp.nombres} ${emp.apellidos}`;
+                    const id = emp.id_empleado ?? emp.id;
+                    const nomBase = emp.nombre_completo || `${emp.nombres} ${emp.apellidos}`;
+                    const nom = emp.cargo ? `${nomBase} (${emp.cargo})` : nomBase;
                     return (
                       <option key={id} value={id}>
                         {nom}

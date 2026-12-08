@@ -2,6 +2,13 @@
  * Reglas de dominio en frontend para el módulo de Ventas.
  * Identifica estados, roles, origen de creación y métodos de pago por nombre normalizado
  * (nunca por ID) y espeja fielmente las reglas del backend FastAPI.
+ *
+ * Una venta solo existe si ya está pagada:
+ * - Tienda física (Efectivo): se registra Completada.
+ * - Mercado Pago: se crea en Procesando cuando el pago es aprobado.
+ * - Procesando → Completada (entrega) o Cancelada con motivo (devuelve el stock).
+ * - Completada → solo un Administrador puede anular una venta en Efectivo del mismo día;
+ *   en los demás casos se registra una devolución.
  */
 
 export const ORIGEN_PANEL_ADMIN = "panel_admin";
@@ -63,8 +70,8 @@ export const esMetodoMercadoPago = (nombre = "") => {
   return norm === "mercado pago" || norm.replace(/\s+/g, "") === "mercadopago";
 };
 
-export const esMetodoPermitidoPanel = (nombre = "") =>
-  esMetodoEfectivo(nombre) || esMetodoMercadoPago(nombre);
+/** Desde el panel solo se registran ventas pagadas en tienda física (Efectivo). */
+export const esMetodoPermitidoPanel = (nombre = "") => esMetodoEfectivo(nombre);
 
 export const esRolEditorVentas = (usuarioORol) => {
   const rol =
@@ -91,35 +98,20 @@ export const obtenerEtiquetaOrigenVenta = (venta) => {
   return "Ventas administrativo";
 };
 
-const ESTADOS_MP_INICIADOS_O_APROBADOS = new Set([
-  "pending",
-  "in_process",
-  "authorized",
-  "approved",
-]);
-
-const ESTADOS_MP_EN_PROCESO_O_APROBADO = new Set([
-  "in_process",
-  "authorized",
-  "approved",
-]);
+export const esAdministrador = (usuarioORol) => {
+  const rol =
+    typeof usuarioORol === "string"
+      ? usuarioORol
+      : usuarioORol?.rol || usuarioORol?.nombreRol || "";
+  return ["administrador", "admin"].includes(normalizarNombre(rol));
+};
 
 export const tienePagoMPIniciadoOAprobado = (venta) => {
   if (!venta) return false;
-  if (String(venta.mpPreferenceId ?? venta.mp_preference_id ?? "").trim()) {
-    return true;
-  }
-  if (String(venta.mpPaymentId ?? venta.mp_payment_id ?? "").trim()) {
-    return true;
-  }
-  const status = normalizarNombre(venta.mpStatus ?? venta.mp_status);
-  return ESTADOS_MP_INICIADOS_O_APROBADOS.has(status);
-};
-
-export const tienePagoMPEnProcesoOAprobado = (venta) => {
-  if (!venta) return false;
-  const status = normalizarNombre(venta.mpStatus ?? venta.mp_status);
-  return ESTADOS_MP_EN_PROCESO_O_APROBADO.has(status);
+  return Boolean(
+    String(venta.mpPaymentId ?? venta.mp_payment_id ?? "").trim() ||
+      String(venta.mpPreferenceId ?? venta.mp_preference_id ?? "").trim()
+  );
 };
 
 export const fuePagadaPorMercadoPago = (venta, metodoPagoOverride = null) => {
@@ -138,21 +130,9 @@ export const tieneDevolucionesAsociadas = (venta) => {
   );
 };
 
-export const obtenerEstadoPagoDerivado = (estadoVenta = "") => {
-  const norm = normalizarNombre(estadoVenta);
-  if (norm === "completada" || norm === "procesando") return "Pagado";
-  if (norm === "cancelada") return "Cancelado";
-  return "Pendiente";
-};
-
 /**
- * Devuelve el motivo legible si una venta NO puede editarse desde el panel administrativo,
- * o cadena vacía "" si cumple todas las reglas de edición:
- * - Rol actual Empleado o Administrador/Admin
- * - Estado 'Pendiente'
- * - Creada desde el flujo administrativo interno ('panel_admin', no carrito/checkout web)
- * - Sin pago de Mercado Pago iniciado ni aprobado
- * - Sin devoluciones asociadas
+ * Devuelve el motivo legible si una venta NO puede editarse, o "" si se puede.
+ * Solo se editan notas y fecha de entrega de ventas en Procesando (ya pagadas).
  */
 export const obtenerMotivoBloqueoEdicion = (venta, usuarioActual = null) => {
   if (!venta) return "No se encontró la venta seleccionada.";
@@ -161,17 +141,8 @@ export const obtenerMotivoBloqueoEdicion = (venta, usuarioActual = null) => {
     return "Solo los usuarios con rol Empleado o Administrador pueden editar ventas.";
   }
   const estado = normalizarNombre(venta.estadoVenta ?? venta.estado_venta);
-  if (estado !== "pendiente") {
-    return `Solo se pueden editar ventas en estado Pendiente (estado actual: ${venta.estadoVenta}).`;
-  }
-  if (!esVentaCreadaEnPanelAdmin(venta)) {
-    return "Las ventas creadas por clientes desde el carrito/checkout público no se pueden editar desde el panel administrativo.";
-  }
-  if (tienePagoMPIniciadoOAprobado(venta)) {
-    return "No se puede editar porque la venta ya tiene un pago de Mercado Pago iniciado o aprobado.";
-  }
-  if (tieneDevolucionesAsociadas(venta)) {
-    return "No se puede editar porque la venta tiene devoluciones asociadas.";
+  if (estado !== "procesando") {
+    return `Solo se pueden editar las notas y la fecha de entrega de ventas en Procesando (estado actual: ${venta.estadoVenta}).`;
   }
   return "";
 };
@@ -182,123 +153,71 @@ export const esVentaEditable = (venta, usuarioActual = null) =>
 export const esVentaDevolvible = (venta) =>
   normalizarNombre(venta?.estadoVenta ?? venta?.estado_venta) === "completada";
 
-export const puedeCobrarConMercadoPago = (venta) => {
-  if (!venta) return false;
-  return (
-    normalizarNombre(venta.estadoVenta ?? venta.estado_venta) === "pendiente" &&
-    venta.estadoPago !== "Pagado" &&
-    esMetodoMercadoPago(venta.metodoPago ?? venta.metodo_pago)
-  );
-};
-
-export const puedeVerificarMercadoPago = (venta) => {
-  if (!venta) return false;
-  return (
-    normalizarNombre(venta.estadoVenta ?? venta.estado_venta) === "pendiente" &&
-    (esMetodoMercadoPago(venta.metodoPago ?? venta.metodo_pago) ||
-      tienePagoMPIniciadoOAprobado(venta))
-  );
-};
-
 /**
- * Devuelve las transiciones válidas desde el estado actual de la venta,
- * según su estado y método de pago (por nombre normalizado).
+ * Anulación administrativa: un Administrador puede anular una venta Completada
+ * en Efectivo el mismo día de su registro (devuelve el stock y queda en el historial).
  */
-export const obtenerTransicionesValidas = (venta, metodoPagoOverride = null) => {
+export const esAnulacionAdministrativaPosible = (venta, usuarioActual = null) => {
+  if (!venta || !esAdministrador(usuarioActual)) return false;
+  return (
+    normalizarNombre(venta.estadoVenta ?? venta.estado_venta) === "completada" &&
+    esMetodoEfectivo(venta.metodoPago ?? venta.metodo_pago) &&
+    String(venta.fecha || "").slice(0, 10) === obtenerHoyBogotaISO() &&
+    !tieneDevolucionesAsociadas(venta)
+  );
+};
+
+/** Transiciones válidas desde el estado actual (sin contar la anulación administrativa). */
+export const obtenerTransicionesValidas = (venta) => {
   if (!venta) return [];
   const estadoActual = normalizarNombre(venta.estadoVenta ?? venta.estado_venta);
-  const metodo = metodoPagoOverride ?? venta.metodoPago ?? venta.metodo_pago ?? "";
-  const efectivo = esMetodoEfectivo(metodo);
-  const pagadaMP = fuePagadaPorMercadoPago(venta, metodo);
-  const mpEnProcesoOAprobado = tienePagoMPEnProcesoOAprobado(venta);
-
-  if (estadoActual === "pendiente") {
-    if (efectivo && !pagadaMP) {
-      return ["Procesando", "Completada", "Cancelada"];
-    }
-    if (mpEnProcesoOAprobado) {
-      return [];
-    }
-    return ["Cancelada"];
-  }
-
-  if (estadoActual === "procesando") {
-    if (efectivo && !pagadaMP) {
-      return ["Completada", "Cancelada"];
-    }
-    return ["Completada"];
-  }
-
+  if (estadoActual === "procesando") return ["Completada", "Cancelada"];
+  // Ventas antiguas que quedaron en Pendiente: solo se pueden cancelar
+  if (estadoActual === "pendiente") return ["Cancelada"];
   return [];
 };
 
-/**
- * Devuelve la acción rápida contextual de avance de estado para la columna Acciones,
- * evitando duplicar el cambio de estado en la píldora y el modal de edición.
- */
+/** Acción rápida de la columna Acciones: marcar como entregada una venta en Procesando. */
 export const obtenerAccionRapidaEstado = (venta) => {
   if (!venta) return null;
-  const estadoActual = normalizarNombre(venta.estadoVenta ?? venta.estado_venta);
-  const transicionesAvance = obtenerTransicionesValidas(venta).filter(
-    (est) => normalizarNombre(est) !== "cancelada"
-  );
-
-  if (transicionesAvance.length === 0) return null;
-
-  if (estadoActual === "procesando") {
-    return {
-      tipo: "completar",
-      estadosDestino: ["Completada"],
-      estadoPorDefecto: "Completada",
-      titulo: "Marcar venta como Completada",
-      descripcion: "Confirma la entrega de esta venta y registra la fecha de entrega de hoy.",
-    };
-  }
-
-  if (estadoActual === "pendiente") {
-    return {
-      tipo: "avanzar",
-      estadosDestino: transicionesAvance.includes("Completada")
-        ? ["Completada", ...transicionesAvance.filter((e) => e !== "Completada")]
-        : transicionesAvance,
-      estadoPorDefecto: transicionesAvance.includes("Completada")
-        ? "Completada"
-        : transicionesAvance[0],
-      titulo: "Avanzar / completar venta en Efectivo",
-      descripcion: "Registra el cobro recibido (Procesando) o completa directamente el pago y la entrega.",
-    };
-  }
-
-  return null;
+  if (normalizarNombre(venta.estadoVenta ?? venta.estado_venta) !== "procesando") return null;
+  return {
+    tipo: "completar",
+    estadosDestino: ["Completada"],
+    estadoPorDefecto: "Completada",
+    titulo: "Marcar venta como Completada",
+    descripcion: "Confirma la entrega de este pedido ya pagado.",
+  };
 };
 
 /**
- * Devuelve el motivo/guía si la venta NO puede cancelarse directamente, o "" si puede abrirse el modal de cancelación.
+ * Devuelve el motivo si la venta NO puede cancelarse/anularse, o "" si puede abrirse el modal.
  */
-export const obtenerMotivoBloqueoCancelacion = (venta, puedeCancelarPermiso = true) => {
+export const obtenerMotivoBloqueoCancelacion = (
+  venta,
+  puedeCancelarPermiso = true,
+  usuarioActual = null
+) => {
   if (!venta) return "No se encontró la venta.";
   const estadoActual = normalizarNombre(venta.estadoVenta ?? venta.estado_venta);
   if (estadoActual === "cancelada") {
     return `La venta "${venta.codigo}" ya se encuentra en estado Cancelada.`;
   }
-  if (estadoActual === "completada") {
-    return "No se puede cancelar una venta en estado Completada. Si el cliente devuelve productos, registra una devolución.";
+  if (!puedeCancelarPermiso) {
+    return "No tienes permiso para cancelar ventas (requiere permiso 'Ventas' o 'Acceso Total').";
   }
   if (tieneDevolucionesAsociadas(venta)) {
     return "No se puede cancelar esta venta porque tiene devoluciones asociadas.";
   }
-  if (estadoActual === "procesando" && fuePagadaPorMercadoPago(venta)) {
-    return "Esta venta ya fue pagada mediante Mercado Pago y no puede cancelarse directamente. Gestiona el reembolso desde el panel de Mercado Pago.";
+  if (estadoActual === "completada") {
+    if (esAnulacionAdministrativaPosible(venta, usuarioActual)) return "";
+    if (esAdministrador(usuarioActual) && esMetodoEfectivo(venta.metodoPago)) {
+      return "Solo se puede anular una venta en efectivo el mismo día de su registro. Para esta venta registra una devolución.";
+    }
+    return "Una venta Completada no se puede cancelar. Si el cliente devuelve productos, registra una devolución.";
   }
-  if (estadoActual === "pendiente" && tienePagoMPEnProcesoOAprobado(venta)) {
-    return "Esta venta tiene un pago en proceso o aprobado en Mercado Pago. Verifica primero el estado en Mercado Pago o gestiona un reembolso antes de cancelar.";
-  }
-  if (!puedeCancelarPermiso) {
-    return "No tienes permiso para cancelar ventas (requiere permiso 'Ventas' o 'Acceso Total').";
-  }
-  const transiciones = obtenerTransicionesValidas(venta);
-  if (!transiciones.includes("Cancelada")) {
-    return `No es posible cancelar una venta en estado ${venta.estadoVenta} con el método de pago ${venta.metodoPago}.`;
+  if (!obtenerTransicionesValidas(venta).includes("Cancelada")) {
+    return `No es posible cancelar una venta en estado ${venta.estadoVenta}.`;
   }
   return "";
 };

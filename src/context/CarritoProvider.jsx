@@ -30,7 +30,7 @@ import {
   sincronizarCarritoLocalConServidor,
   vaciarCarritoLocal,
 } from '../features/ventas/utils/carritoStorage';
-import { esMetodoPermitidoPanel } from '../features/ventas/utils/ventasRules';
+import { esMetodoMercadoPago } from '../features/ventas/utils/ventasRules';
 
 function normalizarFotoPublica(foto) {
   if (typeof foto === 'string') return foto.trim();
@@ -206,7 +206,8 @@ export default function CarritoProvider({ children }) {
         };
 
         const mpsPermitidos = (Array.isArray(auxRes?.metodosPago) ? auxRes.metodosPago : []).filter(
-          (m) => esMetodoPermitidoPanel(m?.nombre)
+          // La tienda online solo cobra con Mercado Pago (la venta se crea al aprobarse el pago)
+          (m) => esMetodoMercadoPago(m?.nombre)
         );
 
         variantesPublicasCargadasRef.current = false;

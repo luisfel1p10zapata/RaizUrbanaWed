@@ -13,7 +13,7 @@ class BajaInsumoRepository:
     def registrar(
         self,
         id_insumo: int,
-        id_usuario: int,
+        id_empleado: int,
         cantidad: int,
         motivo: str,
     ) -> dict[str, Any]:
@@ -32,7 +32,7 @@ class BajaInsumoRepository:
                     """,
                     (
                         id_insumo,
-                        id_usuario,
+                        id_empleado,
                         cantidad,
                         motivo,
                     ),
@@ -49,7 +49,7 @@ class BajaInsumoRepository:
                 return resultado
 
     def listar(self) -> list[dict[str, Any]]:
-        """Lista las bajas con su insumo y usuario responsable."""
+        """Lista las bajas con su insumo y empleado responsable."""
 
         with get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
@@ -59,20 +59,26 @@ class BajaInsumoRepository:
                         b.id_bajas_insumos AS id_baja,
                         b.id_insumo,
                         i.nombre AS nombre_insumo,
-                        b.id_usuario,
-                        concat_ws(
+                        b.id_empleado,
+                        BTRIM(concat_ws(
                             ' ',
-                            u.nombres,
-                            u.apellidos
-                        ) AS nombre_usuario,
+                            e.nombres,
+                            e.apellidos
+                        )) AS nombre_empleado,
+                        e.id_usuario,
+                        BTRIM(concat_ws(
+                            ' ',
+                            e.nombres,
+                            e.apellidos
+                        )) AS nombre_usuario,
                         b.cantidad,
                         b.motivo,
                         b.fecha_baja
                     FROM public.tb_bajas_insumo AS b
                     JOIN public.tb_insumos AS i
                         ON i.id_insumo = b.id_insumo
-                    JOIN public.tb_usuario AS u
-                        ON u.id_usuario = b.id_usuario
+                    JOIN public.tb_empleado AS e
+                        ON e.id_empleado = b.id_empleado
                     ORDER BY
                         b.fecha_baja DESC,
                         b.id_bajas_insumos DESC
@@ -95,20 +101,26 @@ class BajaInsumoRepository:
                         b.id_bajas_insumos AS id_baja,
                         b.id_insumo,
                         i.nombre AS nombre_insumo,
-                        b.id_usuario,
-                        concat_ws(
+                        b.id_empleado,
+                        BTRIM(concat_ws(
                             ' ',
-                            u.nombres,
-                            u.apellidos
-                        ) AS nombre_usuario,
+                            e.nombres,
+                            e.apellidos
+                        )) AS nombre_empleado,
+                        e.id_usuario,
+                        BTRIM(concat_ws(
+                            ' ',
+                            e.nombres,
+                            e.apellidos
+                        )) AS nombre_usuario,
                         b.cantidad,
                         b.motivo,
                         b.fecha_baja
                     FROM public.tb_bajas_insumo AS b
                     JOIN public.tb_insumos AS i
                         ON i.id_insumo = b.id_insumo
-                    JOIN public.tb_usuario AS u
-                        ON u.id_usuario = b.id_usuario
+                    JOIN public.tb_empleado AS e
+                        ON e.id_empleado = b.id_empleado
                     WHERE b.id_bajas_insumos = %s
                     """,
                     (id_baja,),

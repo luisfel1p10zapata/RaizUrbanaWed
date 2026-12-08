@@ -137,12 +137,19 @@ def registrar_baja(
         verificar_acceso_bajas
     ),
 ):
-    """Registra una baja para el usuario autenticado."""
+    """Registra una baja para el empleado autenticado."""
+
+    id_empleado = usuario.get("id_empleado")
+    if not id_empleado:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La cuenta autenticada no tiene una ficha de empleado asociada.",
+        )
 
     try:
         return BajaInsumoService().registrar(
             datos=datos,
-            id_usuario=usuario["id"],
+            id_empleado=int(id_empleado),
         )
 
     except psycopg.Error as error:

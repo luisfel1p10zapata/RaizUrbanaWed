@@ -4,7 +4,10 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 
-from app.modules.accesos.presentation.dependencies import exigir_permiso
+from app.modules.accesos.presentation.dependencies import (
+    exigir_permiso,
+    obtener_usuario_actual,
+)
 from app.modules.ventas.application.actualizar_venta import ActualizarVenta
 from app.modules.ventas.application.cambiar_estado_venta import CambiarEstadoVenta
 from app.modules.ventas.application.eliminar_venta import EliminarVenta
@@ -16,6 +19,8 @@ from app.modules.ventas.application.obtener_metricas_ventas import (
 from app.modules.ventas.application.obtener_venta import ObtenerVenta
 from app.modules.ventas.application.registrar_venta import RegistrarVenta
 from app.modules.ventas.application.schemas import (
+    ClienteAuxiliar,
+    ClienteRapidoCreate,
     VentaCancelacionRequest,
     VentaCreate,
     VentaEstadoUpdate,
@@ -26,6 +31,7 @@ from app.modules.ventas.application.schemas import (
     VentasMetricas,
     VentaUpdate,
 )
+from app.modules.ventas.infrastructure.venta_repository import VentaRepository
 from app.modules.ventas.domain.exceptions import (
     EstadoVentaInvalidoError,
     VentaCancelacionNoPermitidaError,
@@ -93,6 +99,86 @@ def obtener_auxiliares(
     """Obtiene los datos maestros necesarios para crear y editar ventas (clientes, métodos de pago, productos con variantes)."""
     caso_uso = ObtenerAuxiliaresVentas()
     return caso_uso.ejecutar()
+
+
+@router.post(
+    "/clientes-rapido",
+    response_model=ClienteAuxiliar,
+    status_code=status.HTTP_201_CREATED,
+)
+def crear_cliente_rapido(
+    datos: ClienteRapidoCreate,
+    _usuario: dict[str, Any] = Depends(permiso_ventas),
+):
+    """Registra un cliente rápido sin cuenta (tienda física) sin salir del flujo de venta."""
+    try:
+        creado = VentaRepository().crear_cliente_rapido(datos.model_dump())
+        return ClienteAuxiliar.model_validate(creado)
+    except VentaConflictoError as err:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(err),
+        )
+    except ValueError as err:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(err),
+        )
+
+
+@router.get("/mis-pedidos", response_model=VentaPagina, status_code=status.HTTP_200_OK)
+def listar_mis_pedidos(
+    estado_venta: str | None = Query(default=None, alias="estadoVenta"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=50, alias="pageSize"),
+    usuario: dict[str, Any] = Depends(obtener_usuario_actual),
+):
+    """Lista únicamente los pedidos del cliente autenticado (filtrados por su id_cliente)."""
+    id_cliente = usuario.get("id_cliente")
+    if id_cliente is None:
+        id_cliente = VentaRepository().obtener_id_cliente_de_usuario(int(usuario["id"]))
+
+    if id_cliente is None:
+        return VentaPagina(items=[], total=0, page=page, page_size=page_size, total_pages=0)
+
+    filtros = VentaFiltros(
+        id_cliente=int(id_cliente),
+        estado_venta=estado_venta,
+        page=page,
+        page_size=page_size,
+    )
+    return ListarVentas().ejecutar(filtros)
+
+
+@router.get("/mis-pedidos/{venta_id}", response_model=VentaResponse, status_code=status.HTTP_200_OK)
+def obtener_mi_pedido(
+    venta_id: int,
+    usuario: dict[str, Any] = Depends(obtener_usuario_actual),
+):
+    """Obtiene el detalle de un pedido únicamente si pertenece al cliente autenticado."""
+    try:
+        venta = ObtenerVenta().ejecutar(venta_id)
+    except VentaNoEncontradaError as err:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(err),
+        )
+
+    id_cliente_sesion = usuario.get("id_cliente")
+    if id_cliente_sesion is None:
+        id_cliente_sesion = VentaRepository().obtener_id_cliente_de_usuario(int(usuario["id"]))
+
+    es_dueno = (
+        (id_cliente_sesion is not None and venta.cliente.id == int(id_cliente_sesion))
+        or (venta.cliente.id_usuario is not None and venta.cliente.id_usuario == int(usuario["id"]))
+    )
+    if not es_dueno:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permiso para consultar este pedido.",
+        )
+
+    return venta
 
 
 @router.post("", response_model=VentaResponse, status_code=status.HTTP_201_CREATED)

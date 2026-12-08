@@ -1,6 +1,8 @@
 
 """Endpoints del módulo de Métodos de Pago."""
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, status
 
 from app.modules.metodo_pago.application.service import (
@@ -72,13 +74,20 @@ def registrar_metodo_pago(datos: MetodoPagoCreate):
 def listar_metodos_pago(
     buscar: str | None = None,
     estado: str | None = None,
+    uso: Literal["ventas", "compras"] | None = None,
     limite: int = 500,
     offset: int = 0,
 ):
+    """Lista los métodos de pago; con uso=ventas|compras devuelve solo los habilitados para ese uso."""
     try:
-        return MetodoPagoService().listar_metodos(
+        metodos = MetodoPagoService().listar_metodos(
             buscar=buscar, estado=estado, limite=limite, offset=offset
         )
+        if uso == "ventas":
+            return [m for m in metodos if m.aplica_ventas]
+        if uso == "compras":
+            return [m for m in metodos if m.aplica_compras]
+        return metodos
     except Exception as error:
         manejar_error(error)
 

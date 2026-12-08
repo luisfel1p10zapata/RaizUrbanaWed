@@ -98,9 +98,9 @@
 }
 
 /* ==================================================================
-   2. CONTENCIÓN 100dvh SIN SCROLL (ESCRITORIO / PORTÁTILES)
+   2. CONTENCIÓN 100dvh SIN SCROLL (ESCRITORIO >= 1025px y >= 620px)
    ================================================================== */
-@media (min-width: 769px) and (min-height: 520px) {
+@media (min-width: 1025px) and (min-height: 620px) {
   html:has(.ru-roles-root),
   body:has(.ru-roles-root),
   #root:has(.ru-roles-root),
@@ -674,6 +674,15 @@
    10. COLUMNAS ADAPTATIVAS POR RESOLUCIÓN (SIN SCROLL HORIZONTAL)
    ================================================================== */
 @media (max-width: 1024px) and (min-width: 769px) {
+  .ru-roles-root .produccion-table-card .produccion-table-wrapper {
+    overflow-x: auto !important;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ru-roles-root .produccion-table-card .produccion-table {
+    min-width: 620px;
+    table-layout: auto;
+  }
   .ru-roles-root .ru-r-col-id {
     display: none !important;
   }

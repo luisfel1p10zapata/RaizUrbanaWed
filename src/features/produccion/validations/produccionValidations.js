@@ -3,7 +3,7 @@
  * Basadas en el contrato de base de datos de PostgreSQL y FastAPI.
  */
 
-import { getFechaLocalHoy, esFechaAnteriorAHoy } from '../../../utils/dateUtils';
+import { esFechaAnteriorAHoy } from '../../../utils/dateUtils';
 
 /**
  * Formatea una fecha YYYY-MM-DD a DD/MM/AAAA sin desfase de zona horaria.
@@ -320,7 +320,7 @@ export const transicionesPermitidas = (estadoActual, todosLosEstados = []) => {
   return todosLosEstados.map((est) => {
     const normDestino = normalizarEstado(est.nombre);
     const esActual = normDestino === normActual;
-    let permitida = false;
+    let permitida;
     let motivo = '';
 
     if (esActual) {

@@ -894,8 +894,6 @@ export default function Usuarios() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [rolFilter, setRolFilter] = useState("");
   const [estadoFilter, setEstadoFilter] = useState("");
-  const [fechaDesde, setFechaDesde] = useState("");
-  const [fechaHasta, setFechaHasta] = useState("");
   const [pageSize, setPageSize] = useState(calcularPageSizeInicial);
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState(null);
@@ -951,6 +949,13 @@ export default function Usuarios() {
     if (window.innerWidth <= 768) {
       slot.style.removeProperty("--ru-row-h");
       setPageSize((prev) => (prev === 6 ? prev : 6));
+      return;
+    }
+
+    if (window.innerWidth <= 1024 || window.innerHeight < 620) {
+      slot.style.removeProperty("--ru-row-h");
+      const filasCompacto = Math.min(MAX_PAGE_SIZE, 8);
+      setPageSize((prev) => (prev === filasCompacto ? prev : filasCompacto));
       return;
     }
 
@@ -1011,6 +1016,8 @@ export default function Usuarios() {
 
     const observer = new ResizeObserver(() => schedule(80));
     observer.observe(slot);
+    const onResize = () => schedule(80);
+    window.addEventListener("resize", onResize);
     schedule(40);
 
     if (document.fonts && document.fonts.ready) {
@@ -1020,6 +1027,7 @@ export default function Usuarios() {
     return () => {
       clearTimeout(timeoutId);
       observer.disconnect();
+      window.removeEventListener("resize", onResize);
     };
   }, [recalcularFilas]);
 
@@ -1068,12 +1076,7 @@ export default function Usuarios() {
     };
   }, []);
 
-  const filtroFechasError =
-    fechaDesde && fechaHasta && fechaDesde > fechaHasta
-      ? 'La fecha "desde" no puede ser mayor que "hasta".'
-      : "";
-
-  const hayFiltrosActivos = Boolean(rolFilter || estadoFilter || fechaDesde || fechaHasta);
+  const hayFiltrosActivos = Boolean(rolFilter || estadoFilter);
 
   const cargarUsuarios = useCallback(async () => {
     const seq = ++requestSeqRef.current;
@@ -1083,8 +1086,6 @@ export default function Usuarios() {
         search: debouncedSearch,
         rol: rolFilter,
         estado: estadoFilter,
-        fechaDesde: filtroFechasError ? "" : fechaDesde,
-        fechaHasta: filtroFechasError ? "" : fechaHasta,
         page,
         pageSize,
       });
@@ -1122,9 +1123,6 @@ export default function Usuarios() {
     debouncedSearch,
     rolFilter,
     estadoFilter,
-    fechaDesde,
-    fechaHasta,
-    filtroFechasError,
     page,
     pageSize,
     normalizarUsuario,
@@ -1365,7 +1363,7 @@ export default function Usuarios() {
 
         {/* Barra global de búsqueda + filtros en línea + botón de crear lado a lado */}
         <FiltrarBuscarGlobal
-          searchPlaceholder="Buscar por ID, documento, nombre, correo, teléfono, rol, estado o fecha..."
+          searchPlaceholder="Buscar por ID, documento, nombre, correo, teléfono, dirección, rol, estado o fecha..."
           searchValue={search}
           onSearchChange={(val) => {
             setSearch(val);
@@ -1415,35 +1413,6 @@ export default function Usuarios() {
                 </select>
               </div>
 
-              <div className="ru-filter-group ru-filter-dates">
-                <label htmlFor="usuarios-fecha-desde" className="ru-filter-label">
-                  Fecha desde:
-                </label>
-                <input
-                  id="usuarios-fecha-desde"
-                  type="date"
-                  className="ru-filter-date"
-                  value={fechaDesde}
-                  onChange={(e) => {
-                    setFechaDesde(e.target.value);
-                    setPage(1);
-                  }}
-                />
-                <label htmlFor="usuarios-fecha-hasta" className="ru-filter-label">
-                  hasta:
-                </label>
-                <input
-                  id="usuarios-fecha-hasta"
-                  type="date"
-                  className="ru-filter-date"
-                  value={fechaHasta}
-                  onChange={(e) => {
-                    setFechaHasta(e.target.value);
-                    setPage(1);
-                  }}
-                />
-              </div>
-
               {hayFiltrosActivos && (
                 <button
                   type="button"
@@ -1451,19 +1420,11 @@ export default function Usuarios() {
                   onClick={() => {
                     setRolFilter("");
                     setEstadoFilter("");
-                    setFechaDesde("");
-                    setFechaHasta("");
                     setPage(1);
                   }}
                 >
                   Limpiar filtros
                 </button>
-              )}
-
-              {filtroFechasError && (
-                <span className="ru-filter-error">
-                  ⚠️ {filtroFechasError}
-                </span>
               )}
             </>
           }

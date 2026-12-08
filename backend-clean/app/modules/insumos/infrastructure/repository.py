@@ -101,6 +101,7 @@ class InsumoRepository:
     def guardar(
         self,
         datos: dict[str, Any],
+        id_empleado: int | None = None,
     ) -> dict[str, Any]:
         """Registra un insumo y devuelve el registro creado."""
 
@@ -124,7 +125,7 @@ class InsumoRepository:
                             datos["stock_minimo"],
                             datos.get("stock_maximo"),
                             datos.get("foto_insumo"),
-                            None,
+                            id_empleado,
                         ),
                     )
 

@@ -2,7 +2,12 @@
 """Endpoints del módulo de Compras."""
 
 from datetime import date
-from fastapi import APIRouter, HTTPException, Query, status
+from typing import Any
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from app.modules.accesos.presentation.dependencies import (
+    exigir_permiso,
+)
 
 from app.modules.compras.application.service import (
     CompraService,
@@ -30,6 +35,8 @@ router = APIRouter(
     prefix="/compras",
     tags=["Compras"],
 )
+
+permiso_compras = exigir_permiso("Compras")
 
 
 def manejar_error(error: Exception):
@@ -77,11 +84,17 @@ def manejar_error(error: Exception):
     response_model=CompraResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def registrar_compra(datos: CompraCreate):
+def registrar_compra(
+    datos: CompraCreate,
+    usuario: dict[str, Any] = Depends(permiso_compras),
+):
     """Registrar una compra."""
 
     try:
-        return CompraService().registrar_compra(datos)
+        return CompraService().registrar_compra(
+            datos,
+            id_empleado=usuario.get("id_empleado"),
+        )
     except Exception as error:
         manejar_error(error)
 
@@ -98,6 +111,7 @@ def listar_compras(
     fecha_hasta: date | None = None,
     limite: int = 500,
     offset: int = 0,
+    _usuario: dict[str, Any] = Depends(permiso_compras),
 ):
     """Listar las compras registradas con filtros opcionales."""
 
@@ -117,7 +131,9 @@ def listar_compras(
 
 @router.get("/metricas", response_model=CompraMetricasResponse)
 @router.get("/conteos", response_model=CompraMetricasResponse)
-def obtener_metricas_compras():
+def obtener_metricas_compras(
+    _usuario: dict[str, Any] = Depends(permiso_compras),
+):
     """Retorna las métricas consolidadas del módulo de compras."""
     try:
         return CompraService().obtener_metricas()
@@ -126,7 +142,9 @@ def obtener_metricas_compras():
 
 
 @router.get("/catalogo-recursos")
-def obtener_catalogo_recursos():
+def obtener_catalogo_recursos(
+    _usuario: dict[str, Any] = Depends(permiso_compras),
+):
     """Retorna proveedores, métodos de pago, insumos y variantes reales."""
     try:
         return CompraService().obtener_catalogo_recursos()
@@ -143,6 +161,7 @@ def listar_compras_paginado(
     fecha_hasta: date | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
+    _usuario: dict[str, Any] = Depends(permiso_compras),
 ):
     """Listar compras con buscador, filtros combinados y paginación en el backend."""
     try:
@@ -160,7 +179,9 @@ def listar_compras_paginado(
 
 
 @router.get("/metodos-pago", response_model=list[str])
-def listar_metodos_pago_compras():
+def listar_metodos_pago_compras(
+    _usuario: dict[str, Any] = Depends(permiso_compras),
+):
     """Métodos de pago que aparecen en las compras registradas (para el filtro)."""
     try:
         return CompraService().listar_metodos_pago()
@@ -172,7 +193,10 @@ def listar_metodos_pago_compras():
     "/{compra_id}",
     response_model=CompraResponse,
 )
-def obtener_compra(compra_id: int):
+def obtener_compra(
+    compra_id: int,
+    _usuario: dict[str, Any] = Depends(permiso_compras),
+):
     """Consultar una compra por ID."""
 
     try:
@@ -190,6 +214,7 @@ def obtener_compra(compra_id: int):
 def editar_compra(
     compra_id: int,
     datos: CompraUpdate,
+    usuario: dict[str, Any] = Depends(permiso_compras),
 ):
     """Editar una compra existente."""
 
@@ -197,6 +222,7 @@ def editar_compra(
         return CompraService().actualizar_compra(
             compra_id,
             datos,
+            id_empleado=usuario.get("id_empleado"),
         )
     except Exception as error:
         manejar_error(error)
@@ -209,6 +235,7 @@ def editar_compra(
 def cambiar_estado_compra(
     compra_id: int,
     datos: CompraEstadoUpdate,
+    usuario: dict[str, Any] = Depends(permiso_compras),
 ):
     """Cambiar el estado de una compra."""
 
@@ -216,6 +243,7 @@ def cambiar_estado_compra(
         return CompraService().cambiar_estado(
             compra_id,
             datos.estado,
+            id_empleado=usuario.get("id_empleado"),
         )
     except Exception as error:
         manejar_error(error)
@@ -225,11 +253,17 @@ def cambiar_estado_compra(
     "/{compra_id}/anular",
     response_model=CompraResponse,
 )
-def anular_compra(compra_id: int):
+def anular_compra(
+    compra_id: int,
+    usuario: dict[str, Any] = Depends(permiso_compras),
+):
     """Anular una compra sin eliminarla físicamente, dejándola en estado Anulada."""
 
     try:
-        return CompraService().anular_compra(compra_id)
+        return CompraService().anular_compra(
+            compra_id,
+            id_empleado=usuario.get("id_empleado"),
+        )
     except Exception as error:
         manejar_error(error)
 
@@ -238,11 +272,17 @@ def anular_compra(compra_id: int):
     "/{compra_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-def eliminar_compra(compra_id: int):
+def eliminar_compra(
+    compra_id: int,
+    usuario: dict[str, Any] = Depends(permiso_compras),
+):
     """Compatibilidad: anula una compra existente sin eliminarla físicamente."""
 
     try:
-        CompraService().eliminar_compra(compra_id)
+        CompraService().eliminar_compra(
+            compra_id,
+            id_empleado=usuario.get("id_empleado"),
+        )
         return None
     except Exception as error:
         manejar_error(error)

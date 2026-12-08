@@ -798,6 +798,35 @@ html[data-theme="dark"] .prov-modal-overlay,
 /* Encabezado, contenedor de tabla y responsive: patrón compartido
    de vistas de listado (src/styles/listview.css). */
 
+/* Tabla y filtros en pantallas compactas (769px - 1280px) */
+@media (max-width: 1280px) and (min-width: 769px) {
+  .proveedores-page .produccion-table-card .produccion-table-wrapper {
+    overflow-x: auto !important;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .proveedores-page .produccion-table-card .produccion-table {
+    min-width: 880px;
+    table-layout: auto;
+  }
+}
+
+@media (max-width: 768px) {
+  .proveedores-page .prov-filtro-grupo {
+    flex: 1 1 100%;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .proveedores-page .prov-filtro-grupo select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
 /* Filtros secundarios en móvil: apilados a lo ancho, sin desbordarse */
 @media (max-width: 480px) {
 

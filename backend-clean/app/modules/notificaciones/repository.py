@@ -90,18 +90,45 @@ class NotificacionRepository:
             "mensaje": fila["mensaje"],
             "leida": bool(fila["leida"]),
             "fecha": fila["fecha"],
+            "fecha_lectura": fila.get("fecha_lectura"),
         }
+
+    def limpiar_leidas_meses_anteriores(self, cursor, conn, id_usuario: int) -> int:
+        """Borra las notificaciones leídas antes del mes actual (script 018).
+
+        Si la función aún no existe en Supabase, no hace nada.
+        """
+        try:
+            cursor.execute(
+                "SELECT public.sp_limpiar_notificaciones_leidas(%s::INT) AS eliminadas;",
+                (int(id_usuario),),
+            )
+            fila = cursor.fetchone()
+            if isinstance(fila, dict):
+                return int(fila.get("eliminadas") or 0)
+            return int(fila[0] or 0) if fila else 0
+        except psycopg.errors.UndefinedFunction:
+            conn.rollback()
+            return 0
 
     def listar_por_usuario(
         self,
         id_usuario: int,
         limite: int = 20,
         offset: int = 0,
-    ) -> tuple[list[dict[str, Any]], int]:
-        """Consulta notificaciones ordenadas por fecha DESC y el total de no leídas."""
+        estado: str = "todas",
+    ) -> tuple[list[dict[str, Any]], int, int]:
+        """Consulta notificaciones del usuario filtradas por estado de lectura.
+
+        estado: 'todas', 'no_leidas' o 'leidas'.
+        Devuelve (items, total_no_leidas, total_leidas).
+        """
 
         with get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
+                # Antes de listar se eliminan las leídas de meses anteriores
+                self.limpiar_leidas_meses_anteriores(cursor, conn, id_usuario)
+
                 try:
                     cursor.execute(
                         """
@@ -112,23 +139,30 @@ class NotificacionRepository:
                             mensaje,
                             leida,
                             fecha,
-                            total_no_leidas
-                        FROM public.sp_listar_notificaciones_usuario(%s::INT, %s::INT, %s::INT);
+                            fecha_lectura,
+                            total_no_leidas,
+                            total_leidas
+                        FROM public.sp_listar_notificaciones_usuario(%s::INT, %s::INT, %s::INT, %s::TEXT);
                         """,
-                        (int(id_usuario), int(limite), int(offset)),
+                        (int(id_usuario), int(limite), int(offset), estado),
                     )
                     filas = cursor.fetchall()
                 except psycopg.errors.UndefinedFunction:
                     conn.rollback()
                     self._registrar_aviso_sp()
                     tabla = self._resolver_tabla_notificaciones(cursor)
+                    filtro_estado = {
+                        "no_leidas": "AND n.leida = FALSE",
+                        "leidas": "AND n.leida = TRUE",
+                    }.get(estado, "")
                     cursor.execute(
                         f"""
                         WITH conteo AS (
-                            SELECT COUNT(*)::BIGINT AS no_leidas
+                            SELECT
+                                COUNT(*) FILTER (WHERE leida = FALSE)::BIGINT AS no_leidas,
+                                COUNT(*) FILTER (WHERE leida = TRUE)::BIGINT AS leidas
                             FROM {tabla}
                             WHERE id_usuario = %s::INT
-                              AND leida = FALSE
                         )
                         SELECT
                             n.id_notificacion,
@@ -137,10 +171,13 @@ class NotificacionRepository:
                             n.mensaje,
                             n.leida,
                             n.fecha,
-                            c.no_leidas AS total_no_leidas
+                            NULL::TIMESTAMPTZ AS fecha_lectura,
+                            c.no_leidas AS total_no_leidas,
+                            c.leidas AS total_leidas
                         FROM {tabla} n
                         CROSS JOIN conteo c
                         WHERE n.id_usuario = %s::INT
+                          {filtro_estado}
                         ORDER BY n.fecha DESC, n.id_notificacion DESC
                         LIMIT %s::INT
                         OFFSET %s::INT;
@@ -150,11 +187,45 @@ class NotificacionRepository:
                     filas = cursor.fetchall()
 
                 if not filas:
-                    return [], 0
+                    totales = self._contar_por_estado(cursor, id_usuario)
+                    return [], totales[0], totales[1]
 
                 total_no_leidas = int(filas[0].get("total_no_leidas") or 0)
+                total_leidas = int(filas[0].get("total_leidas") or 0)
                 items = [self._normalizar_fila(fila) for fila in filas]
-                return items, total_no_leidas
+                return items, total_no_leidas, total_leidas
+
+    def _contar_por_estado(self, cursor, id_usuario: int) -> tuple[int, int]:
+        """Totales de no leídas y leídas cuando el filtro no devuelve filas."""
+        try:
+            # Con el SP se respetan los mismos permisos de visibilidad del listado
+            cursor.execute(
+                """
+                SELECT total_no_leidas, total_leidas
+                FROM public.sp_listar_notificaciones_usuario(%s::INT, 1, 0, 'todas');
+                """,
+                (int(id_usuario),),
+            )
+            fila = cursor.fetchone()
+            if not fila:
+                return 0, 0
+            return int(fila.get("total_no_leidas") or 0), int(fila.get("total_leidas") or 0)
+        except psycopg.errors.UndefinedFunction:
+            cursor.connection.rollback()
+
+        tabla = self._resolver_tabla_notificaciones(cursor)
+        cursor.execute(
+            f"""
+            SELECT
+                COUNT(*) FILTER (WHERE leida = FALSE) AS no_leidas,
+                COUNT(*) FILTER (WHERE leida = TRUE) AS leidas
+            FROM {tabla}
+            WHERE id_usuario = %s::INT;
+            """,
+            (int(id_usuario),),
+        )
+        fila = cursor.fetchone() or {}
+        return int(fila.get("no_leidas") or 0), int(fila.get("leidas") or 0)
 
     def marcar_como_leida(
         self,

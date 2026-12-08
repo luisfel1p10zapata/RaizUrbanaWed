@@ -97,9 +97,9 @@
 }
 
 /* ==================================================================
-   2. CONTENCIÓN 100dvh SIN SCROLL (ESCRITORIO / PORTÁTILES)
+   2. CONTENCIÓN 100dvh SIN SCROLL (ESCRITORIO >= 1025px y >= 620px)
    ================================================================== */
-@media (min-width: 769px) and (min-height: 520px) {
+@media (min-width: 1025px) and (min-height: 620px) {
   html:has(.ru-ventas-root),
   body:has(.ru-ventas-root),
   #root:has(.ru-ventas-root),
@@ -876,8 +876,9 @@
   .ru-ventas-root .produccion-table-card button.produccion-pagination-button { min-width: 28px; height: 28px; font-size: 12.5px; }
 }
 
-@media (max-height: 519px) {
+@media (max-height: 619px) {
   .ru-ventas-root .produccion-table-wrapper {
+    overflow-x: auto;
     overflow-y: auto;
   }
 }
@@ -911,17 +912,26 @@
   .ru-ventas-root .ru-v-col-acciones     { width: 170px; }
 }
 
-/* <= 1024px (tablet horizontal / ventana dividida): ocultar Código y mostrarlo inline (5 columnas esenciales) */
+/* <= 1024px (tablet horizontal / ventana dividida): ocultar Código y mostrarlo inline + scroll horizontal seguro */
 @media (max-width: 1024px) and (min-width: 769px) {
+  .ru-ventas-root .produccion-table-card .produccion-table-wrapper {
+    overflow-x: auto !important;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ru-ventas-root .produccion-table-card .produccion-table {
+    min-width: 700px;
+    table-layout: auto;
+  }
   .ru-ventas-root .ru-v-col-codigo {
     display: none !important;
   }
-  .ru-ventas-root .ru-v-col-cliente      { padding-left: 16px !important; }
+  .ru-ventas-root .ru-v-col-cliente      { padding-left: 16px !important; min-width: 185px; }
   .ru-v-inline-code                      { display: inline; }
-  .ru-ventas-root .ru-v-col-metodo       { width: 108px; }
-  .ru-ventas-root .ru-v-col-total        { width: 106px; }
-  .ru-ventas-root .ru-v-col-estado-venta { width: 120px; }
-  .ru-ventas-root .ru-v-col-acciones     { width: 164px; }
+  .ru-ventas-root .ru-v-col-metodo       { width: 112px; }
+  .ru-ventas-root .ru-v-col-total        { width: 110px; }
+  .ru-ventas-root .ru-v-col-estado-venta { width: 122px; }
+  .ru-ventas-root .ru-v-col-acciones     { width: 166px; }
 }
 
 /* Tablet y móvil (<= 768px): la tabla pasa a tarjetas con todas las columnas

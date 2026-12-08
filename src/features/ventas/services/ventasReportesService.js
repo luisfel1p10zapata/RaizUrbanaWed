@@ -107,7 +107,6 @@ export function exportarVentasExcel(ventas = []) {
     'Método de Pago': v.metodoPago || '—',
     'Total': Math.round(Number(v.total) || 0),
     'Estado Venta': v.estadoVenta || '—',
-    'Estado Pago': v.estadoPago || '—',
   }));
 
   const hoja = XLSX.utils.json_to_sheet(filas);
@@ -130,7 +129,6 @@ export function exportarVentasExcel(ventas = []) {
     { wch: 18 }, // Método de Pago
     { wch: 16 }, // Total
     { wch: 15 }, // Estado Venta
-    { wch: 14 }, // Estado Pago
   ];
 
   const libro = XLSX.utils.book_new();
@@ -206,7 +204,6 @@ export function exportarVentasPDF(ventas = [], filtros = {}) {
       'Método de Pago',
       'Total',
       'Estado Venta',
-      'Estado Pago',
     ]],
     body: ventas.map((v) => [
       v.codigo || String(v.id || ''),
@@ -216,7 +213,6 @@ export function exportarVentasPDF(ventas = [], filtros = {}) {
       v.metodoPago || '—',
       formatoCOP(v.total),
       v.estadoVenta || '—',
-      v.estadoPago || '—',
     ]),
     styles: {
       font: 'helvetica',
@@ -238,13 +234,12 @@ export function exportarVentasPDF(ventas = [], filtros = {}) {
     },
     columnStyles: {
       0: { cellWidth: 18, halign: 'center', fontStyle: 'bold' },
-      1: { cellWidth: 44 },
-      2: { cellWidth: 56 },
+      1: { cellWidth: 56 },
+      2: { cellWidth: 70 },
       3: { cellWidth: 24, halign: 'center' },
       4: { cellWidth: 32 },
       5: { cellWidth: 28, halign: 'right', fontStyle: 'bold' },
       6: { cellWidth: 28, halign: 'center' },
-      7: { cellWidth: 26, halign: 'center' },
     },
     didDrawPage: (data) => {
       const totalPaginas = doc.getNumberOfPages();
@@ -382,7 +377,7 @@ export function construirFacturaVentaPDF(venta) {
   doc.text(`Fecha de venta: ${venta.fecha || '—'}`, rightX, yInfo + 14);
   doc.text(`Método de pago: ${venta.metodoPago || '—'}`, rightX, yInfo + 20);
   doc.text(
-    `Estado: ${venta.estadoVenta || '—'} · Pago: ${venta.estadoPago || '—'}`,
+    `Estado: ${venta.estadoVenta || '—'}`,
     rightX,
     yInfo + 26
   );

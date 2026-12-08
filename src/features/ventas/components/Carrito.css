@@ -66,8 +66,9 @@
     background-color: #12131C;
   }
 
-  /* Contención 100dvh sin scroll en escritorio/portátil (mismo patrón que Orden de Producción) */
-  @media (min-width: 901px) and (min-height: 580px) {
+  /* Contención 100dvh sin scroll en escritorio (>= 1025px y >= 640px).
+     En pantallas pequeñas o tablets permite scroll natural para evitar recortes. */
+  @media (min-width: 1025px) and (min-height: 640px) {
     html:has(.carrito-module),
     body:has(.carrito-module),
     #root:has(.carrito-module) {
@@ -1818,7 +1819,7 @@
   }
 
   /* Portátiles compactos (<= 780px alto) */
-  @media (max-height: 780px) and (min-width: 901px) {
+  @media (max-height: 780px) and (min-width: 1025px) {
     .carrito-module .checkout-header { margin-bottom: 8px; }
     .carrito-module .checkout-header .page-title { font-size: 24px; }
     .carrito-module .checkout-stepper { padding: 10px 20px 9px; }
@@ -1832,6 +1833,13 @@
   /* ================================================================== */
   /* RESPONSIVE                                                         */
   /* ================================================================== */
+  @media (max-width: 1024px) {
+    .carrito-module {
+      padding: 20px 18px 40px;
+      min-height: calc(100dvh - 64px);
+    }
+  }
+
   @media (max-width: 900px) {
     .carrito-module {
       padding: 20px 16px 40px;

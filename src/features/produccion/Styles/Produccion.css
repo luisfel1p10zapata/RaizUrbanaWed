@@ -191,9 +191,9 @@
 }
 
 /* ==================================================================
-   2. CONTENCIÓN 100dvh SIN SCROLL (ESCRITORIO / PORTÁTILES)
+   2. CONTENCIÓN 100dvh SIN SCROLL (ESCRITORIO >= 1025px y >= 620px)
    ================================================================== */
-@media (min-width: 769px) and (min-height: 520px) {
+@media (min-width: 1025px) and (min-height: 620px) {
   html:has(.ru-produccion-root),
   body:has(.ru-produccion-root),
   #root:has(.ru-produccion-root),
@@ -974,6 +974,15 @@
 }
 
 @media (max-width: 1024px) and (min-width: 769px) {
+  .ru-produccion-root .produccion-table-card .produccion-table-wrapper {
+    overflow-x: auto !important;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ru-produccion-root .produccion-table-card .produccion-table {
+    min-width: 700px;
+    table-layout: auto;
+  }
   .ru-produccion-root .ru-p-col-codigo {
     display: none !important;
   }

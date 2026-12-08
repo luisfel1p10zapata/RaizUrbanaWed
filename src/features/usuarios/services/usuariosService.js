@@ -23,14 +23,12 @@ async function solicitar(ruta = '', opciones = {}) {
 }
 
 /**
- * Obtener usuarios con filtros de búsqueda, rol, estado, rango de fechas y paginación.
+ * Obtener usuarios con filtros combinables de búsqueda global, rol, estado y paginación.
  */
 export async function obtenerUsuarios({
   search = '',
   rol = '',
   estado = '',
-  fechaDesde = '',
-  fechaHasta = '',
   page = 1,
   pageSize = 8,
 } = {}) {
@@ -46,14 +44,6 @@ export async function obtenerUsuarios({
 
   if (estado && estado !== 'Todos los estados' && estado !== 'Todos') {
     params.append('estado', estado);
-  }
-
-  if (fechaDesde && fechaDesde.trim()) {
-    params.append('fechaDesde', fechaDesde.trim());
-  }
-
-  if (fechaHasta && fechaHasta.trim()) {
-    params.append('fechaHasta', fechaHasta.trim());
   }
 
   params.append('page', String(page));

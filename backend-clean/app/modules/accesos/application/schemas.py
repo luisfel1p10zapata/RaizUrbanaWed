@@ -210,3 +210,39 @@ class ResetPasswordSchema(BaseModel):
         valor: str,
     ) -> str:
         return validar_seguridad_password(valor)
+
+
+class ActivateAccountSchema(BaseModel):
+    """Token y contraseña nueva para activar una cuenta pendiente."""
+
+    token: str = Field(
+        min_length=1,
+        max_length=512,
+    )
+
+    password: str | None = Field(
+        default=None,
+        min_length=8,
+        description=(
+            "Contraseña de al menos 8 caracteres, "
+            "con mayúscula, minúscula, número "
+            "y carácter especial."
+        ),
+    )
+
+    contrasena: str | None = Field(
+        default=None,
+        min_length=8,
+    )
+
+    @model_validator(mode="after")
+    def resolver_y_validar_password(
+        self,
+    ) -> "ActivateAccountSchema":
+        clave = self.password or self.contrasena
+        if not clave:
+            raise ValueError("Debes ingresar una contraseña.")
+        validar_seguridad_password(clave)
+        self.password = clave
+        self.contrasena = clave
+        return self

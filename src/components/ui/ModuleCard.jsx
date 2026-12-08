@@ -1,4 +1,3 @@
-import React from 'react';
 
 /**
  * Componente Global para Tarjetas de Navegación de Módulos

@@ -28,10 +28,10 @@ import {
 import AppAlert from "../../../components/ui/AppAlert";
 import useCarrito from "../../../hooks/useCarrito";
 import { obtenerToken } from "../../usuarios/services/authService";
-import { confirmarCompraCarrito } from "../services/carritoService";
 import {
-  crearPreferenciaMercadoPago,
+  iniciarPagoCarritoMercadoPago,
   tieneClavePublicaMP,
+  verificarPagoPedido,
 } from "../services/mercadoPagoService";
 import {
   esUrlImagenValida,
@@ -39,12 +39,7 @@ import {
   guardarRetornoAuth,
   resolverFotoItemCarrito,
 } from "../utils/carritoStorage";
-import {
-  esMetodoEfectivo,
-  esMetodoMercadoPago,
-  normalizarNombre,
-  obtenerEstadoPagoDerivado,
-} from "../utils/ventasRules";
+import { esMetodoMercadoPago, normalizarNombre } from "../utils/ventasRules";
 import ImagenProductoCarrito from "./ImagenProductoCarrito";
 import "./Carrito.css";
 
@@ -235,7 +230,10 @@ function TarjetaCatalogoCheckout({ producto, cantidadPorVariante, onAgregar }) {
  * Contención limpia sin scroll en escritorio, paginación adaptativa y 3 pasos claros:
  *   1. Resumen y ajuste rápido de productos (+ modal opcional para añadir del catálogo).
  *   2. Datos del cliente/envío precargados automáticamente + método de pago.
- *   3. Confirmación final e integración directa con Mercado Pago / Efectivo.
+ *   3. Confirmación final y pago con Mercado Pago.
+ *
+ * Una venta solo existe si está pagada: al pagar se guarda un pedido y la venta se crea
+ * cuando Mercado Pago aprueba el pago. Mientras tanto el carrito queda intacto.
  */
 export default function Carrito() {
   const navigate = useNavigate();
@@ -270,8 +268,8 @@ export default function Carrito() {
   const [catalogPage, setCatalogPage] = useState(1);
   const [catalogPerPage, setCatalogPerPage] = useState(calcularCatalogoPorPagina);
 
-  const [procesando, setProcesando] = useState(false);
   const [procesandoMP, setProcesandoMP] = useState(false);
+  const [verificandoPago, setVerificandoPago] = useState(false);
   const [errorCheckout, setErrorCheckout] = useState("");
   const [alertMessage, setAlertMessage] = useState(null);
   const [ordenPendienteMP, setOrdenPendienteMP] = useState(null);
@@ -284,9 +282,10 @@ export default function Carrito() {
       const params = new URLSearchParams(location.search);
       const mpStatus = params.get("mp_status") || params.get("status");
       if (!mpStatus) return null;
+      const ref = params.get("pedido_id") || params.get("external_reference") || "";
       return {
         mpStatus: mpStatus.toLowerCase(),
-        ventaId: params.get("venta_id") || params.get("external_reference") || "",
+        pedidoId: Number(String(ref).replace(/^PED-/i, "")) || null,
       };
     })()
   );
@@ -353,41 +352,19 @@ export default function Carrito() {
           });
         }
 
-        // Retorno limpio desde Mercado Pago
+        // Retorno desde Mercado Pago: se verifica el pago real del pedido (respaldo del webhook)
         if (mpRetornoRef.current) {
-          const { mpStatus, ventaId } = mpRetornoRef.current;
+          const { mpStatus, pedidoId } = mpRetornoRef.current;
           mpRetornoRef.current = null;
           navigate(location.pathname, { replace: true, state: null });
 
-          const codigoRef = ventaId ? String(ventaId).padStart(3, "0") : "";
-          const refOrden = codigoRef ? ` #${codigoRef}` : "";
-
-          if (mpStatus === "approved") {
-            setOrdenPendienteMP(null);
-            setOrdenConfirmada({
-              codigo: codigoRef || ventaId || "—",
-              metodoPago: "Mercado Pago",
-              aprobadaMP: true,
-              mensaje: `Mercado Pago aprobó tu pago para la orden${refOrden}. El estado de tu pedido se actualiza automáticamente.`,
-            });
-            setAlertMessage({
-              type: "success",
-              title: "Pago aprobado en Mercado Pago",
-              message: `Mercado Pago aprobó tu pago para la orden${refOrden}.`,
-            });
-          } else if (mpStatus === "pending" || mpStatus === "in_process") {
-            if (ventaId) setOrdenPendienteMP({ idVenta: Number(ventaId), codigo: codigoRef });
-            setAlertMessage({
-              type: "info",
-              title: "Pago pendiente en Mercado Pago",
-              message: `Tu pago para la orden${refOrden} quedó pendiente de confirmación en Mercado Pago.`,
-            });
-          } else {
-            if (ventaId) setOrdenPendienteMP({ idVenta: Number(ventaId), codigo: codigoRef });
+          if (pedidoId) {
+            await aplicarResultadoPedido(pedidoId, mpStatus);
+          } else if (mpStatus !== "approved") {
             setAlertMessage({
               type: "warning",
               title: "Pago no completado",
-              message: `No se completó el pago en Mercado Pago para la orden${refOrden}. Tu pedido quedó guardado como Pendiente y puedes reintentarlo ahora.`,
+              message: "No se completó el pago en Mercado Pago. Tu carrito sigue intacto para intentarlo de nuevo.",
             });
           }
         } else if (location.search.includes("checkout=1") || location.state?.abrirCheckout) {
@@ -409,6 +386,7 @@ export default function Carrito() {
     return () => {
       activo = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recargarCarrito, navigate, location.pathname, location.search, location.state?.abrirCheckout]);
 
   const selectedPaymentMethod = useMemo(() => {
@@ -424,7 +402,6 @@ export default function Carrito() {
   }, [paymentMethods, paymentMethodId]);
 
   const esMercadoPagoSel = esMetodoMercadoPago(selectedPaymentMethod?.nombre);
-  const estadoPagoDerivado = obtenerEstadoPagoDerivado("Pendiente");
 
   // Paginación sin scroll para Paso 1 (productos)
   const totalItemsPages = Math.max(1, Math.ceil(cart.length / itemsPerPage));
@@ -549,134 +526,87 @@ export default function Carrito() {
     });
   };
 
-  const abrirCheckoutMercadoPago = async (ventaId, codigoVenta = "") => {
+  /**
+   * Muestra el resultado del pago de un pedido. Si fue aprobado, la venta ya existe
+   * y el carrito se recarga (el backend quitó lo comprado).
+   */
+  async function aplicarResultadoPedido(pedidoId, mpStatus = "") {
+    setVerificandoPago(true);
+    try {
+      const res = await verificarPagoPedido(pedidoId);
+      if (res?.estadoPedido === "Aprobado") {
+        setOrdenPendienteMP(null);
+        setOrdenConfirmada({
+          codigo: res.codigoVenta || String(res.ventaId || ""),
+          metodoPago: "Mercado Pago",
+          aprobadaMP: true,
+          mensaje: res.mensaje,
+        });
+        await recargarCarrito({ silencioso: true, forzarCatalogo: true });
+        setAlertMessage({
+          type: res.faltantes?.length ? "warning" : "success",
+          title: "Pago aprobado",
+          message: res.mensaje,
+        });
+        return;
+      }
+
+      if (res?.estadoPedido === "Rechazado" || res?.estadoPedido === "Expirado") {
+        setOrdenPendienteMP(null);
+        setAlertMessage({ type: "warning", title: "Pago no completado", message: res.mensaje });
+        return;
+      }
+
+      // Sigue pendiente: puede que Mercado Pago aún no lo acredite
+      setOrdenPendienteMP({ pedidoId, referencia: res?.referencia || `PED-${pedidoId}` });
+      const noTermino = mpStatus === "failure" || mpStatus === "rejected";
+      setAlertMessage({
+        type: noTermino ? "warning" : "info",
+        title: noTermino ? "Pago no completado" : "Pago pendiente de confirmación",
+        message: noTermino
+          ? "No se completó el pago en Mercado Pago. Tu carrito sigue intacto para intentarlo de nuevo."
+          : res?.mensaje || "Mercado Pago aún no confirma el pago. Puedes verificarlo en unos minutos.",
+      });
+    } catch (err) {
+      setAlertMessage({
+        type: "error",
+        title: "No se pudo verificar el pago",
+        message: err.message || "Intenta verificar el pago de nuevo en unos minutos.",
+      });
+    } finally {
+      setVerificandoPago(false);
+    }
+  }
+
+  const pagarConMercadoPago = async () => {
+    if (procesandoMP || cart.length === 0) return;
+    setProcesandoMP(true);
+    setErrorCheckout("");
+
     if (!tieneClavePublicaMP()) {
       console.info(
         "Aviso: VITE_MP_PUBLIC_KEY no está definida en el .env raíz del frontend; continuando con Checkout Pro vía backend."
       );
     }
 
-    const preferencia = await crearPreferenciaMercadoPago({
-      ventaId,
-      returnPath: "/carrito",
-    });
-    const urlDestino = preferencia.checkoutUrl;
-
-    const nuevaVentana = window.open(urlDestino, "_blank", "noopener,noreferrer");
-    if (!nuevaVentana) {
-      window.location.assign(urlDestino);
-    }
-
-    setAlertMessage({
-      type: "info",
-      title: preferencia.sandbox
-        ? "Mercado Pago (Modo Prueba)"
-        : "Checkout de Mercado Pago",
-      message: `Se generó el enlace de pago para tu orden #${preferencia.codigoVenta || codigoVenta || ventaId}. Completa el pago en la ventana de Mercado Pago.`,
-    });
-
-    return preferencia;
-  };
-
-  const confirmarVenta = async () => {
-    if (procesando || procesandoMP || !selectedPaymentMethod || cart.length === 0) return;
-    setProcesando(true);
-    setErrorCheckout("");
-
     try {
-      const resp = await confirmarCompraCarrito({
-        idMetodoPago: selectedPaymentMethod.id,
-        clienteId: usuarioActual?.id,
-        items: cart.map((it) => ({
-          idProductoVari: it.idProductoVari,
-          cantidad: Number(it.cantidad || 1),
-        })),
-      });
+      // Valida el stock y guarda el pedido; no crea venta ni descuenta stock
+      const preferencia = await iniciarPagoCarritoMercadoPago({ returnPath: "/carrito" });
+      setOrdenPendienteMP({ pedidoId: preferencia.pedidoId, referencia: preferencia.referencia });
 
-      const ventaId = resp?.idVenta ?? resp?.id_venta;
-      const codigoVenta = resp?.codigo || String(ventaId || "");
-
-      setStep(1);
-      if (esMercadoPagoSel && ventaId) {
-        setOrdenPendienteMP({ idVenta: Number(ventaId), codigo: codigoVenta });
-        setOrdenConfirmada(null);
-      } else {
-        setOrdenPendienteMP(null);
-        setOrdenConfirmada({
-          codigo: codigoVenta,
-          metodoPago: selectedPaymentMethod.nombre,
-          aprobadaMP: false,
-          mensaje:
-            resp?.mensaje ||
-            `Tu pedido #${codigoVenta} fue registrado en estado Pendiente. Coordinaremos el pago y la entrega contigo.`,
-        });
+      const nuevaVentana = window.open(preferencia.checkoutUrl, "_blank", "noopener,noreferrer");
+      if (!nuevaVentana) {
+        window.location.assign(preferencia.checkoutUrl);
       }
 
-      await recargarCarrito({ silencioso: true, forzarCatalogo: true });
       setAlertMessage({
-        type: "success",
-        title: "¡Compra confirmada!",
-        message: resp?.mensaje || `Orden #${codigoVenta} registrada correctamente.`,
+        type: "info",
+        title: preferencia.sandbox ? "Mercado Pago (Modo Prueba)" : "Checkout de Mercado Pago",
+        message:
+          "Completa el pago en la ventana de Mercado Pago. Tu pedido se registra cuando el pago sea aprobado.",
       });
     } catch (err) {
-      setErrorCheckout(err.message || "No se pudo confirmar la compra en la base de datos.");
-    } finally {
-      setProcesando(false);
-    }
-  };
-
-  const confirmarYPagarMP = async () => {
-    if (procesando || procesandoMP || !selectedPaymentMethod || cart.length === 0) return;
-    setProcesandoMP(true);
-    setErrorCheckout("");
-
-    try {
-      const resp = await confirmarCompraCarrito({
-        idMetodoPago: selectedPaymentMethod.id,
-        clienteId: usuarioActual?.id,
-        items: cart.map((it) => ({
-          idProductoVari: it.idProductoVari,
-          cantidad: Number(it.cantidad || 1),
-        })),
-      });
-
-      const ventaId = resp?.idVenta ?? resp?.id_venta;
-      const codigoVenta = resp?.codigo || String(ventaId || "");
-
-      setStep(1);
-      setOrdenConfirmada(null);
-      if (ventaId) {
-        setOrdenPendienteMP({ idVenta: Number(ventaId), codigo: codigoVenta });
-      }
-      await recargarCarrito({ silencioso: true, forzarCatalogo: true });
-
-      try {
-        await abrirCheckoutMercadoPago(ventaId, codigoVenta);
-      } catch (mpError) {
-        setAlertMessage({
-          type: "warning",
-          title: "Orden registrada, pero falló Mercado Pago",
-          message: `Tu orden #${codigoVenta} se guardó como Pendiente. Error de Mercado Pago: ${mpError.message}`,
-        });
-      }
-    } catch (err) {
-      setErrorCheckout(err.message || "No se pudo registrar la compra para pagar con Mercado Pago.");
-    } finally {
-      setProcesandoMP(false);
-    }
-  };
-
-  const reintentarPagoMP = async () => {
-    if (!ordenPendienteMP?.idVenta || procesandoMP) return;
-    setProcesandoMP(true);
-    try {
-      await abrirCheckoutMercadoPago(ordenPendienteMP.idVenta, ordenPendienteMP.codigo);
-    } catch (err) {
-      setAlertMessage({
-        type: "error",
-        title: "No se pudo abrir Mercado Pago",
-        message: err.message || "No fue posible generar el enlace de pago.",
-      });
+      setErrorCheckout(err.message || "No se pudo iniciar el pago con Mercado Pago.");
     } finally {
       setProcesandoMP(false);
     }
@@ -834,18 +764,18 @@ export default function Carrito() {
         {autenticado && ordenPendienteMP && (
           <div className="mp-pending-banner">
             <div className="mp-pending-banner__text">
-              <strong>Orden #{ordenPendienteMP.codigo} pendiente de pago con Mercado Pago</strong>
-              <span>Si cerraste la ventana o el pago no finalizó, puedes retomarlo ahora mismo.</span>
+              <strong>Pedido {ordenPendienteMP.referencia} esperando confirmación de Mercado Pago</strong>
+              <span>Cuando termines de pagar, verifica el pago. Si no terminó, puedes volver a pagar: tu carrito sigue intacto.</span>
             </div>
             <div className="mp-pending-banner__actions">
               <button
                 type="button"
                 className="btn btn--primary btn--sm"
-                disabled={procesandoMP}
-                onClick={reintentarPagoMP}
+                disabled={verificandoPago || procesandoMP}
+                onClick={() => aplicarResultadoPedido(ordenPendienteMP.pedidoId)}
               >
-                <CreditCard size={14} />
-                {procesandoMP ? "Abriendo..." : "Pagar con Mercado Pago"}
+                <CheckCircle2 size={14} />
+                {verificandoPago ? "Verificando..." : "Ya pagué, verificar"}
               </button>
               <button
                 type="button"
@@ -866,9 +796,9 @@ export default function Carrito() {
             </div>
             <div className="checkout-success-card__content">
               <span className="eyebrow">
-                {ordenConfirmada.aprobadaMP ? "Pago confirmado" : "Pedido registrado"}
+                Pago confirmado
               </span>
-              <h2>Orden #{ordenConfirmada.codigo} confirmada</h2>
+              <h2>Venta #{ordenConfirmada.codigo} registrada</h2>
               <p>{ordenConfirmada.mensaje}</p>
               <div className="checkout-success-card__actions">
                 <button
@@ -903,7 +833,7 @@ export default function Carrito() {
             <p>
               {cart.length > 0
                 ? `Tienes ${totalItems} ${totalItems === 1 ? "producto" : "productos"} (${formatCOP(total)}) guardados en tu bolsa. Al ingresar o registrarte los fusionaremos automáticamente.`
-                : "Inicia sesión o crea tu cuenta para gestionar tus pedidos y pagar con Mercado Pago o Efectivo."}
+                : "Inicia sesión o crea tu cuenta para gestionar tus pedidos y pagar con Mercado Pago."}
             </p>
             <div className="checkout-auth-gate__actions">
               <button
@@ -967,7 +897,7 @@ export default function Carrito() {
                           (completado ? "step--done" : activo ? "step--active" : "")
                         }
                         onClick={() => {
-                          if (completado && !procesando && !procesandoMP) {
+                          if (completado && !procesandoMP) {
                             setErrorCheckout("");
                             setStep(s.id);
                           }
@@ -1251,7 +1181,7 @@ export default function Carrito() {
 
                     {paymentMethods.length === 0 ? (
                       <p style={{ color: "var(--danger)", fontSize: 13 }} role="alert">
-                        No hay métodos de pago permitidos activos (Mercado Pago o Efectivo).
+                        Mercado Pago no está activo para ventas en este momento. Intenta más tarde.
                       </p>
                     ) : (
                       <div className="payment-methods">
@@ -1275,9 +1205,7 @@ export default function Carrito() {
                               <div className="payment-method__copy">
                                 <span className="payment-method__name">{m.nombre}</span>
                                 <span className="payment-method__sub">
-                                  {esMP
-                                    ? "Tarjetas, PSE, Nequi · Checkout Pro"
-                                    : "Pago contra entrega o en tienda"}
+                                  {esMP ? "Tarjetas, PSE, Nequi · Checkout Pro" : "Pago en línea"}
                                 </span>
                               </div>
                               <span className="payment-method__check" aria-hidden="true">
@@ -1297,15 +1225,11 @@ export default function Carrito() {
                         }
                       >
                         <CheckCircle2 size={16} className="payment-info-icon" />
-                        {esMetodoEfectivo(selectedPaymentMethod.nombre) ? (
-                          <span className="payment-info-message">
-                            Tu compra en Efectivo se registra en estado <strong>Pendiente</strong> hasta confirmar pago y entrega.
-                          </span>
-                        ) : (
-                          <span className="payment-info-message">
-                            Tu compra con Mercado Pago se registra como <strong>Pendiente</strong> y pasa automáticamente a <strong>Procesando (Pagado)</strong> al confirmarse en la pasarela.
-                          </span>
-                        )}
+                        <span className="payment-info-message">
+                          Tu pedido se registra cuando Mercado Pago <strong>apruebe el pago</strong> y
+                          queda <strong>Procesando</strong> hasta la entrega. Si el pago no se completa,
+                          tu carrito queda intacto.
+                        </span>
                       </div>
                     )}
                   </div>
@@ -1400,12 +1324,8 @@ export default function Carrito() {
 
                     <div className="checkout-confirm-meta-grid">
                       <div className="kv-row">
-                        <span>Estado inicial</span>
-                        <span className="badge">Pendiente</span>
-                      </div>
-                      <div className="kv-row">
-                        <span>Estado de pago</span>
-                        <span className="badge">{estadoPagoDerivado}</span>
+                        <span>Al aprobarse el pago</span>
+                        <span className="badge">Procesando</span>
                       </div>
                     </div>
                   </div>
@@ -1427,7 +1347,7 @@ export default function Carrito() {
                   <button
                     type="button"
                     className="btn btn--secondary"
-                    disabled={procesando || procesandoMP}
+                    disabled={procesandoMP}
                     onClick={() => {
                       setErrorCheckout("");
                       setStep((s) => Math.max(1, s - 1));
@@ -1469,37 +1389,15 @@ export default function Carrito() {
                   </button>
                 )}
 
-                {step === 3 && esMercadoPagoSel && (
-                  <div className="checkout-final-actions">
-                    <button
-                      type="button"
-                      className="btn btn--secondary"
-                      disabled={procesando || procesandoMP}
-                      onClick={confirmarVenta}
-                    >
-                      {procesando ? "Guardando..." : "Guardar pedido"}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn--primary"
-                      disabled={procesando || procesandoMP}
-                      onClick={confirmarYPagarMP}
-                    >
-                      <CreditCard size={15} />
-                      {procesandoMP ? "Abriendo Mercado Pago..." : "Pagar con Mercado Pago"}
-                    </button>
-                  </div>
-                )}
-
-                {step === 3 && !esMercadoPagoSel && (
+                {step === 3 && (
                   <button
                     type="button"
                     className="btn btn--primary"
-                    disabled={procesando || procesandoMP || !selectedPaymentMethod}
-                    onClick={confirmarVenta}
+                    disabled={procesandoMP || !esMercadoPagoSel}
+                    onClick={pagarConMercadoPago}
                   >
-                    <CheckCircle2 size={15} />
-                    {procesando ? "Confirmando..." : "Confirmar compra"}
+                    <CreditCard size={15} />
+                    {procesandoMP ? "Abriendo Mercado Pago..." : "Pagar con Mercado Pago"}
                   </button>
                 )}
               </div>
@@ -1557,7 +1455,7 @@ export default function Carrito() {
                 </div>
                 <div className="checkout-trust-item">
                   <CreditCard size={15} aria-hidden="true" />
-                  <span>Pago seguro con Mercado Pago o Efectivo</span>
+                  <span>Pago seguro con Mercado Pago</span>
                 </div>
               </div>
             </aside>

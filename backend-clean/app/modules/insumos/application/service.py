@@ -53,11 +53,13 @@ class InsumoService:
     def registrar_insumo(
         self,
         datos: InsumoCreate,
+        id_empleado: int | None = None,
     ) -> InsumoResponse:
         """Registra un insumo con su stock inicial."""
 
         creado = self.repositorio.guardar(
-            datos.model_dump()
+            datos.model_dump(),
+            id_empleado=id_empleado,
         )
 
         return InsumoResponse.model_validate(creado)

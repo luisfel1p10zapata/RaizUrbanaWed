@@ -24,6 +24,7 @@ class DevolucionService:
         fecha_devolucion,
         id_motivo: int,
         reintegra_stock: bool = True,
+        id_empleado: int | None = None,
     ):
         if not isinstance(id_det_venta, int) or isinstance(id_det_venta, bool) or id_det_venta <= 0:
             raise ValueError("El identificador del detalle de venta (id_det_venta) no es válido.")
@@ -89,6 +90,7 @@ class DevolucionService:
             fecha_devolucion=f_dev,
             id_motivo=id_motivo,
             reintegra_stock=reintegra_stock,
+            id_empleado=id_empleado,
         )
 
     # --------------------------------------------------
@@ -388,16 +390,16 @@ class DevolucionService:
     def completar_devolucion(
         self,
         id_devolucion: int,
-        id_usuario: int | None = None,
+        id_empleado: int | None = None,
     ):
         if id_devolucion <= 0:
             raise ValueError("El ID de devolución no es válido.")
-        if id_usuario is not None and id_usuario <= 0:
-            id_usuario = None
+        if id_empleado is not None and id_empleado <= 0:
+            id_empleado = None
 
         return self.repositorio.completar_devolucion(
             id_devolucion=id_devolucion,
-            id_usuario=id_usuario,
+            id_empleado=id_empleado,
         )
 
     # --------------------------------------------------

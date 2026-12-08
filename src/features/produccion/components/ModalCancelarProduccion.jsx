@@ -17,6 +17,7 @@ export default function ModalCancelarProduccion({
 
   useEffect(() => {
     if (isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia el formulario al abrir el modal
       setMotivo('');
       setError('');
       setTouched(false);

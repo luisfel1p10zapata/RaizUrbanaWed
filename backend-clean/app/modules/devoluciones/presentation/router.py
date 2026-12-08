@@ -1,8 +1,10 @@
 from datetime import date
+from typing import Any
 import psycopg
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.modules.accesos.presentation.dependencies import obtener_usuario_actual
 from app.modules.devoluciones.application.service import DevolucionService
 
 from app.modules.devoluciones.presentation.schemas import (
@@ -17,9 +19,23 @@ from app.modules.devoluciones.presentation.schemas import (
 )
 
 
+def exigir_permiso_devoluciones(
+    usuario: dict[str, Any] = Depends(obtener_usuario_actual),
+) -> dict[str, Any]:
+    """Permite operar devoluciones a personal con permiso Devoluciones, Ventas o Acceso Total."""
+    permisos = {str(p or "").strip().lower() for p in (usuario.get("permisos") or [])}
+    if not ({"devoluciones", "ventas", "acceso total"} & permisos):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permiso para gestionar devoluciones.",
+        )
+    return usuario
+
+
 router = APIRouter(
     prefix="/api/devoluciones",
     tags=["Devoluciones"],
+    dependencies=[Depends(exigir_permiso_devoluciones)],
 )
 
 
@@ -86,7 +102,10 @@ def manejar_error(error: Exception):
 # --------------------------------------------------
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def registrar_devolucion(datos: RegistrarDevolucionRequest):
+def registrar_devolucion(
+    datos: RegistrarDevolucionRequest,
+    usuario: dict[str, Any] = Depends(exigir_permiso_devoluciones),
+):
     try:
         return DevolucionService().registrar(
             id_det_venta=datos.id_det_venta,
@@ -95,6 +114,7 @@ def registrar_devolucion(datos: RegistrarDevolucionRequest):
             fecha_devolucion=datos.fecha_devolucion,
             id_motivo=datos.id_motivo,
             reintegra_stock=datos.reintegra_stock,
+            id_empleado=usuario.get("id_empleado"),
         )
 
     except Exception as error:
@@ -386,12 +406,13 @@ def definir_resolucion_devolucion(
 def completar_devolucion(
     id_devoluciones: int,
     datos: CompletarDevolucionRequest | None = None,
+    usuario: dict[str, Any] = Depends(exigir_permiso_devoluciones),
 ):
     try:
-        id_usuario = datos.id_usuario if datos else None
+        id_empleado = usuario.get("id_empleado") or (datos.id_empleado if datos else None)
         resultado = DevolucionService().completar_devolucion(
             id_devolucion=id_devoluciones,
-            id_usuario=id_usuario,
+            id_empleado=id_empleado,
         )
 
         return {

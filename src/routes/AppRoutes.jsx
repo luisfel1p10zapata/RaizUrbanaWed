@@ -42,6 +42,8 @@ import BajasInsumos from '../features/control-de-existencias/components/BajasIns
 import Produccion from '../features/produccion/components/Produccion';
 
 // Administración
+import Empleados from '../features/empleados/components/Empleados';
+import Clientes from '../features/clientes/components/Clientes';
 import Usuarios from '../features/usuarios/components/Usuarios';
 import Roles from '../features/config/components/Roles';
 
@@ -345,6 +347,34 @@ const AppRoutes = () => {
               <Route
                 path="/procesos/produccion"
                 element={<Produccion />}
+              />
+            </Route>
+
+
+            {/* Empleados */}
+
+            <Route
+              element={
+                <RutaProtegida permiso="Empleados" />
+              }
+            >
+              <Route
+                path="/administracion/empleados"
+                element={<Empleados />}
+              />
+            </Route>
+
+
+            {/* Clientes */}
+
+            <Route
+              element={
+                <RutaProtegida permiso="Clientes" />
+              }
+            >
+              <Route
+                path="/administracion/clientes"
+                element={<Clientes />}
               />
             </Route>
 

@@ -66,6 +66,7 @@ class ProductoPostgresRepository:
     def _leer(cur,producto_id):
         cur.execute('''SELECT p.id_producto AS id,p.nombre,s.nombre AS tipo,po.nombre AS publico,
         p.descripcion,CASE WHEN p.estado THEN 'Activo' ELSE 'Inactivo' END AS estado,
+        COALESCE(p.tipo_abastecimiento, 'reventa') AS tipo_abastecimiento,
         coalesce(p.id_foto_producto,'') AS foto,p.id_categoria,p.id_subcategoria
         FROM public.tb_productos p JOIN public.tb_subcategoria s ON s.id_subcategoria=p.id_subcategoria
         JOIN public.tb_pub_obj po ON po.id_pub_obj=p.id_pub_obj WHERE p.id_producto=%s''',(producto_id,))
@@ -96,9 +97,12 @@ class ProductoPostgresRepository:
         try:
             with self._get_connection() as conn,conn.cursor(row_factory=dict_row) as cur:
                 cat,sub,pub=self._referencias(cur,d)
-                cur.execute('''INSERT INTO public.tb_productos(nombre,estado,id_subcategoria,id_pub_obj,id_foto_producto,descripcion,id_categoria)
-                VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id_producto''',
-                (d['nombre'],estado_bool(d['estado']),sub,pub,fotos[0],d.get('descripcion') or '',cat))
+                tipo_abast = str(d.get('tipo_abastecimiento') or 'reventa').strip().lower()
+                if tipo_abast not in ('reventa', 'fabricado'):
+                    raise ProductoInvalidoError("Tipo de abastecimiento inválido (use 'reventa' o 'fabricado').")
+                cur.execute('''INSERT INTO public.tb_productos(nombre,estado,id_subcategoria,id_pub_obj,id_foto_producto,descripcion,id_categoria,tipo_abastecimiento)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id_producto''',
+                (d['nombre'],estado_bool(d['estado']),sub,pub,fotos[0],d.get('descripcion') or '',cat,tipo_abast))
                 pid=cur.fetchone()['id_producto']
                 for n,url in enumerate(fotos,1):
                     cur.execute('INSERT INTO public.tb_producto_fotos(id_producto,orden,url) VALUES (%s,%s,%s)',(pid,n,url))
@@ -115,10 +119,13 @@ class ProductoPostgresRepository:
                 merged={**actual,**d}
                 cat,sub,pub=self._referencias(cur,merged,actual)
                 fotos=self._fotos(d,actual)
+                tipo_abast = str(merged.get('tipo_abastecimiento') or 'reventa').strip().lower()
+                if tipo_abast not in ('reventa', 'fabricado'):
+                    raise ProductoInvalidoError("Tipo de abastecimiento inválido (use 'reventa' o 'fabricado').")
                 cur.execute('''UPDATE public.tb_productos SET nombre=%s,estado=%s,id_subcategoria=%s,
-                id_pub_obj=%s,id_foto_producto=%s,descripcion=%s,id_categoria=%s WHERE id_producto=%s''',
+                id_pub_obj=%s,id_foto_producto=%s,descripcion=%s,id_categoria=%s,tipo_abastecimiento=%s WHERE id_producto=%s''',
                 (merged['nombre'],estado_bool(merged['estado']),sub,pub,
-                fotos[0] if fotos is not None else actual['foto'],merged['descripcion'],cat,pid))
+                fotos[0] if fotos is not None else actual['foto'],merged['descripcion'],cat,tipo_abast,pid))
                 if fotos is not None:
                     cur.execute('DELETE FROM public.tb_producto_fotos WHERE id_producto=%s',(pid,))
                     for n,url in enumerate(fotos,1): cur.execute('INSERT INTO public.tb_producto_fotos(id_producto,orden,url) VALUES (%s,%s,%s)',(pid,n,url))

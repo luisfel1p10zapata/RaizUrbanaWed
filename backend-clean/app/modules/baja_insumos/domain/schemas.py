@@ -53,7 +53,9 @@ class BajaInsumoResponse(BaseModel):
     id_baja: int = Field(alias="idBaja")
     id_insumo: int = Field(alias="idInsumo")
     nombre_insumo: str = Field(alias="nombreInsumo")
-    id_usuario: int = Field(alias="idUsuario")
+    id_empleado: int = Field(alias="idEmpleado")
+    nombre_empleado: str = Field(alias="nombreEmpleado")
+    id_usuario: int | None = Field(default=None, alias="idUsuario")
     nombre_usuario: str = Field(alias="nombreUsuario")
     cantidad: int
     motivo: str

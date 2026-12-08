@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { X, DollarSign, AlertCircle, TrendingUp, Layers, CheckCircle2 } from 'lucide-react';
+import { X, DollarSign, AlertCircle } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
 import { obtenerCostoProduccion } from '../services/produccionService';

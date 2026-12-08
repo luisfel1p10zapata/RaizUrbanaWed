@@ -17,12 +17,6 @@ class EstadoVenta(StrEnum):
     CANCELADA = "Cancelada"
 
 
-class EstadoPago(StrEnum):
-    PAGADO = "Pagado"
-    PENDIENTE = "Pendiente"
-    CANCELADO = "Cancelado"
-
-
 class MetodoPago(StrEnum):
     EFECTIVO = "Efectivo"
     TARJETA = "Tarjeta"
@@ -35,9 +29,30 @@ class MetodoPago(StrEnum):
 # --------------------------------------------------------------------------
 class ClienteResumen(CamelModel):
     id: int = 1
+    id_usuario: int | None = None
     nombre: str
-    email: str
+    email: str = ""
+    documento: str | None = None
+    telefono: str | None = None
+    es_cliente_general: bool = False
     rol: str | None = None
+
+
+class EmpleadoResumen(CamelModel):
+    id: int
+    nombre: str
+    cargo: str | None = None
+
+
+class ClienteRapidoCreate(CamelModel):
+    """Registro rápido de cliente sin cuenta (mostrador) desde el modal de venta."""
+
+    nombres: str = Field(min_length=2, max_length=100)
+    apellidos: str = Field(default="", max_length=100)
+    tipo_doc: int | None = Field(default=None, gt=0)
+    documento: str | None = Field(default=None, max_length=30)
+    telefono: str | None = Field(default=None, max_length=20)
+    correo: str | None = Field(default=None, max_length=150)
 
 
 class ProductoResumen(CamelModel):
@@ -65,8 +80,7 @@ class VentaCreate(CamelModel):
     id_metodo_pago: int | None = None
     metodo_pago: str = "Efectivo"
     id_estado_comp: int | None = None
-    estado_venta: str = EstadoVenta.PENDIENTE.value
-    estado_pago: EstadoPago = EstadoPago.PENDIENTE
+    estado_venta: str = EstadoVenta.COMPLETADA.value
     foto_comprobante: str | None = Field(default=None, max_length=255)
     fecha_entrega: date | None = None
     observaciones: str | None = Field(default=None, max_length=500)
@@ -75,11 +89,13 @@ class VentaCreate(CamelModel):
 
 
 class VentaUpdate(CamelModel):
-    """Editar venta en estado Pendiente (solo ventas creadas en panel administrativo)."""
+    """Editar venta en Procesando: solo observaciones (notas) y fecha de entrega.
+
+    Los demás campos se aceptan por compatibilidad, pero se rechazan si intentan cambiar algo.
+    """
 
     id_estado_comp: int | None = None
     estado_venta: str | None = None
-    estado_pago: EstadoPago | None = None
     id_metodo_pago: int | None = None
     metodo_pago: str | None = None
     observaciones: str | None = Field(default=None, max_length=500)
@@ -105,6 +121,7 @@ class VentaCancelacionRequest(CamelModel):
 class VentaFiltros(CamelModel):
     """Parámetros de listado y métricas (búsqueda, filtro y paginación)."""
 
+    id_cliente: int | None = None
     search: str | None = None
     estado_venta: str | None = None   # None = "Todos los estados"
     metodo_pago: str | None = None    # None = "Todos los métodos"
@@ -145,12 +162,13 @@ class VentaResponse(CamelModel):
     id: int
     codigo: str
     cliente: ClienteResumen
+    id_empleado: int | None = None
+    empleado: EmpleadoResumen | None = None
     fecha: date
     fecha_entrega: date | None = None
     foto_comprobante: str | None = None
     id_estado_comp: int | None = None
     estado_venta: str
-    estado_pago: EstadoPago
     id_metodo_pago: int | None = None
     metodo_pago: str
     items: list[ItemVentaResponse]
@@ -175,15 +193,17 @@ class VentasMetricas(CamelModel):
     ventas_totales: int
     ventas_del_mes: int
     monto_total: float
-    ventas_pendientes: int
+    canceladas_del_mes: int
 
 
 class ClienteAuxiliar(CamelModel):
     id: int
     nombre: str
-    email: str
+    email: str = ""
     documento: str | None = None
     telefono: str | None = None
+    origen: str | None = None
+    tiene_cuenta: bool = False
     rol: str | None = None
     es_cliente_general: bool = False
 

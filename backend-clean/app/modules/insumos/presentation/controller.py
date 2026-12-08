@@ -277,7 +277,10 @@ def registrar_insumo(
     """Registra un insumo con su cantidad inicial."""
 
     try:
-        return InsumoService().registrar_insumo(datos)
+        return InsumoService().registrar_insumo(
+            datos,
+            id_empleado=usuario.get("id_empleado"),
+        )
 
     except Exception as error:
         manejar_error(error)

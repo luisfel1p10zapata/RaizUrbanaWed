@@ -894,17 +894,23 @@ html[data-theme="dark"] .prod-delete-overlay,
 .prod-modal-overlay .prod-variante-foto-preview {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px;
+  overflow: hidden;
   border: 1px solid var(--prod-border);
   border-radius: 10px;
   background-color: var(--prod-soft-bg);
 }
 
 .prod-modal-overlay .prod-variante-foto-thumb {
-  width: 76px;
-  height: 57px;
-  flex: 0 0 76px;
+  display: block;
+  position: relative;
+  width: 96px;
+  height: 72px;
+  min-width: 96px;
+  flex: 0 0 96px;
   overflow: hidden;
   border-radius: 8px;
   border: 1px solid var(--prod-border);
@@ -1475,41 +1481,4 @@ html[data-theme="dark"] .prod-delete-overlay,
 
 @media (max-width: 480px) {
   .productos-page .ru-v-title { font-size: 25px; }
-}
-
-
-/* Vista previa de la imagen de cada variante dentro del modal.
-   El modal se monta en document.body mediante createPortal, por eso
-   estos estilos deben depender de .prod-modal-overlay y no de .productos-page. */
-.prod-modal-overlay .prod-variante-foto-preview {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  width: fit-content;
-  max-width: 100%;
-  padding: 8px;
-  overflow: hidden;
-}
-
-.prod-modal-overlay .prod-variante-foto-thumb {
-  display: block;
-  position: relative;
-  width: 96px;
-  height: 72px;
-  min-width: 96px;
-  flex: 0 0 96px;
-  overflow: hidden;
-  border: 1px solid var(--prod-border);
-  border-radius: 8px;
-  background-color: var(--prod-panel);
-}
-
-.prod-modal-overlay .prod-variante-foto-thumb img {
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
-  max-width: 100% !important;
-  max-height: 100% !important;
-  object-fit: cover;
-  object-position: center;
 }

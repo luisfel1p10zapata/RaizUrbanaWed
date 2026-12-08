@@ -124,16 +124,14 @@ class CompraInMemoryRepository:
         },
     }
 
-    # Estados de una compra: Pendiente, Completada o Anulada.
+    # Estados de una compra: Registrada o Anulada.
     _ESTADOS_VALIDOS = {
-        "Pendiente",
-        "Completada",
+        "Registrada",
         "Anulada",
     }
 
     _ESTADOS_CON_INVENTARIO = {
-        "Recibida",
-        "Completada",
+        "Registrada",
     }
 
     _inventario: dict[str, int] = {
@@ -150,7 +148,7 @@ class CompraInMemoryRepository:
             "proveedor_id": 1,
             "proveedor_nombre": "Textiles SA",
             "metodo_pago": "Transferencia",
-            "estado": "Completada",
+            "estado": "Registrada",
             "tipo_compra": "Productos",
             "detalles": [
                 {
@@ -176,7 +174,7 @@ class CompraInMemoryRepository:
             "proveedor_id": 2,
             "proveedor_nombre": "Moda Global",
             "metodo_pago": "Tarjeta",
-            "estado": "Completada",
+            "estado": "Registrada",
             "tipo_compra": "Productos",
             "detalles": [
                 {
@@ -253,7 +251,7 @@ class CompraInMemoryRepository:
             )
 
         tipo = cabecera.get("tipo_compra", "Productos")
-        estado = cabecera.get("estado") or "Pendiente"
+        estado = cabecera.get("estado") or "Registrada"
 
         if tipo not in {"Productos", "Insumos"}:
             raise CompraInvalidaError(
@@ -351,6 +349,8 @@ class CompraInMemoryRepository:
             "total": round(total, 2),
             "total_articulos": total_articulos,
             "observaciones": cabecera.get("observaciones"),
+            "id_empleado": cabecera.get("id_empleado"),
+            "empleado": cabecera.get("empleado"),
         }
 
         return compra, siguiente_detalle_id
@@ -587,6 +587,7 @@ class CompraInMemoryRepository:
         self,
         compra_id: int,
         estado: str,
+        id_empleado: int | None = None,
     ) -> dict[str, Any]:
 
         cls = type(self)
@@ -639,7 +640,11 @@ class CompraInMemoryRepository:
 
         return copy.deepcopy(actualizada)
 
-    def anular_compra(self, compra_id: int) -> dict[str, Any]:
+    def anular_compra(
+        self,
+        compra_id: int,
+        id_empleado: int | None = None,
+    ) -> dict[str, Any]:
         anterior = self.obtener_por_id(compra_id)
         if anterior is None:
             raise CompraNoEncontradaError(compra_id)
@@ -647,10 +652,14 @@ class CompraInMemoryRepository:
         if anterior.get("estado") == "Anulada":
             raise CompraInvalidaError("Esta compra ya se encuentra anulada.")
 
-        return self.cambiar_estado(compra_id, "Anulada")
+        return self.cambiar_estado(compra_id, "Anulada", id_empleado=id_empleado)
 
-    def eliminar_compra(self, compra_id: int) -> None:
-        self.anular_compra(compra_id)
+    def eliminar_compra(
+        self,
+        compra_id: int,
+        id_empleado: int | None = None,
+    ) -> None:
+        self.anular_compra(compra_id, id_empleado=id_empleado)
 
     def obtener_catalogo_recursos(self) -> dict[str, Any]:
         return {
@@ -707,11 +716,17 @@ class CompraPostgresRepository:
         if "no se puede anular" in msg:
             raise CompraInvalidaError(raw_limpio) from error
 
-        if "no puede reabrirse" in msg:
-            raise CompraInvalidaError(raw_limpio or "Una compra anulada no puede reabrirse.") from error
+        if "volver a registrada" in msg or "no puede reabrirse" in msg:
+            raise CompraInvalidaError(raw_limpio or "Una compra anulada no puede volver a Registrada.") from error
 
-        if "completada solo puede" in msg or "completada: sólo se permite" in msg or "completada únicamente puede" in msg:
-            raise CompraInvalidaError(raw_limpio or "Una compra completada únicamente puede ser anulada.") from error
+        if (
+            "compra registrada:" in msg
+            or "estado registrada" in msg
+            or "completada solo puede" in msg
+            or "completada: sólo se permite" in msg
+            or "completada únicamente puede" in msg
+        ):
+            raise CompraInvalidaError(raw_limpio or "Una compra registrada únicamente puede ser anulada.") from error
 
         if "fecha futura" in msg or "fechas futuras" in msg:
             raise CompraInvalidaError("No se permiten fechas futuras para la compra.") from error
@@ -799,37 +814,26 @@ class CompraPostgresRepository:
         return 1
 
     ESTADOS_ID_MAP = {
-        "pendiente": 2,
-        "completada": 4,
-        "recibida": 4,
+        "registrada": 1,
+        "anulada": 6,
     }
 
-    # Estados de una compra: Pendiente, Completada o Anulada.
+    # Estados vigentes de una compra: Registrada (1) o Anulada (6).
     _ESTADOS_PERMITIDOS_COMPRAS = {
-        "pendiente": "Pendiente",
-        "completada": "Completada",
+        "registrada": "Registrada",
         "anulada": "Anulada",
-        # Sinónimo histórico
-        "recibida": "Completada",
     }
 
     def _resolver_id_estado(self, estado_str: str, cursor=None, *, opcional: bool = False) -> int | None:
         s = str(estado_str or "").strip().lower()
         if not s:
-            return None if opcional else self._resolver_id_estado("Pendiente", cursor=cursor)
+            return None if opcional else self._resolver_id_estado("Registrada", cursor=cursor)
 
         if s == "cancelada":
             if opcional:
                 return None
             raise CompraInvalidaError(
-                "El estado 'Cancelada' fue unificado en compras. Utiliza el estado 'Anulada'."
-            )
-
-        if s == "registrada":
-            if opcional:
-                return None
-            raise CompraInvalidaError(
-                "El estado 'Registrada' no está permitido en compras. Los estados permitidos son Pendiente, Completada y Anulada."
+                "El estado 'Cancelada' no aplica en compras. Utiliza el estado 'Anulada'."
             )
 
         if s.isdigit():
@@ -840,7 +844,7 @@ class CompraPostgresRepository:
                     SELECT id_estado_comp
                     FROM tb_estado_comp
                     WHERE id_estado_comp = %s
-                      AND LOWER(BTRIM(nombre)) IN ('pendiente', 'completada', 'anulada')
+                      AND LOWER(BTRIM(nombre)) IN ('registrada', 'anulada')
                     LIMIT 1;
                     """,
                     (val,),
@@ -850,17 +854,17 @@ class CompraPostgresRepository:
                     return int(row[0])
                 if opcional:
                     return None
-                raise CompraInvalidaError("Estado de compra inválido.")
-            if val in (2, 4):
+                raise CompraInvalidaError("Estado de compra inválido. Estados permitidos: Registrada y Anulada.")
+            if val in (1, 6):
                 return val
-            return None if opcional else 2
+            return None if opcional else 1
 
         nombre_bd = self._ESTADOS_PERMITIDOS_COMPRAS.get(s)
         if nombre_bd is None:
             if opcional:
                 return None
             raise CompraInvalidaError(
-                f"El estado '{estado_str}' no es válido. Los estados permitidos son Pendiente, Completada y Anulada."
+                f"El estado '{estado_str}' no es válido. Los estados permitidos son Registrada y Anulada."
             )
 
         if cursor is not None:
@@ -874,8 +878,7 @@ class CompraPostgresRepository:
             if opcional:
                 return None
             raise CompraInvalidaError(
-                f"El estado '{nombre_bd}' no existe en la tabla tb_estado_comp de Supabase. "
-                "Ejecuta el script SQL de actualización antes de continuar."
+                f"El estado '{nombre_bd}' no existe en la tabla tb_estado_comp de Supabase."
             )
 
         return self.ESTADOS_ID_MAP.get(s)
@@ -1052,12 +1055,14 @@ class CompraPostgresRepository:
             "proveedor_id": raw.get("id_proveedor") or 0,
             "proveedor_nombre": raw.get("proveedor") or "",
             "metodo_pago": raw.get("metodo_pago") or "",
-            "estado": raw.get("estado_compra") or "Pendiente",
+            "estado": raw.get("estado_compra") or "Registrada",
             "detalles": detalles_resp,
             "total": float(raw.get("total") or 0.0),
             "total_articulos": sum(d["cantidad"] for d in detalles_resp),
             "observaciones": None,
             "tipo_compra": tipo_compra,
+            "id_empleado": raw.get("id_empleado"),
+            "empleado": raw.get("empleado"),
         }
 
     def consultar_stock(self, producto_id: str | int, tipo: str | None = None) -> int:
@@ -1155,10 +1160,18 @@ class CompraPostgresRepository:
                             p_id_metodo_pago => %s,
                             p_detalles       => %s::jsonb,
                             p_id_estado_comp => %s,
-                            p_fecha          => %s
+                            p_fecha          => %s,
+                            p_id_empleado    => %s
                         );
                         """,
-                        (id_prov, id_mp, json.dumps(detalles_payload), id_estado, fecha_compra),
+                        (
+                            id_prov,
+                            id_mp,
+                            json.dumps(detalles_payload),
+                            id_estado,
+                            fecha_compra,
+                            cabecera.get("id_empleado"),
+                        ),
                     )
                     id_compra = cursor.fetchone()[0]
                     compra = self._obtener_por_id_en_cursor(cursor, id_compra)
@@ -1178,6 +1191,7 @@ class CompraPostgresRepository:
         JOIN tb_proveedores prov ON c.id_proveedor = prov.id_proveedor
         JOIN tb_metodo_pago mp ON c.id_metodo_pago = mp.id_metodo_pago
         JOIN tb_estado_comp ec ON c.id_estado_comp = ec.id_estado_comp
+        LEFT JOIN tb_empleado emp ON c.id_empleado = emp.id_empleado
         WHERE
             (%(proveedor_id)s::int IS NULL OR c.id_proveedor = %(proveedor_id)s::int)
             AND (%(id_estado)s::int IS NULL OR c.id_estado_comp = %(id_estado)s::int)
@@ -1193,6 +1207,7 @@ class CompraPostgresRepository:
                 OR prov.nombre ILIKE '%%' || %(buscar)s::text || '%%'
                 OR ec.nombre ILIKE '%%' || %(buscar)s::text || '%%'
                 OR mp.nombre ILIKE '%%' || %(buscar)s::text || '%%'
+                OR COALESCE(concat_ws(' ', emp.nombres, emp.apellidos), '') ILIKE '%%' || %(buscar)s::text || '%%'
                 OR c.fecha::text ILIKE '%%' || %(buscar)s::text || '%%'
                 OR c.total::text ILIKE '%%' || %(buscar)s::text || '%%'
                 OR EXISTS (
@@ -1263,6 +1278,11 @@ class CompraPostgresRepository:
                                     prov.nombre AS proveedor,
                                     mp.nombre AS metodo_pago,
                                     ec.nombre AS estado_compra,
+                                    c.id_empleado,
+                                    CASE
+                                        WHEN emp.id_empleado IS NULL THEN NULL
+                                        ELSE BTRIM(concat_ws(' ', emp.nombres, emp.apellidos))
+                                    END AS empleado,
                                     c.total
                                 {self._SQL_FROM_FILTROS}
                                 ORDER BY c.id_compra DESC
@@ -1304,6 +1324,8 @@ class CompraPostgresRepository:
                                 'proveedor', cf.proveedor,
                                 'metodo_pago', cf.metodo_pago,
                                 'estado_compra', cf.estado_compra,
+                                'id_empleado', cf.id_empleado,
+                                'empleado', cf.empleado,
                                 'total', cf.total,
                                 'detalles', COALESCE(da.detalles, '[]'::json)
                             )
@@ -1465,11 +1487,14 @@ class CompraPostgresRepository:
                     if cabecera.get("fecha") is not None and cabecera["fecha"] > fecha_hoy_colombia():
                         raise CompraInvalidaError("No se permiten fechas futuras para la compra.")
 
-                    if estado_actual == "Completada":
+                    if estado_actual in {"Registrada", "Completada"}:
                         if cabecera.get("estado") == "Anulada":
-                            return self.anular_compra(compra_id)
+                            return self.anular_compra(
+                                compra_id,
+                                id_empleado=cabecera.get("id_empleado"),
+                            )
                         raise CompraInvalidaError(
-                            "No se pueden modificar los ítems ni valores de una compra completada. Si requiere anularla, utilice la opción Anular para revertir el inventario."
+                            "No se pueden modificar los ítems ni valores de una compra registrada. Si requiere anularla, utilice la opción Anular para revertir el inventario."
                         )
 
                     # 1. Comprobar (con caché en memoria) si sp_actualizar_compra está disponible en Supabase
@@ -1534,7 +1559,7 @@ class CompraPostgresRepository:
                                 p_fecha => %s,
                                 p_detalles => %s::jsonb,
                                 p_nuevo_estado_comp => %s,
-                                p_id_usuario => %s
+                                p_id_empleado => %s
                             );
                             """,
                             (
@@ -1544,7 +1569,7 @@ class CompraPostgresRepository:
                                 cabecera.get("fecha"),
                                 json.dumps(detalles_json) if detalles_json is not None else None,
                                 id_nuevo_estado if (nuevo_estado and nuevo_estado != estado_actual) else None,
-                                None,
+                                cabecera.get("id_empleado"),
                             ),
                         )
                         actualizado = self._obtener_por_id_en_cursor(cursor, compra_id)
@@ -1612,8 +1637,8 @@ class CompraPostgresRepository:
 
                     if nuevo_estado and nuevo_estado != estado_actual:
                         cursor.execute(
-                            "SELECT sp_actualizar_estado_compra(p_id_compra => %s, p_nuevo_estado_comp => %s);",
-                            (compra_id, id_nuevo_estado),
+                            "SELECT sp_actualizar_estado_compra(p_id_compra => %s, p_nuevo_estado_comp => %s, p_id_empleado => %s);",
+                            (compra_id, id_nuevo_estado, cabecera.get("id_empleado")),
                         )
 
                     compra_actualizada = self._obtener_por_id_en_cursor(cursor, compra_id)
@@ -1625,37 +1650,28 @@ class CompraPostgresRepository:
             self._mapear_error(error, id_compra=compra_id)
             raise
 
-    def cambiar_estado(self, compra_id: int, estado: str) -> dict[str, Any]:
+    def cambiar_estado(
+        self,
+        compra_id: int,
+        estado: str,
+        id_empleado: int | None = None,
+    ) -> dict[str, Any]:
         estado_norm = str(estado or "").strip().lower()
         if estado_norm == "anulada":
-            return self.anular_compra(compra_id)
-        if estado_norm == "cancelada":
-            raise CompraInvalidaError(
-                "El estado 'Cancelada' fue unificado en compras. Utiliza el estado 'Anulada'."
-            )
+            return self.anular_compra(compra_id, id_empleado=id_empleado)
         if estado_norm == "registrada":
             raise CompraInvalidaError(
-                "El estado 'Registrada' no está permitido en compras. Los estados permitidos son Pendiente, Completada y Anulada."
+                "Una compra ya registrada o anulada no puede cambiar a estado Registrada."
             )
+        raise CompraInvalidaError(
+            f"El estado '{estado}' no es válido. Los estados permitidos son Registrada y Anulada."
+        )
 
-        try:
-            with get_connection() as conn:
-                with conn.cursor() as cursor:
-                    nuevo_estado_id = self._resolver_id_estado(estado, cursor=cursor)
-                    cursor.execute(
-                        "SELECT sp_actualizar_estado_compra(p_id_compra => %s, p_nuevo_estado_comp => %s);",
-                        (compra_id, nuevo_estado_id),
-                    )
-                    compra = self._obtener_por_id_en_cursor(cursor, compra_id)
-                    conn.commit()
-                    if not compra:
-                        raise CompraNoEncontradaError(compra_id)
-                    return compra
-        except psycopg.Error as error:
-            self._mapear_error(error, id_compra=compra_id)
-            raise
-
-    def anular_compra(self, compra_id: int) -> dict[str, Any]:
+    def anular_compra(
+        self,
+        compra_id: int,
+        id_empleado: int | None = None,
+    ) -> dict[str, Any]:
         """Anula una compra cambiando su estado a 'Anulada' de forma transaccional y segura."""
         try:
             with get_connection() as conn:
@@ -1670,8 +1686,8 @@ class CompraPostgresRepository:
 
                     if CompraPostgresRepository._tiene_sp_anular_cache is True:
                         cursor.execute(
-                            "SELECT sp_anular_compra(p_id_compra => %s);",
-                            (compra_id,),
+                            "SELECT sp_anular_compra(p_id_compra => %s, p_id_empleado => %s);",
+                            (compra_id, id_empleado),
                         )
                     else:
                         id_anulada = self._resolver_id_estado("Anulada", cursor=cursor)
@@ -1701,8 +1717,8 @@ class CompraPostgresRepository:
                                 "Esta compra ya se encuentra invalidada (estado histórico pendiente de migración a Anulada)."
                             )
 
-                        # Solo revertir inventario si la compra había aplicado movimientos (estado Completada)
-                        if estado_actual_nombre == "completada":
+                        # Revertir inventario si la compra estaba Registrada
+                        if estado_actual_nombre == "registrada":
                             cursor.execute(
                                 """
                                 SELECT id_insumo, SUM(cantidad)::integer
@@ -1733,11 +1749,11 @@ class CompraPostgresRepository:
                                     """
                                     INSERT INTO tb_movimiento_insumo(
                                         id_insumo, tipo, cantidad, stock_resultante,
-                                        origen, id_origen, id_usuario, observaciones
+                                        origen, id_origen, id_empleado, observaciones
                                     )
-                                    VALUES (%s, 'Salida', %s, %s, 'Compra', %s, NULL, 'Reversión por anulación de compra');
+                                    VALUES (%s, 'Salida', %s, %s, 'Compra', %s, %s, 'Reversión por anulación de compra');
                                     """,
-                                    (id_insumo, -cantidad, nuevo_stock, compra_id),
+                                    (id_insumo, -cantidad, nuevo_stock, compra_id, id_empleado),
                                 )
 
                             cursor.execute(
@@ -1779,9 +1795,13 @@ class CompraPostgresRepository:
             self._mapear_error(error, id_compra=compra_id)
             raise
 
-    def eliminar_compra(self, compra_id: int) -> None:
+    def eliminar_compra(
+        self,
+        compra_id: int,
+        id_empleado: int | None = None,
+    ) -> None:
         """Compatibilidad: delega a anular_compra para mantener estado Anulada sin borrado físico."""
-        self.anular_compra(compra_id)
+        self.anular_compra(compra_id, id_empleado=id_empleado)
 
     def obtener_catalogo_recursos(self) -> dict[str, Any]:
         """Obtiene proveedores, métodos de pago, categorías activas, insumos y productos activos en un solo viaje SQL."""
@@ -1806,7 +1826,7 @@ class CompraPostgresRepository:
                                         ORDER BY m.id_metodo_pago
                                     )
                                     FROM tb_metodo_pago m
-                                    WHERE m.estado = 'Activo'
+                                    WHERE m.estado = 'Activo' AND m.aplica_compras = TRUE
                                 ), '[]'::json),
                                 'categorias', COALESCE((
                                     SELECT json_agg(
@@ -1888,7 +1908,7 @@ class CompraPostgresRepository:
                                 ), '[]'::json),
                                 'metodos_pago', COALESCE((
                                     SELECT json_agg(json_build_object('id', m.id_metodo_pago, 'nombre', m.nombre) ORDER BY m.id_metodo_pago)
-                                    FROM tb_metodo_pago m WHERE m.estado = 'Activo'
+                                    FROM tb_metodo_pago m WHERE m.estado = 'Activo' AND m.aplica_compras = TRUE
                                 ), '[]'::json),
                                 'categorias', COALESCE((
                                     SELECT json_agg(

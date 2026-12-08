@@ -1379,3 +1379,108 @@
         transform: none;
     }
 }
+
+
+/* =========================================================
+   MIS PEDIDOS
+   ========================================================= */
+.profile-orders-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px 16px;
+    border: 1px dashed var(--p-border-strong);
+    border-radius: 16px;
+    color: var(--p-muted);
+    background: var(--p-card-soft);
+    font-size: 13.5px;
+}
+
+.profile-orders-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.profile-order-card {
+    padding: 14px 16px;
+    border: 1px solid var(--p-border);
+    border-radius: 16px;
+    background: var(--p-card-soft);
+}
+
+.profile-order-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.profile-order-code {
+    display: block;
+    color: var(--p-text);
+    font-size: 14.5px;
+    font-weight: 700;
+}
+
+.profile-order-date {
+    display: block;
+    color: var(--p-muted);
+    font-size: 12.5px;
+}
+
+.profile-order-badges {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.profile-order-status {
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: var(--p-accent-soft);
+    color: var(--p-text);
+}
+
+.profile-order-status--completada {
+    background: var(--p-ok-bg);
+    color: var(--p-ok);
+}
+
+.profile-order-status--cancelada {
+    background: var(--p-error-bg);
+    color: var(--p-error);
+}
+
+.profile-order-total {
+    color: var(--p-text);
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.profile-order-items {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 10px 0 0;
+    border-top: 1px solid var(--p-border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--p-muted);
+}
+
+.profile-order-items li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.profile-order-items strong {
+    color: var(--p-text);
+    font-weight: 600;
+}

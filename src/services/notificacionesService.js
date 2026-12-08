@@ -14,6 +14,7 @@ const normalizarNotificacion = (item) => ({
   mensaje: String(item.mensaje || ''),
   leida: Boolean(item.leida),
   fecha: item.fecha || null,
+  fechaLectura: item.fechaLectura ?? item.fecha_lectura ?? null,
 });
 
 const crearCabecerasAuth = () => {
@@ -26,17 +27,20 @@ const crearCabecerasAuth = () => {
 
 /**
  * GET /api/notificaciones
- * Obtiene las notificaciones del usuario autenticado y el contador de no leídas.
+ * Obtiene las notificaciones del usuario autenticado y los contadores.
+ * estado: 'todas' | 'no_leidas' | 'leidas'
+ * Las leídas de meses anteriores se eliminan en el backend antes de listar.
  */
-export async function obtenerNotificaciones({ limite = 20, offset = 0 } = {}) {
+export async function obtenerNotificaciones({ limite = 20, offset = 0, estado = 'todas' } = {}) {
   const headers = crearCabecerasAuth();
   if (!headers) {
-    return { items: [], totalNoLeidas: 0 };
+    return { items: [], totalNoLeidas: 0, totalLeidas: 0 };
   }
 
   const query = new URLSearchParams({
     limite: String(limite),
     offset: String(offset),
+    estado,
   });
 
   const data = await apiRequest('notificaciones', `?${query.toString()}`, {
@@ -57,9 +61,16 @@ export async function obtenerNotificaciones({ limite = 20, offset = 0 } = {}) {
       items.filter((n) => !n.leida).length
   );
 
+  const totalLeidas = Number(
+    data?.totalLeidas ??
+      data?.total_leidas ??
+      items.filter((n) => n.leida).length
+  );
+
   return {
     items,
     totalNoLeidas,
+    totalLeidas,
   };
 }
 

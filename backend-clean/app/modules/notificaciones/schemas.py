@@ -15,6 +15,7 @@ class NotificacionResponse(CamelModel):
     mensaje: str
     leida: bool
     fecha: datetime
+    fecha_lectura: datetime | None = None
 
 
 class NotificacionesListadoResponse(CamelModel):
@@ -22,6 +23,7 @@ class NotificacionesListadoResponse(CamelModel):
 
     items: list[NotificacionResponse] = Field(default_factory=list)
     total_no_leidas: int = 0
+    total_leidas: int = 0
 
 
 class MarcarTodasLeidasResponse(CamelModel):

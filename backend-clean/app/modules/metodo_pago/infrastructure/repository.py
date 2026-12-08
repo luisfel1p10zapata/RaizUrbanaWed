@@ -163,6 +163,25 @@ class MetodoPagoPostgresRepository:
         if sqlstate == "22023" or "inválid" in msg:
             raise MetodoPagoInvalidoError(str(error)) from error
 
+    @staticmethod
+    def _aplicar_usos(cursor, metodo_id: int, datos: dict[str, Any]) -> None:
+        """Guarda aplica_ventas / aplica_compras (los SP del catálogo no los manejan)."""
+        if datos.get("aplica_ventas") is not None:
+            cursor.execute(
+                "UPDATE tb_metodo_pago SET aplica_ventas = %s WHERE id_metodo_pago = %s;",
+                (bool(datos["aplica_ventas"]), metodo_id),
+            )
+        if datos.get("aplica_compras") is not None:
+            cursor.execute(
+                "UPDATE tb_metodo_pago SET aplica_compras = %s WHERE id_metodo_pago = %s;",
+                (bool(datos["aplica_compras"]), metodo_id),
+            )
+
+    @staticmethod
+    def _leer_usos(cursor) -> dict[int, tuple[bool, bool]]:
+        cursor.execute("SELECT id_metodo_pago, aplica_ventas, aplica_compras FROM tb_metodo_pago;")
+        return {int(f[0]): (bool(f[1]), bool(f[2])) for f in cursor.fetchall()}
+
     def guardar(self, datos: dict[str, Any]) -> dict[str, Any]:
         nombre = datos["nombre"].strip()
         cuenta = datos.get("numero_cuenta") or None
@@ -177,6 +196,11 @@ class MetodoPagoPostgresRepository:
                     )
                     row = cursor.fetchone()
                     id_mp = row[0] if row else None
+                    if id_mp is not None:
+                        self._aplicar_usos(cursor, int(id_mp), {
+                            "aplica_ventas": bool(datos.get("aplica_ventas", False)),
+                            "aplica_compras": bool(datos.get("aplica_compras", True)),
+                        })
                     conn.commit()
 
                     return {
@@ -184,6 +208,8 @@ class MetodoPagoPostgresRepository:
                         "nombre": nombre,
                         "numero_cuenta": cuenta or "",
                         "estado": estado,
+                        "aplica_ventas": bool(datos.get("aplica_ventas", False)),
+                        "aplica_compras": bool(datos.get("aplica_compras", True)),
                     }
         except psycopg.Error as error:
             self._mapear_error(error, nombre=nombre)
@@ -211,12 +237,15 @@ class MetodoPagoPostgresRepository:
                         ),
                     )
                     filas = cursor.fetchall()
+                    usos = self._leer_usos(cursor)
                     return [
                         {
                             "id": f[0],
                             "nombre": f[1],
                             "numero_cuenta": f[2] or "",
                             "estado": f[3] or "Activo",
+                            "aplica_ventas": usos.get(int(f[0]), (False, True))[0],
+                            "aplica_compras": usos.get(int(f[0]), (False, True))[1],
                         }
                         for f in filas
                     ]
@@ -251,11 +280,14 @@ class MetodoPagoPostgresRepository:
                     if not row or not row[0]:
                         return None
                     f = row[0]
+                    ventas, compras = self._leer_usos(cursor).get(int(f.get("id_metodo_pago")), (False, True))
                     return {
                         "id": f.get("id_metodo_pago"),
                         "nombre": f.get("nombre"),
                         "numero_cuenta": f.get("nro_cuenta") or "",
                         "estado": f.get("estado") or "Activo",
+                        "aplica_ventas": ventas,
+                        "aplica_compras": compras,
                     }
         except psycopg.Error as error:
             sqlstate = getattr(error, "sqlstate", None)
@@ -289,7 +321,7 @@ class MetodoPagoPostgresRepository:
     @staticmethod
     def _leer_por_id_en_cursor(cursor, metodo_id: int) -> dict[str, Any] | None:
         cursor.execute(
-            "SELECT id_metodo_pago, nombre, COALESCE(nro_cuenta, ''), estado "
+            "SELECT id_metodo_pago, nombre, COALESCE(nro_cuenta, ''), estado, aplica_ventas, aplica_compras "
             "FROM tb_metodo_pago WHERE id_metodo_pago = %s LIMIT 1;",
             (metodo_id,),
         )
@@ -301,6 +333,8 @@ class MetodoPagoPostgresRepository:
             "nombre": row[1],
             "numero_cuenta": row[2] or "",
             "estado": row[3] or "Activo",
+            "aplica_ventas": bool(row[4]),
+            "aplica_compras": bool(row[5]),
         }
 
     def actualizar(self, metodo_id: int, datos: dict[str, Any]) -> dict[str, Any]:
@@ -324,13 +358,10 @@ class MetodoPagoPostgresRepository:
                         "p_id_metodo_pago => %s, p_nombre => %s, p_nro_cuenta => %s, p_estado => %s);",
                         (metodo_id, nombre, cuenta, estado),
                     )
+                    self._aplicar_usos(cursor, metodo_id, datos)
+                    actualizado = self._leer_por_id_en_cursor(cursor, metodo_id)
                     conn.commit()
-                    return {
-                        "id": metodo_id,
-                        "nombre": nombre.strip(),
-                        "numero_cuenta": cuenta or "",
-                        "estado": estado or "Activo",
-                    }
+                    return actualizado
         except psycopg.Error as error:
             self._mapear_error(error, nombre=datos.get("nombre"), id_metodo=metodo_id)
             raise

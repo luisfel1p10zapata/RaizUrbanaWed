@@ -117,7 +117,7 @@ export default function Devoluciones() {
     const slot = tableSlotRef.current;
     if (!slot) return;
 
-    if (window.innerWidth <= 768) {
+    if (window.innerWidth <= 1024 || window.innerHeight < 620) {
       slot.style.removeProperty('--ru-row-h');
       return;
     }
@@ -170,6 +170,8 @@ export default function Devoluciones() {
 
     const observer = new ResizeObserver(() => schedule(80));
     observer.observe(slot);
+    const onResize = () => schedule(80);
+    window.addEventListener('resize', onResize);
     schedule(40);
 
     if (document.fonts && document.fonts.ready) {
@@ -179,6 +181,7 @@ export default function Devoluciones() {
     return () => {
       clearTimeout(timeoutId);
       observer.disconnect();
+      window.removeEventListener('resize', onResize);
     };
   }, [recalcularFilas]);
 
@@ -218,6 +221,16 @@ export default function Devoluciones() {
               {row.codigo_devolucion ? `${row.codigo_devolucion}` : `Devolución #${row.id}`}
             </span>
           </div>
+        ),
+      },
+      {
+        header: 'Empleado',
+        accessor: 'empleado',
+        className: 'ru-dev-col-empleado',
+        render: (row) => (
+          <span className="ru-v-cell-date" title={row.empleado || 'Sin empleado asignado'}>
+            {row.empleado || '—'}
+          </span>
         ),
       },
       {

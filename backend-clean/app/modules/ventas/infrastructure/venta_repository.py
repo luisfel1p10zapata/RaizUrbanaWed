@@ -1,9 +1,12 @@
 """Repositorio de infraestructura para la gestión de ventas conectado a PostgreSQL (Supabase).
 
 Utiliza los procedimientos almacenados oficiales desplegados en Supabase:
-- sp_registrar_venta: Registro transaccional de venta y descuento atómico de stock (fn_cargar_detalles_venta).
-- sp_actualizar_estado_venta: Cambio de estado con reintegro automático de stock al cancelar (fn_reintegrar_stock_venta).
-- sp_actualizar_venta: Edición transaccional de método de pago y detalles con recálculo de total y ajuste atómico de stock.
+Una venta solo existe si ya está pagada:
+- sp_registrar_venta: venta de tienda física en Efectivo, creada como Completada con descuento atómico de stock.
+- sp_actualizar_estado_venta: Procesando → Completada, cancelación con motivo (devuelve stock) y
+  anulación administrativa de ventas en efectivo del mismo día.
+- sp_actualizar_venta: edita solo notas y fecha de entrega de ventas en Procesando.
+Las ventas con Mercado Pago las crea sp_confirmar_pedido_pago (módulo pagos) al aprobarse el pago.
 - sp_listar_ventas: Listado base de ventas en base de datos, hidratado en lote (sin consultas N+1).
 """
 from __future__ import annotations
@@ -22,7 +25,6 @@ from psycopg.rows import dict_row
 from app.core.config import settings
 from app.core.database import get_connection
 from app.modules.ventas.application.schemas import (
-    EstadoPago,
     EstadoVenta,
     MetodoPago,
     VentaFiltros,
@@ -35,16 +37,18 @@ from app.modules.ventas.domain.exceptions import (
 )
 from app.modules.ventas.domain.reglas import (
     ORIGEN_PANEL_ADMIN,
-    es_metodo_permitido_panel,
+    es_metodo_mercado_pago,
     hoy_colombia,
     nombre_usuario_auditoria,
     normalizar_nombre,
     resolver_estado_canonico,
-    tiene_pago_mp_iniciado_o_aprobado,
     validar_motivo_cancelacion,
     validar_puede_editar_venta,
     validar_transicion_estado,
 )
+
+
+CORREO_CLIENTE_GENERAL = "cliente.general@raizurbana.local"
 
 
 def _tz_bogota():
@@ -224,14 +228,18 @@ class VentaPostgresRepository:
         metodo_pago: str | None = None,
         como_conflicto: bool = False,
     ) -> tuple[int, str]:
-        """Valida por nombre normalizado que el método de pago esté Activo y sea Efectivo o Mercado Pago."""
+        """Valida que el método esté Activo y habilitado para ventas (aplica_ventas).
+
+        Desde el panel solo se registran ventas pagadas en tienda física (Efectivo):
+        las de Mercado Pago se crean solas cuando el pago es aprobado.
+        """
         err_cls = VentaConflictoError if como_conflicto else ValueError
         fila = None
 
         if id_metodo_pago is not None:
             cursor.execute(
                 """
-                SELECT id_metodo_pago, nombre, estado
+                SELECT id_metodo_pago, nombre, estado, aplica_ventas
                 FROM tb_metodo_pago
                 WHERE id_metodo_pago = %s
                 LIMIT 1;
@@ -243,7 +251,7 @@ class VentaPostgresRepository:
             objetivo_norm = normalizar_nombre(metodo_pago)
             cursor.execute(
                 """
-                SELECT id_metodo_pago, nombre, estado
+                SELECT id_metodo_pago, nombre, estado, aplica_ventas
                 FROM tb_metodo_pago
                 ORDER BY id_metodo_pago;
                 """
@@ -265,9 +273,13 @@ class VentaPostgresRepository:
         if normalizar_nombre(mp_estado) != "activo":
             raise err_cls(f"El método de pago '{mp_nombre}' está inactivo.")
 
-        if not es_metodo_permitido_panel(mp_nombre):
+        if not bool(fila["aplica_ventas"] if isinstance(fila, dict) else fila[3]):
+            raise err_cls(f"El método de pago '{mp_nombre}' no está habilitado para ventas.")
+
+        if es_metodo_mercado_pago(mp_nombre):
             raise err_cls(
-                f"El método de pago '{mp_nombre}' no está permitido para nuevas ventas o cambios desde el panel; solo se permiten Efectivo y Mercado Pago."
+                "Las ventas con Mercado Pago se crean automáticamente cuando el pago es aprobado; "
+                "desde el panel solo se registran ventas en Efectivo."
             )
 
         return mp_id, mp_nombre
@@ -281,14 +293,6 @@ class VentaPostgresRepository:
         if s == "cancelada":
             return EstadoVenta.CANCELADA
         return EstadoVenta.PENDIENTE
-
-    def _mapear_estado_pago(self, estado_comp_nombre: str) -> EstadoPago:
-        s = normalizar_nombre(estado_comp_nombre)
-        if s in ("completada", "procesando"):
-            return EstadoPago.PAGADO
-        if s == "cancelada":
-            return EstadoPago.CANCELADO
-        return EstadoPago.PENDIENTE
 
     def _mapear_metodo_pago(self, mp_nombre: str) -> MetodoPago:
         s = normalizar_nombre(mp_nombre)
@@ -333,72 +337,51 @@ class VentaPostgresRepository:
 
         ids_unicos = list(dict.fromkeys(int(i) for i in ids_ordenados))
 
-        # 1. Cabeceras + cliente + rol + método de pago + estado + MP + auditoría (1 sola consulta)
-        cursor.execute("SAVEPOINT sp_cab_ext;")
-        try:
-            cursor.execute(
-                """
-                SELECT
-                    v.id_venta,
-                    v.id_usuario,
-                    concat_ws(' ', u.nombres, u.apellidos) AS cliente,
-                    u.correo,
-                    r.nombre AS rol_usuario,
-                    v.fecha,
-                    v.fecha_entrega,
-                    v.foto_comprobante,
-                    v.id_estado_comp,
-                    ec.nombre AS estado,
-                    v.id_metodo_pago,
-                    mp.nombre AS metodo_pago,
-                    v.costo_total,
-                    v.mp_preference_id,
-                    v.mp_payment_id,
-                    v.mp_status,
-                    v.mp_fecha_pago,
-                    COALESCE(v.origen_creacion, 'panel_admin') AS origen_creacion,
-                    v.id_usuario_creador,
-                    v.observaciones,
-                    v.motivo_cancelacion
-                FROM tb_ventas v
-                JOIN tb_usuario u ON u.id_usuario = v.id_usuario
-                JOIN tb_roles r ON r.id_rol = u.id_rol
-                JOIN tb_metodo_pago mp ON mp.id_metodo_pago = v.id_metodo_pago
-                JOIN tb_estado_comp ec ON ec.id_estado_comp = v.id_estado_comp
-                WHERE v.id_venta = ANY(%s);
-                """,
-                (ids_unicos,),
-            )
-            cabeceras_rows = cursor.fetchall()
-            cursor.execute("RELEASE SAVEPOINT sp_cab_ext;")
-        except psycopg.errors.UndefinedColumn:
-            cursor.execute("ROLLBACK TO SAVEPOINT sp_cab_ext;")
-            cursor.execute(
-                """
-                SELECT
-                    v.id_venta,
-                    v.id_usuario,
-                    concat_ws(' ', u.nombres, u.apellidos) AS cliente,
-                    u.correo,
-                    r.nombre AS rol_usuario,
-                    v.fecha,
-                    v.fecha_entrega,
-                    v.foto_comprobante,
-                    v.id_estado_comp,
-                    ec.nombre AS estado,
-                    v.id_metodo_pago,
-                    mp.nombre AS metodo_pago,
-                    v.costo_total
-                FROM tb_ventas v
-                JOIN tb_usuario u ON u.id_usuario = v.id_usuario
-                JOIN tb_roles r ON r.id_rol = u.id_rol
-                JOIN tb_metodo_pago mp ON mp.id_metodo_pago = v.id_metodo_pago
-                JOIN tb_estado_comp ec ON ec.id_estado_comp = v.id_estado_comp
-                WHERE v.id_venta = ANY(%s);
-                """,
-                (ids_unicos,),
-            )
-            cabeceras_rows = cursor.fetchall()
+        # 1. Cabeceras + cliente + empleado + método de pago + estado + MP + auditoría (1 sola consulta)
+        cursor.execute(
+            """
+            SELECT
+                v.id_venta,
+                v.id_cliente,
+                c.id_usuario AS id_usuario_cliente,
+                BTRIM(concat_ws(' ', c.nombres, c.apellidos)) AS cliente,
+                COALESCE(uc.correo, c.correo_contacto, '') AS correo,
+                c.documento AS documento_cliente,
+                c.telefono AS telefono_cliente,
+                c.es_cliente_general,
+                c.origen AS origen_cliente,
+                v.id_empleado,
+                CASE
+                    WHEN emp.id_empleado IS NULL THEN NULL
+                    ELSE BTRIM(concat_ws(' ', emp.nombres, emp.apellidos))
+                END AS empleado_nombre,
+                emp.cargo AS empleado_cargo,
+                v.fecha,
+                v.fecha_entrega,
+                v.foto_comprobante,
+                v.id_estado_comp,
+                ec.nombre AS estado,
+                v.id_metodo_pago,
+                mp.nombre AS metodo_pago,
+                v.costo_total,
+                v.mp_preference_id,
+                v.mp_payment_id,
+                v.mp_status,
+                v.mp_fecha_pago,
+                COALESCE(v.origen_creacion, 'panel_admin') AS origen_creacion,
+                v.observaciones,
+                v.motivo_cancelacion
+            FROM tb_ventas v
+            JOIN tb_cliente c ON c.id_cliente = v.id_cliente
+            LEFT JOIN tb_usuario uc ON uc.id_usuario = c.id_usuario
+            LEFT JOIN tb_empleado emp ON emp.id_empleado = v.id_empleado
+            JOIN tb_metodo_pago mp ON mp.id_metodo_pago = v.id_metodo_pago
+            JOIN tb_estado_comp ec ON ec.id_estado_comp = v.id_estado_comp
+            WHERE v.id_venta = ANY(%s);
+            """,
+            (ids_unicos,),
+        )
+        cabeceras_rows = cursor.fetchall()
 
         cab_por_id = {int(r["id_venta"]): r for r in cabeceras_rows}
         if not cab_por_id:
@@ -504,8 +487,19 @@ class VentaPostgresRepository:
             fecha_val = self._parsear_fecha(cab.get("fecha"), hoy_colombia()) or hoy_colombia()
             fecha_entrega_val = self._parsear_fecha(cab.get("fecha_entrega"), None)
             estado_nom = (cab.get("estado") or "Pendiente").strip()
-            rol_usuario = (cab.get("rol_usuario") or "Cliente").strip()
+            es_general = bool(cab.get("es_cliente_general"))
+            rol_usuario = "Mostrador" if es_general else (cab.get("origen_cliente") or "Cliente")
             origen_creacion = (cab.get("origen_creacion") or ORIGEN_PANEL_ADMIN).strip()
+            id_empleado_val = int(cab["id_empleado"]) if cab.get("id_empleado") is not None else None
+            empleado_obj = (
+                {
+                    "id": id_empleado_val,
+                    "nombre": (cab.get("empleado_nombre") or "").strip() or f"Empleado #{id_empleado_val}",
+                    "cargo": cab.get("empleado_cargo"),
+                }
+                if id_empleado_val is not None
+                else None
+            )
 
             items_armados = []
             for d in detalles_por_venta.get(int(vid), []):
@@ -548,19 +542,25 @@ class VentaPostgresRepository:
                 "id": int(vid),
                 "codigo": f"{int(vid):03d}",
                 "cliente": {
-                    "id": int(cab.get("id_usuario") or 1),
+                    "id": int(cab.get("id_cliente") or 1),
+                    "id_usuario": (
+                        int(cab["id_usuario_cliente"])
+                        if cab.get("id_usuario_cliente") is not None
+                        else None
+                    ),
                     "nombre": (cab.get("cliente") or "").strip() or "Cliente",
-                    "email": cab.get("correo") or "cliente@empresa.com",
+                    "email": (cab.get("correo") or "").strip(),
+                    "documento": cab.get("documento_cliente"),
+                    "telefono": cab.get("telefono_cliente"),
+                    "es_cliente_general": es_general,
                     "rol": rol_usuario,
                 },
+                "id_empleado": id_empleado_val,
+                "empleado": empleado_obj,
                 "rol_usuario": rol_usuario,
                 "creado_por_admin": normalizar_nombre(origen_creacion) == ORIGEN_PANEL_ADMIN,
                 "origen_creacion": origen_creacion,
-                "id_usuario_creador": (
-                    int(cab["id_usuario_creador"])
-                    if cab.get("id_usuario_creador") is not None
-                    else None
-                ),
+                "id_usuario_creador": None,
                 "observaciones": cab.get("observaciones"),
                 "motivo_cancelacion": cab.get("motivo_cancelacion"),
                 "tiene_devoluciones": int(vid) in ventas_con_dev,
@@ -569,7 +569,6 @@ class VentaPostgresRepository:
                 "foto_comprobante": cab.get("foto_comprobante"),
                 "id_estado_comp": cab.get("id_estado_comp"),
                 "estado_venta": estado_nom,
-                "estado_pago": self._mapear_estado_pago(estado_nom),
                 "id_metodo_pago": cab.get("id_metodo_pago"),
                 "metodo_pago": (cab.get("metodo_pago") or "Efectivo").strip(),
                 "items": items_armados,
@@ -673,11 +672,11 @@ class VentaPostgresRepository:
         buscar_param = filtros.search.strip() if filtros.search else None
 
         cursor.execute(
-            "SELECT * FROM sp_listar_ventas(NULL, %s, NULL, NULL, NULL, NULL);",
-            (id_estado_comp,),
+            "SELECT * FROM sp_listar_ventas(%s, %s, NULL, NULL, NULL, NULL);",
+            (filtros.id_cliente, id_estado_comp),
         )
         todas_filas = cursor.fetchall()
-        todas_filas.sort(key=lambda r: r["id_venta"])
+        todas_filas.sort(key=lambda r: r["id_venta"], reverse=True)
 
         # Filtro de método de pago
         if filtros.metodo_pago and filtros.metodo_pago.strip():
@@ -703,77 +702,52 @@ class VentaPostgresRepository:
 
         if buscar_param and todas_filas:
             ids_candidatos = [int(r["id_venta"]) for r in todas_filas]
-            cursor.execute("SAVEPOINT sp_search_ext;")
-            try:
-                cursor.execute(
-                    """
-                    SELECT
-                        v.id_venta,
-                        u.correo,
-                        u.numerodoc,
-                        u.telefono,
-                        u.direccion,
-                        r.nombre AS rol_usuario,
-                        mp.nro_cuenta,
-                        v.observaciones,
-                        v.motivo_cancelacion,
-                        v.origen_creacion,
-                        v.mp_payment_id,
-                        COALESCE(STRING_AGG(DISTINCT p.nombre, ' '), '') AS productos_txt,
-                        COALESCE(STRING_AGG(DISTINCT c.nombre, ' '), '') AS colores_txt,
-                        COALESCE(STRING_AGG(DISTINCT t.nombre, ' '), '') AS tallas_txt
-                    FROM tb_ventas v
-                    JOIN tb_usuario u ON u.id_usuario = v.id_usuario
-                    JOIN tb_roles r ON r.id_rol = u.id_rol
-                    LEFT JOIN tb_metodo_pago mp ON mp.id_metodo_pago = v.id_metodo_pago
-                    LEFT JOIN tb_det_ventas dv ON dv.id_ventas = v.id_venta
-                    LEFT JOIN tb_producto_variante pv ON pv.id_producto_vari = dv.id_producto_vari
-                    LEFT JOIN tb_productos p ON p.id_producto = pv.id_producto
-                    LEFT JOIN tb_colores c ON c.id_color = pv.id_color
-                    LEFT JOIN tb_tallas t ON t.id_talla = pv.id_talla
-                    WHERE v.id_venta = ANY(%s)
-                    GROUP BY
-                        v.id_venta, u.correo, u.numerodoc, u.telefono, u.direccion,
-                        r.nombre, mp.nro_cuenta, v.observaciones, v.motivo_cancelacion,
-                        v.origen_creacion, v.mp_payment_id;
-                    """,
-                    (ids_candidatos,),
-                )
-                extras = {int(row["id_venta"]): row for row in cursor.fetchall()}
-                cursor.execute("RELEASE SAVEPOINT sp_search_ext;")
-            except psycopg.errors.UndefinedColumn:
-                cursor.execute("ROLLBACK TO SAVEPOINT sp_search_ext;")
-                cursor.execute(
-                    """
-                    SELECT
-                        v.id_venta,
-                        u.correo,
-                        u.numerodoc,
-                        u.telefono,
-                        u.direccion,
-                        r.nombre AS rol_usuario,
-                        mp.nro_cuenta,
-                        COALESCE(STRING_AGG(DISTINCT p.nombre, ' '), '') AS productos_txt,
-                        COALESCE(STRING_AGG(DISTINCT c.nombre, ' '), '') AS colores_txt,
-                        COALESCE(STRING_AGG(DISTINCT t.nombre, ' '), '') AS tallas_txt
-                    FROM tb_ventas v
-                    JOIN tb_usuario u ON u.id_usuario = v.id_usuario
-                    JOIN tb_roles r ON r.id_rol = u.id_rol
-                    LEFT JOIN tb_metodo_pago mp ON mp.id_metodo_pago = v.id_metodo_pago
-                    LEFT JOIN tb_det_ventas dv ON dv.id_ventas = v.id_venta
-                    LEFT JOIN tb_producto_variante pv ON pv.id_producto_vari = dv.id_producto_vari
-                    LEFT JOIN tb_productos p ON p.id_producto = pv.id_producto
-                    LEFT JOIN tb_colores c ON c.id_color = pv.id_color
-                    LEFT JOIN tb_tallas t ON t.id_talla = pv.id_talla
-                    WHERE v.id_venta = ANY(%s)
-                    GROUP BY v.id_venta, u.correo, u.numerodoc, u.telefono, u.direccion, r.nombre, mp.nro_cuenta;
-                    """,
-                    (ids_candidatos,),
-                )
-                extras = {int(row["id_venta"]): row for row in cursor.fetchall()}
+            cursor.execute(
+                """
+                SELECT
+                    v.id_venta,
+                    COALESCE(uc.correo, c.correo_contacto, '') AS correo,
+                    c.documento AS numerodoc,
+                    c.telefono,
+                    c.direccion,
+                    c.origen AS rol_usuario,
+                    CASE
+                        WHEN emp.id_empleado IS NULL THEN ''
+                        ELSE BTRIM(concat_ws(' ', emp.nombres, emp.apellidos))
+                    END AS empleado_nombre,
+                    mp.nro_cuenta,
+                    v.observaciones,
+                    v.motivo_cancelacion,
+                    v.origen_creacion,
+                    v.mp_payment_id,
+                    v.mp_preference_id,
+                    v.mp_status,
+                    COALESCE(STRING_AGG(DISTINCT p.nombre, ' '), '') AS productos_txt,
+                    COALESCE(STRING_AGG(DISTINCT col.nombre, ' '), '') AS colores_txt,
+                    COALESCE(STRING_AGG(DISTINCT t.nombre, ' '), '') AS tallas_txt
+                FROM tb_ventas v
+                JOIN tb_cliente c ON c.id_cliente = v.id_cliente
+                LEFT JOIN tb_usuario uc ON uc.id_usuario = c.id_usuario
+                LEFT JOIN tb_empleado emp ON emp.id_empleado = v.id_empleado
+                LEFT JOIN tb_metodo_pago mp ON mp.id_metodo_pago = v.id_metodo_pago
+                LEFT JOIN tb_det_ventas dv ON dv.id_ventas = v.id_venta
+                LEFT JOIN tb_producto_variante pv ON pv.id_producto_vari = dv.id_producto_vari
+                LEFT JOIN tb_productos p ON p.id_producto = pv.id_producto
+                LEFT JOIN tb_colores col ON col.id_color = pv.id_color
+                LEFT JOIN tb_tallas t ON t.id_talla = pv.id_talla
+                WHERE v.id_venta = ANY(%s)
+                GROUP BY
+                    v.id_venta, uc.correo, c.correo_contacto, c.documento, c.telefono, c.direccion,
+                    c.origen, emp.id_empleado, emp.nombres, emp.apellidos,
+                    mp.nro_cuenta, v.observaciones, v.motivo_cancelacion,
+                    v.origen_creacion, v.mp_payment_id, v.mp_preference_id, v.mp_status;
+                """,
+                (ids_candidatos,),
+            )
+            extras = {int(row["id_venta"]): row for row in cursor.fetchall()}
 
             q_norm = self._normalizar_texto(buscar_param)
-            raw_tokens = re.split(r"[\s\u00a0·|;]+", q_norm)
+            raw_tokens = re.split(r"(?:[\s\u00a0·|;]+|,(?=\s))", q_norm)
             tokens = [t for t in raw_tokens if t and re.search(r"[a-z0-9#]", t)]
             if not tokens and q_norm:
                 tokens = [q_norm]
@@ -787,12 +761,20 @@ class VentaPostgresRepository:
                 total_fmt_dot = f"{total_num:,}".replace(",", ".")
                 total_fmt_comma = f"{total_num:,}"
                 estado_nom = str(row.get("estado") or "")
-                estado_pago_val = str(self._mapear_estado_pago(estado_nom).value)
                 tel_val = str(ext.get("telefono") or "")
                 tel_dig = re.sub(r"\D+", "", tel_val)
                 doc_val = str(ext.get("numerodoc") or "")
                 doc_dig = re.sub(r"\D+", "", doc_val)
+                doc_fmt = f"{int(doc_dig):,}".replace(",", ".") if doc_dig.isdigit() else ""
                 comprobante_txt = "comprobante con comprobante" if row.get("foto_comprobante") else "sin comprobante"
+                origen_raw = str(ext.get("origen_creacion") or "")
+                origen_norm = normalizar_nombre(origen_raw)
+                origen_alias = (
+                    "checkout tienda web cliente"
+                    if "cliente" in origen_norm or "checkout" in origen_norm or "carrito" in origen_norm
+                    else "panel administrativo admin"
+                )
+                total_items_num = int(row.get("total_items") or 0)
 
                 fechas_venta = self._formatos_fecha(row.get("fecha"))
                 fechas_entrega = self._formatos_fecha(row.get("fecha_entrega"))
@@ -805,9 +787,11 @@ class VentaPostgresRepository:
                     f"vt-{codigo}",
                     f"vt-{vid}",
                     str(row.get("cliente") or ""),
+                    str(ext.get("empleado_nombre") or ""),
                     str(ext.get("correo") or ""),
                     doc_val,
                     doc_dig,
+                    doc_fmt,
                     tel_val,
                     tel_dig,
                     str(ext.get("direccion") or ""),
@@ -821,7 +805,6 @@ class VentaPostgresRepository:
                     f"$ {total_fmt_dot}",
                     f"${total_num}",
                     estado_nom,
-                    estado_pago_val,
                     str(row.get("metodo_pago") or ""),
                     str(ext.get("nro_cuenta") or ""),
                     str(ext.get("productos_txt") or ""),
@@ -829,9 +812,13 @@ class VentaPostgresRepository:
                     str(ext.get("tallas_txt") or ""),
                     str(ext.get("observaciones") or ""),
                     str(ext.get("motivo_cancelacion") or ""),
-                    str(ext.get("origen_creacion") or ""),
+                    origen_raw,
+                    origen_alias,
                     str(ext.get("mp_payment_id") or ""),
-                    str(row.get("total_items") or ""),
+                    str(ext.get("mp_preference_id") or ""),
+                    str(ext.get("mp_status") or ""),
+                    str(total_items_num),
+                    f"{total_items_num} items {total_items_num} unidades",
                     comprobante_txt,
                 ]
                 haystack = self._normalizar_texto(" ".join(p for p in partes if p))
@@ -884,8 +871,8 @@ class VentaPostgresRepository:
 
         - ventas_totales: ventas activas (excluye Cancelada).
         - ventas_del_mes: ventas activas del mes actual en America/Bogota (excluye Cancelada).
-        - monto_total: ingresos efectivamente cobrados (solo Procesando y Completada; no infla con Pendiente ni Cancelada).
-        - ventas_pendientes: ventas en estado Pendiente por cobrar/procesar.
+        - monto_total: ingresos cobrados (Procesando y Completada; toda venta existente ya está pagada).
+        - canceladas_del_mes: ventas canceladas o anuladas con fecha del mes actual (America/Bogota).
         """
         hoy = hoy_colombia()
         hay_filtros = bool(
@@ -906,16 +893,20 @@ class VentaPostgresRepository:
                     ventas_totales = 0
                     ventas_del_mes = 0
                     monto_total = 0.0
-                    ventas_pendientes = 0
+                    canceladas_del_mes = 0
 
                     for r in filas:
                         est_norm = normalizar_nombre(r.get("estado"))
-                        if est_norm == "pendiente":
-                            ventas_pendientes += 1
-                        if est_norm != "cancelada":
+                        f_row = self._parsear_fecha(r.get("fecha"), None)
+                        es_del_mes = bool(
+                            f_row and f_row.month == hoy.month and f_row.year == hoy.year
+                        )
+                        if est_norm == "cancelada":
+                            if es_del_mes:
+                                canceladas_del_mes += 1
+                        else:
                             ventas_totales += 1
-                            f_row = self._parsear_fecha(r.get("fecha"), None)
-                            if f_row and f_row.month == hoy.month and f_row.year == hoy.year:
+                            if es_del_mes:
                                 ventas_del_mes += 1
                         if est_norm in ("procesando", "completada"):
                             monto_total += float(r.get("costo_total") or 0.0)
@@ -924,7 +915,7 @@ class VentaPostgresRepository:
                         ventas_totales=ventas_totales,
                         ventas_del_mes=ventas_del_mes,
                         monto_total=round(monto_total, 2),
-                        ventas_pendientes=ventas_pendientes,
+                        canceladas_del_mes=canceladas_del_mes,
                     )
 
                 sql = """
@@ -939,8 +930,10 @@ class VentaPostgresRepository:
                             0
                         ) AS monto_total,
                         COUNT(*) FILTER (
-                            WHERE LOWER(BTRIM(COALESCE(ec.nombre, ''))) = 'pendiente'
-                        ) AS ventas_pendientes,
+                            WHERE LOWER(BTRIM(COALESCE(ec.nombre, ''))) = 'cancelada'
+                              AND EXTRACT(MONTH FROM v.fecha) = %s
+                              AND EXTRACT(YEAR FROM v.fecha) = %s
+                        ) AS canceladas_del_mes,
                         COUNT(*) FILTER (
                             WHERE LOWER(BTRIM(COALESCE(ec.nombre, ''))) <> 'cancelada'
                               AND EXTRACT(MONTH FROM v.fecha) = %s
@@ -949,13 +942,13 @@ class VentaPostgresRepository:
                     FROM tb_ventas v
                     LEFT JOIN tb_estado_comp ec ON v.id_estado_comp = ec.id_estado_comp;
                 """
-                cursor.execute(sql, (hoy.month, hoy.year))
+                cursor.execute(sql, (hoy.month, hoy.year, hoy.month, hoy.year))
                 fila = cursor.fetchone()
                 return VentasMetricas(
                     ventas_totales=int(fila["ventas_totales"] or 0),
                     ventas_del_mes=int(fila["ventas_del_mes"] or 0),
                     monto_total=float(fila["monto_total"] or 0.0),
-                    ventas_pendientes=int(fila["ventas_pendientes"] or 0),
+                    canceladas_del_mes=int(fila["canceladas_del_mes"] or 0),
                 )
 
     def _preparar_detalles_agrupados(
@@ -1074,45 +1067,60 @@ class VentaPostgresRepository:
         usuario_actual: dict[str, Any] | None = None,
         origen_creacion: str = ORIGEN_PANEL_ADMIN,
     ) -> dict[str, Any]:
-        """Registra una venta desde el panel utilizando sp_registrar_venta + metadatos de origen y auditoría."""
+        """Registra una venta de tienda física ya pagada (Efectivo), directamente en estado Completada."""
         with self._get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
-                # 1. Determinar el cliente / id_usuario y validar que esté Activo
-                id_usuario = None
+                # 1. Determinar el cliente (tb_cliente.id_cliente) y validar que esté Activo
+                id_cliente = None
                 if "cliente_id" in datos and datos["cliente_id"]:
-                    id_usuario = datos["cliente_id"]
+                    id_cliente = datos["cliente_id"]
                 elif "clienteId" in datos and datos["clienteId"]:
-                    id_usuario = datos["clienteId"]
+                    id_cliente = datos["clienteId"]
                 elif "cliente" in datos and isinstance(datos["cliente"], dict) and datos["cliente"].get("id"):
-                    id_usuario = datos["cliente"]["id"]
+                    id_cliente = datos["cliente"]["id"]
                 elif hasattr(datos.get("cliente"), "id"):
-                    id_usuario = getattr(datos.get("cliente"), "id")
+                    id_cliente = getattr(datos.get("cliente"), "id")
 
-                if id_usuario is not None:
+                if id_cliente is not None:
                     cursor.execute(
-                        "SELECT id_usuario, estado, correo FROM tb_usuario WHERE id_usuario = %s;",
-                        (int(id_usuario),),
+                        """
+                        SELECT id_cliente, estado, es_cliente_general
+                        FROM public.tb_cliente
+                        WHERE id_cliente = %s;
+                        """,
+                        (int(id_cliente),),
                     )
-                    fila_usr = cursor.fetchone()
-                    if not fila_usr:
+                    fila_cli = cursor.fetchone()
+                    if not fila_cli:
                         raise ValueError("El cliente seleccionado no existe en la base de datos.")
-                    es_cliente_general = (
-                        str(fila_usr.get("correo") or "").strip().lower()
-                        == "cliente.general@raizurbana.local"
-                    )
-                    if not es_cliente_general and normalizar_nombre(fila_usr.get("estado")) != "activo":
-                        raise ValueError("El cliente seleccionado debe estar en estado Activo para registrar una venta.")
-                    id_usuario = int(fila_usr["id_usuario"])
+                    if normalizar_nombre(fila_cli.get("estado")) != "activo":
+                        raise ValueError(
+                            "El cliente seleccionado debe estar en estado Activo para registrar una venta."
+                        )
+                    id_cliente = int(fila_cli["id_cliente"])
                 else:
-                    cursor.execute(
-                        "SELECT id_usuario, estado, correo FROM tb_usuario WHERE LOWER(BTRIM(correo)) = 'cliente.general@raizurbana.local' LIMIT 1;"
-                    )
+                    cursor.execute("SELECT public.sp_obtener_cliente_general() AS id_cliente;")
                     fila_gen = cursor.fetchone()
-                    if not fila_gen or normalizar_nombre(fila_gen.get("estado")) == "inactivo":
+                    if not fila_gen or fila_gen.get("id_cliente") is None:
                         raise ValueError("Debes seleccionar un cliente válido para registrar la venta.")
-                    id_usuario = int(fila_gen["id_usuario"])
+                    id_cliente = int(fila_gen["id_cliente"])
 
-                # 2. Resolver método de pago (solo Efectivo o Mercado Pago activos, por nombre normalizado)
+                # 1b. Determinar el empleado que registra (solo ventas desde panel administrativo)
+                id_empleado = None
+                if origen_creacion == ORIGEN_PANEL_ADMIN and usuario_actual:
+                    emp_raw = usuario_actual.get("id_empleado")
+                    if emp_raw is not None:
+                        id_empleado = int(emp_raw)
+                    elif usuario_actual.get("id") is not None:
+                        cursor.execute(
+                            "SELECT id_empleado FROM public.tb_empleado WHERE id_usuario = %s AND LOWER(BTRIM(estado)) = 'activo' LIMIT 1;",
+                            (int(usuario_actual["id"]),),
+                        )
+                        f_emp = cursor.fetchone()
+                        if f_emp:
+                            id_empleado = int(f_emp["id_empleado"])
+
+                # 2. Resolver método de pago (habilitado para ventas; Mercado Pago no se registra desde el panel)
                 id_mp_in = datos.get("id_metodo_pago") or datos.get("idMetodoPago")
                 metodo_in = datos.get("metodo_pago")
                 id_metodo_pago, mp_nombre = self._resolver_metodo_pago_permitido(
@@ -1122,17 +1130,13 @@ class VentaPostgresRepository:
                     como_conflicto=False,
                 )
 
-                # 3. Estado inicial obligatorio: Pendiente
+                # 3. Una venta solo existe si está pagada: la de tienda física nace Completada
                 estado_in = datos.get("estado_venta")
-                id_estado_in = datos.get("id_estado_comp") or datos.get("idEstadoComp")
-                if estado_in is not None and str(estado_in).strip():
-                    if normalizar_nombre(estado_in) != "pendiente":
-                        raise VentaConflictoError("Toda nueva venta debe registrarse en estado 'Pendiente'.")
-                elif id_estado_in is not None:
-                    nom_est_in = self._obtener_nombre_estado_por_id(cursor, int(id_estado_in))
-                    if not nom_est_in or normalizar_nombre(nom_est_in) != "pendiente":
-                        raise VentaConflictoError("Toda nueva venta debe registrarse en estado 'Pendiente'.")
-                id_estado_comp, _ = self._obtener_id_estado_por_nombre(cursor, "Pendiente")
+                if estado_in is not None and str(estado_in).strip() and normalizar_nombre(estado_in) != "completada":
+                    raise VentaConflictoError(
+                        "Las ventas en tienda física se registran ya pagadas, en estado 'Completada'."
+                    )
+                id_estado_comp, _ = self._obtener_id_estado_por_nombre(cursor, "Completada")
 
                 # 4. Validar ítems y stock
                 detalles_agrupados = self._preparar_detalles_agrupados(cursor, datos.get("items") or [])
@@ -1141,46 +1145,36 @@ class VentaPostgresRepository:
                 )
 
                 obs_limpia = str(datos.get("observaciones") or "").strip() or None
-                id_creador = (
-                    int(usuario_actual["id"])
-                    if usuario_actual and usuario_actual.get("id") is not None
-                    else None
-                )
 
                 # 5. Invocar sp_registrar_venta + registrar origen, observaciones y auditoría en la misma transacción
                 try:
                     cursor.execute(
                         """
-                        SELECT sp_registrar_venta(
-                            %s, %s, %s, %s, %s, %s::json
+                        SELECT public.sp_registrar_venta(
+                            %s, %s, %s, %s, %s, %s::json, %s
                         );
                         """,
                         (
-                            id_usuario,
+                            id_cliente,
                             int(id_metodo_pago),
                             None,
                             None,
                             int(id_estado_comp),
                             detalles_json_str,
+                            id_empleado,
                         ),
                     )
                     nuevo_id_venta = int(cursor.fetchone()["sp_registrar_venta"])
 
-                    cursor.execute("SAVEPOINT sp_meta_creacion;")
-                    try:
-                        cursor.execute(
-                            """
-                            UPDATE public.tb_ventas
-                               SET origen_creacion = %s,
-                                   id_usuario_creador = %s,
-                                   observaciones = %s
-                             WHERE id_venta = %s;
-                            """,
-                            (origen_creacion, id_creador, obs_limpia, nuevo_id_venta),
-                        )
-                        cursor.execute("RELEASE SAVEPOINT sp_meta_creacion;")
-                    except psycopg.errors.UndefinedColumn:
-                        cursor.execute("ROLLBACK TO SAVEPOINT sp_meta_creacion;")
+                    cursor.execute(
+                        """
+                        UPDATE public.tb_ventas
+                           SET origen_creacion = %s,
+                               observaciones = %s
+                         WHERE id_venta = %s;
+                        """,
+                        (origen_creacion, obs_limpia, nuevo_id_venta),
+                    )
 
                     total_und = sum(detalles_agrupados.values())
                     etiqueta_origen = (
@@ -1192,8 +1186,8 @@ class VentaPostgresRepository:
                         cursor,
                         nuevo_id_venta,
                         accion="Venta registrada",
-                        detalle=f"Creada desde {etiqueta_origen} · Método: {mp_nombre} · {total_und} unidad(es).",
-                        estado_nuevo="Pendiente",
+                        detalle=f"Venta pagada y entregada, registrada desde {etiqueta_origen} · Método: {mp_nombre} · {total_und} unidad(es).",
+                        estado_nuevo="Completada",
                         origen=origen_creacion,
                         usuario_actual=usuario_actual,
                     )
@@ -1218,7 +1212,11 @@ class VentaPostgresRepository:
         usuario_actual: dict[str, Any] | None = None,
         usuario_responsable_override: str | None = None,
     ) -> dict[str, Any]:
-        """Valida la transición en Python antes de invocar sp_actualizar_estado_venta y audita el evento real."""
+        """Valida la transición antes de invocar sp_actualizar_estado_venta y audita el evento.
+
+        El SP recibe el usuario para validar la anulación administrativa (Completada → Cancelada),
+        que deja su propia constancia en el historial.
+        """
         venta_actual = self.obtener_por_id(venta_id)
         if not venta_actual:
             raise VentaNoEncontradaError(venta_id)
@@ -1236,19 +1234,20 @@ class VentaPostgresRepository:
                     origen_operacion=origen_operacion,
                     tiene_devoluciones=tiene_dev,
                     motivo=motivo,
+                    usuario_actual=usuario_actual,
                 )
                 id_estado_destino, _ = self._obtener_id_estado_por_nombre(cursor, destino_canonico)
                 destino_norm = normalizar_nombre(destino_canonico)
-                motivo_limpio = (
-                    validar_motivo_cancelacion(motivo)
-                    if (destino_norm == "cancelada" and origen_operacion == "manual")
-                    else (str(motivo or "").strip() or None)
-                )
+                motivo_limpio = validar_motivo_cancelacion(motivo) if destino_norm == "cancelada" else None
+                es_anulacion = destino_norm == "cancelada" and normalizar_nombre(venta_actual.get("estado_venta")) == "completada"
+                id_usuario_sesion = None
+                if usuario_actual and usuario_actual.get("id") is not None:
+                    id_usuario_sesion = int(usuario_actual["id"])
 
                 try:
                     cursor.execute(
-                        "SELECT sp_actualizar_estado_venta(%s, %s);",
-                        (venta_id, int(id_estado_destino)),
+                        "SELECT sp_actualizar_estado_venta(%s, %s, %s, %s);",
+                        (venta_id, int(id_estado_destino), motivo_limpio, id_usuario_sesion),
                     )
                     fila_res = cursor.fetchone()
                     ok = (
@@ -1259,12 +1258,6 @@ class VentaPostgresRepository:
                     if not ok:
                         conn.rollback()
                         raise VentaNoEncontradaError(venta_id)
-
-                    if destino_norm == "completada":
-                        cursor.execute(
-                            "UPDATE tb_ventas SET fecha_entrega = %s WHERE id_venta = %s;",
-                            (hoy_colombia(), venta_id),
-                        )
 
                     if destino_norm == "cancelada" and motivo_limpio:
                         obs_actual = str(venta_actual.get("observaciones") or "").strip()
@@ -1285,34 +1278,29 @@ class VentaPostgresRepository:
                         except psycopg.errors.UndefinedColumn:
                             cursor.execute("ROLLBACK TO SAVEPOINT sp_cancel_motivo;")
 
-                    if destino_norm == "cancelada":
-                        accion_hist = "Venta cancelada"
-                        detalle_hist = "Stock reintegrado automáticamente al inventario."
-                    elif destino_norm == "completada":
-                        accion_hist = "Venta completada"
-                        detalle_hist = f"Entrega registrada el {hoy_colombia().isoformat()}."
-                    elif origen_operacion == "webhook_mp":
-                        accion_hist = "Pago confirmado (Mercado Pago)"
-                        detalle_hist = "Estado actualizado automáticamente por webhook de Mercado Pago."
-                    elif origen_operacion == "sync_mp":
-                        accion_hist = "Pago sincronizado (Mercado Pago)"
-                        detalle_hist = "Pago verificado y aprobado mediante sincronización directa con Mercado Pago."
-                    else:
-                        accion_hist = "Estado actualizado"
-                        detalle_hist = f"Transición de {venta_actual.get('estado_venta')} a {destino_canonico}."
+                    # La anulación administrativa ya queda registrada por el SP: no se duplica
+                    if not es_anulacion:
+                        if destino_norm == "cancelada":
+                            accion_hist = "Venta cancelada"
+                            detalle_hist = "Stock reintegrado automáticamente al inventario."
+                            if es_metodo_mercado_pago(venta_actual.get("metodo_pago")):
+                                detalle_hist += " Pagada con Mercado Pago: el reembolso se hace en Mercado Pago."
+                        else:
+                            accion_hist = "Venta completada"
+                            detalle_hist = f"Pedido entregado el {hoy_colombia().strftime('%d/%m/%Y')}."
 
-                    self._registrar_evento_historial(
-                        cursor,
-                        venta_id,
-                        accion=accion_hist,
-                        detalle=detalle_hist,
-                        estado_anterior=venta_actual.get("estado_venta"),
-                        estado_nuevo=destino_canonico,
-                        motivo=motivo_limpio,
-                        origen=origen_operacion,
-                        usuario_actual=usuario_actual,
-                        usuario_responsable_override=usuario_responsable_override,
-                    )
+                        self._registrar_evento_historial(
+                            cursor,
+                            venta_id,
+                            accion=accion_hist,
+                            detalle=detalle_hist,
+                            estado_anterior=venta_actual.get("estado_venta"),
+                            estado_nuevo=destino_canonico,
+                            motivo=motivo_limpio,
+                            origen=origen_operacion,
+                            usuario_actual=usuario_actual,
+                            usuario_responsable_override=usuario_responsable_override,
+                        )
 
                     conn.commit()
                 except psycopg.Error as e:
@@ -1332,161 +1320,73 @@ class VentaPostgresRepository:
         *,
         usuario_actual: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Edita una venta en estado Pendiente creada en el panel administrativo (método, observaciones y/o ítems).
+        """Edita una venta en Procesando: solo notas (observaciones) y fecha de entrega.
 
-        - Solo usuarios con rol Empleado o Administrador/Admin (HTTP 403 en otro caso).
-        - Solo ventas en estado 'Pendiente' con origen_creacion = 'panel_admin' (bloquea ventas de clientes/carrito).
-        - Bloquea edición si ya tiene pago MP iniciado/aprobado o devoluciones asociadas.
-        - No duplica cambios de estado (los cambios de estado se hacen por PATCH /ventas/{id}/estado).
-        - Si cambian ítems/cantidades, reintegra y descuenta stock y recalcula total de forma atómica en BD.
+        La venta ya está pagada, así que productos, cantidades y método de pago no cambian.
+        Los cambios de estado se hacen por PATCH /ventas/{id}/estado.
         """
         venta_actual = self.obtener_por_id(venta_id)
         if not venta_actual:
             raise VentaNoEncontradaError(venta_id)
 
+        validar_puede_editar_venta(venta_actual, usuario_actual)
+
+        if datos.get("items") is not None or datos.get("id_metodo_pago") is not None or (
+            datos.get("metodo_pago") is not None
+            and normalizar_nombre(datos.get("metodo_pago")) != normalizar_nombre(venta_actual.get("metodo_pago"))
+        ):
+            raise VentaConflictoError(
+                "La venta ya está pagada: solo se pueden editar las notas y la fecha de entrega."
+            )
+
+        estado_in = datos.get("estado_venta")
+        if estado_in is not None and str(estado_in).strip() and (
+            normalizar_nombre(estado_in) != normalizar_nombre(venta_actual.get("estado_venta"))
+        ):
+            raise VentaConflictoError(
+                "El cambio de estado no se realiza desde Editar venta; usa la acción de estado correspondiente."
+            )
+
+        obs_actual = str(venta_actual.get("observaciones") or "").strip() or None
+        obs_nueva = (
+            str(datos.get("observaciones") or "").strip() or None
+            if "observaciones" in datos
+            else obs_actual
+        )
+        fecha_actual = self._parsear_fecha(venta_actual.get("fecha_entrega"))
+        fecha_nueva = (
+            self._parsear_fecha(datos.get("fecha_entrega"))
+            if "fecha_entrega" in datos
+            else fecha_actual
+        )
+
+        cambios = []
+        if obs_nueva != obs_actual:
+            cambios.append("Notas actualizadas")
+        if fecha_nueva != fecha_actual:
+            antes = fecha_actual.strftime("%d/%m/%Y") if fecha_actual else "sin fecha"
+            despues = fecha_nueva.strftime("%d/%m/%Y") if fecha_nueva else "sin fecha"
+            cambios.append(f"Fecha de entrega: {antes} → {despues}")
+        if not cambios:
+            raise VentaConflictoError("No se detectaron cambios para actualizar en la venta.")
+
         with self._get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
-                tiene_dev = self._tiene_devoluciones(cursor, venta_id)
-                validar_puede_editar_venta(
-                    venta_actual,
-                    usuario_actual,
-                    tiene_devoluciones=tiene_dev,
-                )
-
-                # Evitar duplicar cambio de estado desde PUT /ventas/{id}
-                estado_in = datos.get("estado_venta")
-                id_estado_in = datos.get("id_estado_comp") or datos.get("idEstadoComp")
-                if estado_in is not None and str(estado_in).strip():
-                    if normalizar_nombre(estado_in) != normalizar_nombre(venta_actual.get("estado_venta")):
-                        raise VentaConflictoError(
-                            "El cambio de estado no se realiza desde Editar venta; usa la acción de estado correspondiente."
-                        )
-                elif id_estado_in is not None and int(id_estado_in) != venta_actual.get("id_estado_comp"):
-                    raise VentaConflictoError(
-                        "El cambio de estado no se realiza desde Editar venta; usa la acción de estado correspondiente."
-                    )
-
-                # 1. Evaluar cambio de método de pago
-                envio_mp = (
-                    datos.get("id_metodo_pago") is not None
-                    or datos.get("idMetodoPago") is not None
-                    or (datos.get("metodo_pago") is not None and str(datos.get("metodo_pago")).strip() != "")
-                )
-                cambio_mp = False
-                mp_id_nuevo = venta_actual.get("id_metodo_pago")
-                mp_nombre_nuevo = venta_actual.get("metodo_pago")
-
-                if envio_mp:
-                    id_mp_in = datos.get("id_metodo_pago") or datos.get("idMetodoPago")
-                    metodo_in = datos.get("metodo_pago")
-
-                    mismo_id = id_mp_in is not None and int(id_mp_in) == venta_actual.get("id_metodo_pago")
-                    mismo_nombre = (
-                        id_mp_in is None
-                        and metodo_in is not None
-                        and normalizar_nombre(metodo_in) == normalizar_nombre(venta_actual.get("metodo_pago"))
-                    )
-                    if not (mismo_id or mismo_nombre):
-                        if tiene_pago_mp_iniciado_o_aprobado(venta_actual):
-                            raise VentaConflictoError(
-                                "No se puede cambiar el método de pago porque la venta ya tiene un pago de Mercado Pago iniciado o aprobado."
-                            )
-                        mp_id_nuevo, mp_nombre_nuevo = self._resolver_metodo_pago_permitido(
-                            cursor,
-                            id_metodo_pago=int(id_mp_in) if id_mp_in is not None else None,
-                            metodo_pago=str(metodo_in) if metodo_in is not None else None,
-                            como_conflicto=True,
-                        )
-                        cambio_mp = mp_id_nuevo != venta_actual.get("id_metodo_pago")
-
-                # 2. Evaluar cambio de observaciones
-                cambio_obs = False
-                obs_nueva = venta_actual.get("observaciones")
-                if "observaciones" in datos:
-                    obs_candidata = str(datos.get("observaciones") or "").strip() or None
-                    obs_actual_norm = str(venta_actual.get("observaciones") or "").strip() or None
-                    if obs_candidata != obs_actual_norm:
-                        cambio_obs = True
-                        obs_nueva = obs_candidata
-
-                # 3. Evaluar cambio de ítems/cantidades (con ajuste atómico de stock en BD)
-                cambio_items = False
-                detalles_json_str: str | None = None
-                orig_map: dict[int, int] = {}
-                for it_orig in venta_actual.get("items") or []:
-                    vid_orig = it_orig.get("id_producto_vari")
-                    if vid_orig is not None:
-                        orig_map[int(vid_orig)] = orig_map.get(int(vid_orig), 0) + int(it_orig.get("cantidad") or 0)
-
-                if "items" in datos and datos["items"] is not None:
-                    detalles_agrupados = self._preparar_detalles_agrupados(
-                        cursor,
-                        datos["items"],
-                        cantidades_originales=orig_map,
-                    )
-                    if detalles_agrupados != orig_map:
-                        cambio_items = True
-                        detalles_json_str = json.dumps(
-                            [{"id_producto_vari": vid, "cantidad": q} for vid, q in detalles_agrupados.items()]
-                        )
-
-                if not cambio_mp and not cambio_obs and not cambio_items:
-                    raise VentaConflictoError("No se detectaron cambios válidos para actualizar en la venta.")
-
-                # 4. Aplicar cambios atómicamente en la misma transacción
                 try:
-                    if cambio_mp or cambio_items:
-                        cursor.execute(
-                            "SELECT sp_actualizar_venta(%s, %s, %s, NULL, %s::json);",
-                            (
-                                venta_id,
-                                int(mp_id_nuevo),
-                                venta_actual.get("fecha_entrega"),
-                                detalles_json_str,
-                            ),
-                        )
-
-                    if cambio_obs:
-                        cursor.execute("SAVEPOINT sp_obs_upd;")
-                        try:
-                            cursor.execute(
-                                "UPDATE public.tb_ventas SET observaciones = %s WHERE id_venta = %s;",
-                                (obs_nueva, venta_id),
-                            )
-                            cursor.execute("RELEASE SAVEPOINT sp_obs_upd;")
-                        except psycopg.errors.UndefinedColumn:
-                            cursor.execute("ROLLBACK TO SAVEPOINT sp_obs_upd;")
-
-                    partes_detalle = []
-                    if cambio_mp:
-                        partes_detalle.append(
-                            f"Método de pago: {venta_actual.get('metodo_pago')} → {mp_nombre_nuevo}"
-                        )
-                    if cambio_items:
-                        cursor.execute(
-                            "SELECT costo_total FROM tb_ventas WHERE id_venta = %s;",
-                            (venta_id,),
-                        )
-                        fila_tot = cursor.fetchone()
-                        nuevo_tot = float(fila_tot["costo_total"]) if fila_tot else float(venta_actual.get("total") or 0)
-                        total_ant = float(venta_actual.get("total") or 0)
-                        partes_detalle.append(
-                            f"Productos/cantidades actualizados (total: ${int(round(total_ant)):,} → ${int(round(nuevo_tot)):,})".replace(",", ".")
-                        )
-                    if cambio_obs:
-                        partes_detalle.append("Observaciones actualizadas")
-
+                    cursor.execute(
+                        "SELECT sp_actualizar_venta(%s, %s, %s);",
+                        (venta_id, fecha_nueva, obs_nueva),
+                    )
                     self._registrar_evento_historial(
                         cursor,
                         venta_id,
                         accion="Venta editada",
-                        detalle=" · ".join(partes_detalle) + ".",
+                        detalle=" · ".join(cambios) + ".",
                         estado_anterior=venta_actual.get("estado_venta"),
                         estado_nuevo=venta_actual.get("estado_venta"),
                         origen=ORIGEN_PANEL_ADMIN,
                         usuario_actual=usuario_actual,
                     )
-
                     conn.commit()
                 except psycopg.Error as e:
                     conn.rollback()
@@ -1518,6 +1418,102 @@ class VentaPostgresRepository:
         except VentaConflictoError as err:
             raise VentaCancelacionNoPermitidaError(str(err)) from err
 
+    def obtener_id_cliente_de_usuario(self, id_usuario: int) -> int | None:
+        """Retorna el id_cliente asociado a una cuenta de usuario, si existe."""
+        with self._get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    "SELECT id_cliente FROM public.tb_cliente WHERE id_usuario = %s LIMIT 1;",
+                    (int(id_usuario),),
+                )
+                fila = cursor.fetchone()
+                return int(fila["id_cliente"]) if fila else None
+
+    def crear_cliente_rapido(self, datos: dict[str, Any]) -> dict[str, Any]:
+        """Registra un cliente rápido de tienda física sin cuenta usando sp_crear_cliente."""
+        nombres = str(datos.get("nombres") or "").strip()
+        apellidos = str(datos.get("apellidos") or "").strip()
+        documento = str(datos.get("documento") or "").strip() or None
+        telefono = str(datos.get("telefono") or "").strip() or None
+        correo = str(datos.get("correo") or "").strip() or None
+        tipo_doc = datos.get("tipo_doc")
+
+        if not nombres:
+            raise ValueError("El nombre del cliente es obligatorio.")
+
+        with self._get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                if tipo_doc is None and documento:
+                    cursor.execute(
+                        "SELECT id_tipodoc FROM public.tb_tipodoc WHERE UPPER(sigla) = 'CC' ORDER BY id_tipodoc LIMIT 1;"
+                    )
+                    f_td = cursor.fetchone()
+                    if f_td:
+                        tipo_doc = int(f_td["id_tipodoc"])
+
+                try:
+                    cursor.execute(
+                        """
+                        SELECT public.sp_crear_cliente(
+                            %s::VARCHAR,
+                            %s::VARCHAR,
+                            %s::INT,
+                            %s::VARCHAR,
+                            %s::VARCHAR,
+                            %s::VARCHAR,
+                            %s::VARCHAR,
+                            %s::VARCHAR
+                        ) AS id_cliente;
+                        """,
+                        (
+                            nombres,
+                            apellidos,
+                            tipo_doc,
+                            documento,
+                            telefono,
+                            correo,
+                            None,
+                            None,
+                        ),
+                    )
+                    id_cli = int(cursor.fetchone()["id_cliente"])
+                    cursor.execute(
+                        """
+                        SELECT
+                            c.id_cliente AS id,
+                            BTRIM(concat_ws(' ', c.nombres, c.apellidos)) AS nombre,
+                            COALESCE(c.correo_contacto, '') AS email,
+                            c.documento,
+                            c.telefono,
+                            c.origen,
+                            (c.id_usuario IS NOT NULL) AS tiene_cuenta,
+                            c.es_cliente_general
+                        FROM public.tb_cliente c
+                        WHERE c.id_cliente = %s;
+                        """,
+                        (id_cli,),
+                    )
+                    fila = cursor.fetchone()
+                    conn.commit()
+                except psycopg.Error as err:
+                    conn.rollback()
+                    msg = self._extraer_mensaje_pg(err, "No fue posible registrar el cliente.")
+                    if err.sqlstate == "23505":
+                        raise VentaConflictoError(msg) from err
+                    raise ValueError(msg) from err
+
+        return {
+            "id": int(fila["id"]),
+            "nombre": fila["nombre"],
+            "email": fila["email"] or "",
+            "documento": fila.get("documento"),
+            "telefono": fila.get("telefono"),
+            "origen": fila.get("origen") or "Tienda física",
+            "tiene_cuenta": bool(fila.get("tiene_cuenta")),
+            "rol": fila.get("origen") or "Tienda física",
+            "es_cliente_general": bool(fila.get("es_cliente_general")),
+        }
+
     def obtener_auxiliares(self) -> dict[str, Any]:
         """Obtiene listas maestras para Ventas + bandera mp_sandbox real del entorno del backend."""
         with self._get_connection() as conn:
@@ -1525,24 +1521,16 @@ class VentaPostgresRepository:
                 cursor.execute(
                     """
                     SELECT
-                        u.id_usuario AS id,
-                        concat_ws(' ', u.nombres, u.apellidos) AS nombre,
-                        u.correo AS email,
-                        u.numerodoc AS documento,
-                        u.telefono,
-                        r.nombre AS rol,
-                        (LOWER(BTRIM(u.correo)) = 'cliente.general@raizurbana.local') AS es_cliente_general
-                    FROM tb_usuario u
-                    JOIN tb_roles r ON r.id_rol = u.id_rol
-                    WHERE u.estado = 'Activo'
-                       OR (
-                           LOWER(BTRIM(u.correo)) = 'cliente.general@raizurbana.local'
-                           AND u.estado <> 'Inactivo'
-                       )
-                    ORDER BY
-                        (LOWER(BTRIM(u.correo)) = 'cliente.general@raizurbana.local') DESC,
-                        u.nombres,
-                        u.apellidos;
+                        id,
+                        nombre,
+                        COALESCE(email, '') AS email,
+                        documento,
+                        telefono,
+                        origen,
+                        tiene_cuenta,
+                        origen AS rol,
+                        es_cliente_general
+                    FROM public.sp_listar_clientes_venta();
                     """
                 )
                 clientes = cursor.fetchall()
@@ -1556,13 +1544,13 @@ class VentaPostgresRepository:
                         estado
                     FROM tb_metodo_pago
                     WHERE estado = 'Activo'
+                      AND aplica_ventas = TRUE
                     ORDER BY id_metodo_pago;
                     """
                 )
-                metodos_pago = [
-                    mp for mp in cursor.fetchall()
-                    if es_metodo_permitido_panel(mp.get("nombre"))
-                ]
+                # Métodos habilitados para ventas (Efectivo y Mercado Pago). El formulario de
+                # registro solo ofrece Efectivo; Mercado Pago sirve para filtrar y consultar.
+                metodos_pago = cursor.fetchall()
 
                 cursor.execute(
                     """

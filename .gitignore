@@ -38,3 +38,6 @@ ENV/
 *.log
 
 backend-clean/env.backup
+
+# Respaldo temporal BD (contiene datos personales)
+backend-clean/database/respaldo_antes_separacion/

@@ -16,6 +16,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * @param {*}        opciones.recalcularCon  Valor que, al cambiar, obliga a recalcular (p. ej. cantidad de registros).
  */
 const BREAKPOINT_TARJETAS = 768;
+const BREAKPOINT_SCROLL_COMPACTO = 1024;
+const ALTURA_MIN_FIJA = 620;
 const MIN_FILAS = 4;
 
 const calcularFilasIniciales = (max, movil) => {
@@ -23,6 +25,9 @@ const calcularFilasIniciales = (max, movil) => {
   const w = window.innerWidth;
   const h = window.innerHeight;
   if (w <= BREAKPOINT_TARJETAS) return movil;
+  if (w <= BREAKPOINT_SCROLL_COMPACTO || h < ALTURA_MIN_FIJA) {
+    return Math.min(max, 8);
+  }
   const rowH = h <= 780 ? 44 : 50;
   const overhead = h <= 780 ? 316 : 408;
   return Math.max(MIN_FILAS, Math.min(max, Math.floor((h - overhead) / rowH)));
@@ -54,6 +59,15 @@ export default function useFilasPorPagina(
     if (window.innerWidth <= BREAKPOINT_TARJETAS) {
       slot.style.removeProperty('--ru-row-h');
       aplicar(movil);
+      return;
+    }
+
+    if (
+      window.innerWidth <= BREAKPOINT_SCROLL_COMPACTO ||
+      window.innerHeight < ALTURA_MIN_FIJA
+    ) {
+      slot.style.removeProperty('--ru-row-h');
+      aplicar(Math.min(max, 8));
       return;
     }
 
@@ -113,6 +127,8 @@ export default function useFilasPorPagina(
 
     const observer = new ResizeObserver(() => programar(80));
     observer.observe(slot);
+    const onResize = () => programar(80);
+    window.addEventListener('resize', onResize);
     programar(40);
 
     if (document.fonts && document.fonts.ready) {
@@ -122,6 +138,7 @@ export default function useFilasPorPagina(
     return () => {
       clearTimeout(timeoutId);
       observer.disconnect();
+      window.removeEventListener('resize', onResize);
     };
   }, [slotRef, recalcular]);
 

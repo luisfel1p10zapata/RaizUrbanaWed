@@ -230,7 +230,7 @@ export default function BajasInsumos() {
       [
         baja.idBaja,
         baja.nombreInsumo,
-        baja.nombreUsuario,
+        baja.nombreEmpleado || baja.nombreUsuario,
         baja.motivo,
       ].some((valor) =>
         String(valor ?? '')
@@ -401,7 +401,7 @@ export default function BajasInsumos() {
     },
     {
       header: 'Responsable',
-      render: (baja) => baja.nombreUsuario,
+      render: (baja) => baja.nombreEmpleado || baja.nombreUsuario || '—',
     },
     {
       header: 'Fecha',
@@ -764,7 +764,7 @@ export default function BajasInsumos() {
                 <div>
                   <span>Responsable</span>
                   <strong>
-                    {bajaSeleccionada.nombreUsuario}
+                    {bajaSeleccionada.nombreEmpleado || bajaSeleccionada.nombreUsuario || '—'}
                   </strong>
                 </div>
 

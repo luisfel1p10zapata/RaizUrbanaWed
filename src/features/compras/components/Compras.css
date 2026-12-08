@@ -1288,7 +1288,7 @@
   min-height: 100vh;
 }
 
-@media (min-width: 769px) and (min-height: 520px) {
+@media (min-width: 1025px) and (min-height: 620px) {
   html:has(.ru-compras-root),
   body:has(.ru-compras-root),
   #root:has(.ru-compras-root),
@@ -1536,7 +1536,8 @@
 .ru-compras-root .ru-c-col-id        { width: 72px; }
 .ru-compras-root .ru-c-col-fecha     { width: 110px; font-variant-numeric: tabular-nums; }
 .ru-compras-root .ru-c-col-proveedor { width: auto; }
-.ru-compras-root .ru-c-col-pago      { width: 204px; }
+.ru-compras-root .ru-c-col-empleado  { width: 155px; }
+.ru-compras-root .ru-c-col-pago      { width: 170px; }
 .ru-compras-root .ru-c-col-estado    { width: 138px; }
 .ru-compras-root .ru-c-col-total     { width: 132px; font-variant-numeric: tabular-nums; }
 .ru-compras-root .ru-c-col-acciones  { width: 120px; }
@@ -1546,6 +1547,15 @@
   width: 34px;
   height: 34px;
   border-radius: 9px;
+}
+
+.ru-c-cell-empleado {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--ink);
 }
 
 .ru-c-code-pill {
@@ -1738,6 +1748,7 @@
   .ru-compras-root .purchase-photo { width: 30px; height: 30px; }
   .ru-compras-root .produccion-table .provider-cell strong { font-size: 12.5px; }
   .ru-compras-root .produccion-table .provider-cell > span { font-size: 11px; }
+  .ru-c-cell-empleado { font-size: 12px; }
   .ru-c-code-pill { font-size: 11px; padding: 2px 7px; }
   .ru-compras-root .produccion-table .payment-cell { font-size: 12px; line-height: 1.18; }
   .ru-compras-root .status-badge { font-size: 11px; padding: 3px 8px; }
@@ -1747,8 +1758,8 @@
   .ru-compras-root .produccion-table-card button.produccion-pagination-button { min-width: 28px; height: 28px; font-size: 12.5px; }
 }
 
-@media (max-height: 519px) {
-  .ru-compras-root .produccion-table-wrapper { overflow-y: auto; }
+@media (max-height: 619px) {
+  .ru-compras-root .produccion-table-wrapper { overflow-x: auto; overflow-y: auto; }
 }
 
 /* Columnas adaptativas progresivas solo en modo tabla (>= 769px).
@@ -1763,6 +1774,7 @@
 
 @media (max-width: 1180px) and (min-width: 769px) {
   .ru-compras-root .ru-c-col-pago { display: none !important; }
+  .ru-compras-root .ru-c-col-empleado { width: 145px; }
   .ru-compras-root .ru-c-col-fecha { width: 110px; }
   .ru-compras-root .ru-c-col-estado { width: 142px; }
   .ru-compras-root .ru-c-col-total { width: 132px; }
@@ -1770,10 +1782,19 @@
 }
 
 @media (max-width: 1024px) and (min-width: 769px) {
+  .ru-compras-root .produccion-table-card .produccion-table-wrapper {
+    overflow-x: auto !important;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ru-compras-root .produccion-table-card .produccion-table {
+    min-width: 680px;
+    table-layout: auto;
+  }
   .ru-compras-root .ru-c-col-fecha { display: none !important; }
   .ru-compras-root .ru-c-col-total { width: 128px; }
   .ru-compras-root .ru-c-col-estado { width: 140px; }
-  .ru-compras-root .ru-c-col-acciones { width: 116px; }
+  .ru-compras-root .ru-c-col-acciones { width: 118px; }
 }
 
 @media (max-width: 768px) {
