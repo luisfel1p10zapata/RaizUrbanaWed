@@ -150,20 +150,23 @@ def fue_pagada_por_mercado_pago(venta: dict[str, Any]) -> bool:
     return normalizar_nombre(venta.get("mp_status")) == "approved"
 
 
+def es_administrador(usuario_actual: dict[str, Any] | None) -> bool:
+    """Indica si el usuario autenticado tiene el rol Administrador."""
+    if not usuario_actual:
+        return False
+    return normalizar_nombre(usuario_actual.get("rol")) in ("administrador", "admin")
+
+
 def validar_puede_editar_venta(
     venta: dict[str, Any],
     usuario_actual: dict[str, Any] | None,
     *,
     tiene_devoluciones: bool = False,
 ) -> None:
-    """Valida todas las reglas de edición de una venta desde el panel administrativo.
+    """Valida las reglas de edición de una venta desde el panel administrativo.
 
-    Permite editar ÚNICAMENTE cuando:
-    - El usuario actual tiene rol Empleado o Administrador/Admin (403 si no).
-    - El estado actual es 'Pendiente' (409 si no).
-    - Fue creada en el flujo administrativo interno ('panel_admin'), no por un cliente en carrito/checkout (409 si no).
-    - No tiene pago de Mercado Pago iniciado o aprobado (409 si sí).
-    - No tiene devoluciones asociadas (409 si sí).
+    Una venta ya está pagada desde que existe, así que productos, cantidades y método
+    no se editan. Solo se permite cambiar notas y fecha de entrega de ventas en Procesando.
     """
     if not es_rol_editor_ventas(usuario_actual):
         raise VentaPermisoDenegadoError(
@@ -171,24 +174,9 @@ def validar_puede_editar_venta(
         )
 
     estado_actual = str(venta.get("estado_venta") or "").strip()
-    if normalizar_nombre(estado_actual) != "pendiente":
+    if normalizar_nombre(estado_actual) != "procesando":
         raise VentaConflictoError(
-            f"Solo se pueden editar ventas en estado 'Pendiente' (estado actual: '{estado_actual}')."
-        )
-
-    if not es_venta_creada_en_panel_admin(venta):
-        raise VentaConflictoError(
-            "Las ventas creadas por clientes desde el carrito o checkout público no pueden editarse desde el panel administrativo."
-        )
-
-    if tiene_pago_mp_iniciado_o_aprobado(venta):
-        raise VentaConflictoError(
-            "No se puede editar la venta porque ya tiene un pago de Mercado Pago iniciado o aprobado."
-        )
-
-    if tiene_devoluciones:
-        raise VentaConflictoError(
-            "No se puede editar la venta porque tiene devoluciones asociadas."
+            f"Solo se pueden editar ventas en estado 'Procesando' (estado actual: '{estado_actual}')."
         )
 
 
@@ -213,12 +201,17 @@ def validar_transicion_estado(
     origen_operacion: str = "manual",
     tiene_devoluciones: bool = False,
     motivo: str | None = None,
+    usuario_actual: dict[str, Any] | None = None,
 ) -> str:
     """Valida la transición de estado y retorna el nombre canónico destino.
 
-    Lanza VentaConflictoError (HTTP 409) ante cualquier transición no permitida,
-    incluyendo Registrada, Anulada, sin cambios, retrocesos, motivo faltante o
-    restricciones por método/Mercado Pago/devoluciones.
+    Reglas (una venta solo existe si está pagada):
+    - Procesando → Completada (entrega del pedido).
+    - Procesando → Cancelada con motivo; devuelve el stock.
+    - Completada → Cancelada solo como anulación de un Administrador, en Efectivo y el mismo día.
+      En los demás casos se registra una devolución.
+    - Ninguna venta puede pasar a Pendiente.
+    La base de datos (sp_actualizar_estado_venta) vuelve a validar todo.
     """
     destino_canonico = resolver_estado_canonico(estado_destino)
     if not destino_canonico:
@@ -231,75 +224,50 @@ def validar_transicion_estado(
     destino_norm = normalizar_nombre(destino_canonico)
 
     if actual_norm == destino_norm:
+        raise VentaConflictoError(f"La venta ya se encuentra en estado '{destino_canonico}'.")
+
+    if destino_norm == "pendiente":
         raise VentaConflictoError(
-            f"La venta ya se encuentra en estado '{destino_canonico}'."
+            "Una venta solo existe si ya está pagada: no puede pasar a estado 'Pendiente'."
         )
 
-    if actual_norm in ("completada", "cancelada"):
-        etiqueta = ESTADOS_VENTA_CANONICOS.get(actual_norm, actual_raw)
+    if actual_norm == "cancelada":
+        raise VentaConflictoError("No se puede cambiar el estado de una venta 'Cancelada' porque es un estado final.")
+
+    if actual_norm == "procesando" and destino_norm == "completada":
+        return destino_canonico
+
+    if destino_norm != "cancelada":
         raise VentaConflictoError(
-            f"No se puede cambiar el estado de una venta '{etiqueta}' porque es un estado final."
+            f"No se permite cambiar el estado de la venta de '{actual_raw}' a '{destino_canonico}'. "
+            "Solo se permite Procesando → Completada o cancelar."
         )
 
-    metodo_actual = venta.get("metodo_pago")
-    es_efectivo = es_metodo_efectivo(metodo_actual)
-    es_mp = es_metodo_mercado_pago(metodo_actual)
-    pagada_mp = fue_pagada_por_mercado_pago(venta)
-    mp_en_proceso_o_aprobado = tiene_pago_mp_en_proceso_o_aprobado(venta)
+    # Cancelación
+    if tiene_devoluciones:
+        raise VentaConflictoError("No se puede cancelar la venta porque tiene devoluciones asociadas.")
+    validar_motivo_cancelacion(motivo)
 
-    if destino_norm == "cancelada":
-        if tiene_devoluciones:
+    if actual_norm == "completada":
+        if not es_administrador(usuario_actual):
             raise VentaConflictoError(
-                "No se puede cancelar la venta porque tiene devoluciones asociadas."
+                "Una venta Completada no se puede cancelar; registra una devolución. "
+                "Solo un Administrador puede anular una venta en efectivo el mismo día."
             )
-        if origen_operacion == "manual":
-            validar_motivo_cancelacion(motivo)
-
-    # Desde Pendiente
-    if actual_norm == "pendiente":
-        if destino_norm == "procesando":
-            if origen_operacion in ("webhook_mp", "sync_mp"):
-                return destino_canonico
-            if es_efectivo and not pagada_mp:
-                return destino_canonico
-            if es_mp or pagada_mp:
-                raise VentaConflictoError(
-                    "En ventas con Mercado Pago, el paso a Procesando requiere confirmación de pago desde Mercado Pago (webhook o verificación directa)."
-                )
+        if not es_metodo_efectivo(venta.get("metodo_pago")):
             raise VentaConflictoError(
-                "Solo las ventas en Efectivo pueden pasar manualmente de Pendiente a Procesando."
+                "Solo se pueden anular ventas en Efectivo; para las demás registra una devolución."
             )
-
-        if destino_norm == "completada":
-            if es_efectivo and not pagada_mp:
-                return destino_canonico
+        fecha_venta = venta.get("fecha")
+        if isinstance(fecha_venta, datetime):
+            fecha_venta = fecha_venta.date()
+        if fecha_venta != hoy_colombia():
             raise VentaConflictoError(
-                "Solo las ventas en Efectivo pueden pasar directamente de Pendiente a Completada."
+                "Solo se puede anular una venta el mismo día de su registro; para esta venta registra una devolución."
             )
+        return destino_canonico
 
-        if destino_norm == "cancelada":
-            if mp_en_proceso_o_aprobado:
-                raise VentaConflictoError(
-                    "Esta venta tiene un pago aprobado o en proceso con Mercado Pago. Verifica primero su estado en Mercado Pago o gestiona un reembolso antes de cancelar."
-                )
-            return destino_canonico
+    if actual_norm in ("procesando", "pendiente"):
+        return destino_canonico
 
-    # Desde Procesando
-    if actual_norm == "procesando":
-        if destino_norm == "completada":
-            return destino_canonico
-
-        if destino_norm == "cancelada":
-            if pagada_mp:
-                raise VentaConflictoError(
-                    "Esta venta fue pagada por Mercado Pago y no puede cancelarse directamente; requiere gestionar un reembolso desde el panel de Mercado Pago."
-                )
-            if es_efectivo:
-                return destino_canonico
-            raise VentaConflictoError(
-                "Solo las ventas en Efectivo en estado Procesando pueden cancelarse directamente."
-            )
-
-    raise VentaConflictoError(
-        f"No se permite cambiar el estado de la venta de '{actual_raw or actual_norm}' a '{destino_canonico}'."
-    )
+    raise VentaConflictoError(f"No se puede cancelar una venta en estado '{actual_raw}'.")

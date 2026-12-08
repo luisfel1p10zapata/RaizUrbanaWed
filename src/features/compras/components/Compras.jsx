@@ -2445,6 +2445,15 @@ export default function Compras() {
       ),
     },
     {
+      header: 'Empleado',
+      className: 'ru-c-col-empleado',
+      render: (purchase) => (
+        <span className="ru-c-cell-empleado" title={purchase.empleado || 'Sin asignar'}>
+          {purchase.empleado || '—'}
+        </span>
+      ),
+    },
+    {
       header: 'Método de pago',
       className: 'ru-c-col-pago',
       render: (purchase) => (
@@ -2546,7 +2555,7 @@ export default function Compras() {
         <KpiGlobal kpis={kpis} />
 
         <FiltrarBuscarGlobal
-          searchPlaceholder="Buscar por ID, fecha, proveedor, método de pago, estado, total o producto..."
+          searchPlaceholder="Buscar por ID, fecha, proveedor, empleado, método de pago, estado, total o producto..."
           searchValue={search}
           onSearchChange={(value) => {
             setSearch(value);
@@ -2742,6 +2751,11 @@ export default function Compras() {
                 <div>
                   <span>Proveedor</span>
                   <strong>{selectedPurchase.provider}</strong>
+                </div>
+
+                <div>
+                  <span>Registrada por</span>
+                  <strong>{selectedPurchase.empleado || '—'}</strong>
                 </div>
 
                 <div>

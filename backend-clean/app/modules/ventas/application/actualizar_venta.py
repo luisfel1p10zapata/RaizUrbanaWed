@@ -1,4 +1,4 @@
-"""Caso de uso: Actualizar información de una venta en estado Pendiente (solo origen administrativo)."""
+"""Caso de uso: Editar notas y fecha de entrega de una venta en Procesando."""
 from typing import Any
 
 from app.modules.ventas.application.schemas import (

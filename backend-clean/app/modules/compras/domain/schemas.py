@@ -162,6 +162,8 @@ class CompraResponse(CamelModel):
     total_articulos: int
     observaciones: str | None = None
     tipo_compra: str = "Productos"
+    id_empleado: int | None = None
+    empleado: str | None = None
 
 
 class CompraMetricasResponse(CamelModel):

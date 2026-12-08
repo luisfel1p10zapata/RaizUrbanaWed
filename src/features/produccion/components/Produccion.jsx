@@ -610,8 +610,9 @@ export default function Produccion() {
                 >
                   <option value="">Todos los empleados</option>
                   {empleados.map((emp) => {
-                    const id = emp.id_usuario ?? emp.id;
-                    const nom = emp.nombre_completo || `${emp.nombres} ${emp.apellidos}`;
+                    const id = emp.id_empleado ?? emp.id;
+                    const nomBase = emp.nombre_completo || `${emp.nombres} ${emp.apellidos}`;
+                    const nom = emp.cargo ? `${nomBase} (${emp.cargo})` : nomBase;
                     return (
                       <option key={id} value={id}>
                         {nom}

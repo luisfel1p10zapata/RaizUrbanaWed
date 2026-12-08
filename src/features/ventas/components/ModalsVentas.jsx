@@ -3,29 +3,19 @@ import { Icons } from "../../../components/ui/Icons";
 import "../styles/ModalsVentas.css";
 import DevolucionFormModal from "./DevolucionFormModal";
 import { crearClienteRapido, obtenerAuxiliaresVenta } from "../services/ventasService";
-import {
-  ESTADO_VENTA_META,
-  ESTADO_PAGO_META,
-  formatoMoneda,
-} from "../../../data/dataVentas";
+import { ESTADO_VENTA_META, formatoMoneda } from "../../../data/dataVentas";
 import {
   MIN_LONGITUD_MOTIVO_CANCELACION,
-  esMetodoEfectivo,
-  esMetodoMercadoPago,
   esMetodoPermitidoPanel,
   esVentaEditable,
   formatearFechaHoraBogota,
   fuePagadaPorMercadoPago,
   normalizarNombre,
-  obtenerEstadoPagoDerivado,
   obtenerEtiquetaOrigenVenta,
   obtenerHoyBogotaISO,
   obtenerMotivoBloqueoCancelacion,
   obtenerMotivoBloqueoEdicion,
   obtenerTransicionesValidas,
-  puedeCobrarConMercadoPago,
-  puedeVerificarMercadoPago,
-  tienePagoMPIniciadoOAprobado,
 } from "../utils/ventasRules";
 
 const cx = (...args) => args.flat().filter(Boolean).join(" ");
@@ -33,8 +23,8 @@ const cx = (...args) => args.flat().filter(Boolean).join(" ");
 const MOTIVOS_CANCELACION_RAPIDOS = [
   "Cliente desistió de la compra",
   "Error en el registro de la venta",
-  "Pago no acreditado",
-  "Sin disponibilidad física en tienda",
+  "Producto sin disponibilidad para entregar",
+  "Pedido no se pudo entregar",
 ];
 
 /* ------------------------------------------------------------------ */
@@ -262,7 +252,12 @@ const ProductosLista = ({
 /* ------------------------------------------------------------------ */
 /*  MODAL: REGISTRAR VENTA (Flujo administrativo interno)             */
 /* ------------------------------------------------------------------ */
-export function RegistrarVentaModal({ mpSandbox = false, onClose, onGuardar, onGuardarYPagarMP }) {
+/**
+ * Registro de venta en tienda física: la venta ya está pagada (Efectivo) y entregada,
+ * por eso se crea directamente en estado Completada. Las ventas con Mercado Pago
+ * se crean solas cuando el cliente paga en la tienda online.
+ */
+export function RegistrarVentaModal({ onClose, onGuardar }) {
   const [paso, setPaso] = useState(1);
 
   const [listaClientes, setListaClientes] = useState([]);
@@ -286,8 +281,7 @@ export function RegistrarVentaModal({ mpSandbox = false, onClose, onGuardar, onG
   const [items, setItems] = useState([]);
   const [metodoPagoSel, setMetodoPagoSel] = useState(null);
   const [observaciones, setObservaciones] = useState("");
-  const [procesandoMP, setProcesandoMP] = useState(false);
-  const [errorMP, setErrorMP] = useState("");
+  const [guardando, setGuardando] = useState(false);
   const [prodId, setProdId] = useState("");
   const [cantidadInput, setCantidadInput] = useState("1");
   const [cantidadTocada, setCantidadTocada] = useState(false);
@@ -443,7 +437,6 @@ export function RegistrarVentaModal({ mpSandbox = false, onClose, onGuardar, onG
 
   const total = items.reduce((s, it) => s + (Number(it.subtotal) || 0), 0);
   const nombreMetodoPago = typeof metodoPagoSel === "string" ? metodoPagoSel : (metodoPagoSel?.nombre || "");
-  const estadoPago = obtenerEstadoPagoDerivado("Pendiente");
 
   const clientesFiltrados = useMemo(() => {
     const q = normalizarNombre(busqueda);
@@ -602,8 +595,8 @@ export function RegistrarVentaModal({ mpSandbox = false, onClose, onGuardar, onG
 
   const construirPayloadVenta = () => {
     const idMetodoPago = typeof metodoPagoSel === "object" && metodoPagoSel?.id ? metodoPagoSel.id : undefined;
-    const estPendiente = listaEstados.find(
-      (e) => normalizarNombre(e.nombre) === "pendiente"
+    const estCompletada = listaEstados.find(
+      (e) => normalizarNombre(e.nombre) === "completada"
     );
     const itemsLimpios = items.map((it) => ({
       idProductoVari: it.idProductoVari,
@@ -618,28 +611,21 @@ export function RegistrarVentaModal({ mpSandbox = false, onClose, onGuardar, onG
       cliente: clienteSel,
       idMetodoPago,
       metodoPago: nombreMetodoPago,
-      idEstadoComp: estPendiente?.id,
-      estadoVenta: estPendiente?.nombre || "Pendiente",
+      idEstadoComp: estCompletada?.id,
+      estadoVenta: estCompletada?.nombre || "Completada",
       observaciones: observaciones.trim() || undefined,
       items: itemsLimpios,
       total,
     };
   };
 
-  const confirmar = () => {
-    onGuardar(construirPayloadVenta());
-  };
-
-  const confirmarYPagarMP = async () => {
-    if (!onGuardarYPagarMP || procesandoMP) return;
-    setProcesandoMP(true);
-    setErrorMP("");
+  const confirmar = async () => {
+    if (guardando) return;
+    setGuardando(true);
     try {
-      await onGuardarYPagarMP(construirPayloadVenta());
-    } catch (err) {
-      setErrorMP(err.message || "No se pudo iniciar el pago con Mercado Pago.");
+      await onGuardar(construirPayloadVenta());
     } finally {
-      setProcesandoMP(false);
+      setGuardando(false);
     }
   };
 
@@ -674,11 +660,11 @@ export function RegistrarVentaModal({ mpSandbox = false, onClose, onGuardar, onG
       footer={
         <>
           {paso > 1 ? (
-            <button type="button" className="btn btn-outline" disabled={procesandoMP} onClick={() => setPaso(paso - 1)}>
+            <button type="button" className="btn btn-outline" disabled={guardando} onClick={() => setPaso(paso - 1)}>
               Atrás
             </button>
           ) : (
-            <button type="button" className="btn btn-outline" disabled={procesandoMP} onClick={onClose}>
+            <button type="button" className="btn btn-outline" disabled={guardando} onClick={onClose}>
               Cancelar
             </button>
           )}
@@ -696,28 +682,9 @@ export function RegistrarVentaModal({ mpSandbox = false, onClose, onGuardar, onG
               Siguiente
             </button>
           ) : (
-            <>
-              {onGuardarYPagarMP && esMetodoMercadoPago(nombreMetodoPago) && (
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  disabled={procesandoMP}
-                  onClick={confirmarYPagarMP}
-                >
-                  <Icons.Card width={16} height={16} />
-                  <span>
-                    {procesandoMP
-                      ? "Abriendo Mercado Pago..."
-                      : mpSandbox
-                      ? "Pagar con Mercado Pago (Prueba)"
-                      : "Pagar con Mercado Pago"}
-                  </span>
-                </button>
-              )}
-              <button type="button" className="btn btn-primary" disabled={procesandoMP} onClick={confirmar}>
-                Confirmar venta
-              </button>
-            </>
+            <button type="button" className="btn btn-primary" disabled={guardando} onClick={confirmar}>
+              {guardando ? "Registrando..." : "Confirmar venta pagada"}
+            </button>
           )}
         </>
       }
@@ -1063,11 +1030,11 @@ export function RegistrarVentaModal({ mpSandbox = false, onClose, onGuardar, onG
 
       {paso === 3 && (
         <>
-          <p className="ru-v-hint">Selecciona el método de pago y agrega observaciones opcionales.</p>
+          <p className="ru-v-hint">Las ventas en tienda física se registran ya pagadas en Efectivo.</p>
           <div className="ru-v-field-label">MÉTODO DE PAGO *</div>
           {listaMetodosPago.length === 0 ? (
             <span className="ru-v-field-error" role="alert">
-              No hay métodos de pago permitidos activos (Efectivo o Mercado Pago) en el sistema.
+              El método Efectivo no está activo o no está habilitado para ventas.
             </span>
           ) : (
             <div className="ru-v-payment-grid">
@@ -1093,11 +1060,10 @@ export function RegistrarVentaModal({ mpSandbox = false, onClose, onGuardar, onG
           )}
           <div className="ru-v-info-box" style={{ marginBottom: "14px" }}>
             <span className="ru-v-info-icon"><Icons.Check width={16} height={16} /></span>
-            {esMetodoEfectivo(nombreMetodoPago) ? (
-              <span>La venta en Efectivo se registra en estado <strong>Pendiente</strong> hasta confirmar pago y entrega.</span>
-            ) : (
-              <span>La venta con Mercado Pago se registra en estado <strong>Pendiente</strong> y pasará automáticamente a <strong>Procesando (Pagado)</strong> cuando se confirme el pago.</span>
-            )}
+            <span>
+              La venta se registra <strong>pagada y entregada</strong>: queda <strong>Completada</strong> y
+              descuenta el stock. Las ventas con Mercado Pago se crean solas cuando el cliente paga en la tienda online.
+            </span>
           </div>
           <Field label="OBSERVACIONES (OPCIONAL)" full>
             <textarea
@@ -1126,22 +1092,13 @@ export function RegistrarVentaModal({ mpSandbox = false, onClose, onGuardar, onG
           <Section>Pago</Section>
           <div className="ru-v-kv"><span>Método</span><strong>{nombreMetodoPago}</strong></div>
           <div className="ru-v-kv">
-            <span>Estado inicial</span>
-            <Badge color={ESTADO_VENTA_META.Pendiente.color}>Pendiente</Badge>
-          </div>
-          <div className="ru-v-kv">
-            <span>Estado pago</span>
-            <Badge color={ESTADO_PAGO_META[estadoPago]}>{estadoPago}</Badge>
+            <span>Estado</span>
+            <Badge color={ESTADO_VENTA_META.Completada.color}>Completada</Badge>
           </div>
           {observaciones.trim() && (
             <div className="ru-v-readonly" style={{ marginTop: "8px" }}>
               <strong>Observaciones:</strong> {observaciones.trim()}
             </div>
-          )}
-          {errorMP && (
-            <p className="ru-v-field-error" role="alert" style={{ marginTop: "10px" }}>
-              {errorMP}
-            </p>
           )}
         </>
       )}
@@ -1156,41 +1113,14 @@ export function VerVentaModal({
   venta,
   usuarioActual = null,
   mpSandbox = false,
-  verificandoMP = false,
   onClose,
   onEdit,
-  onPagarMP,
-  onVerificarMP,
 }) {
-  const [procesandoMP, setProcesandoMP] = useState(false);
-  const [errorMP, setErrorMP] = useState("");
-
   const puedeEditar = Boolean(onEdit) && esVentaEditable(venta, usuarioActual);
   const motivoNoEditable =
-    normalizarNombre(venta?.estadoVenta) === "pendiente" && !puedeEditar
+    normalizarNombre(venta?.estadoVenta) === "procesando" && !puedeEditar
       ? obtenerMotivoBloqueoEdicion(venta, usuarioActual)
       : "";
-  const puedeCobrarMP = Boolean(onPagarMP) && puedeCobrarConMercadoPago(venta);
-  const puedeSyncMP = Boolean(onVerificarMP) && puedeVerificarMercadoPago(venta);
-
-  const iniciarCobroMP = async () => {
-    if (!onPagarMP || procesandoMP) return;
-    setProcesandoMP(true);
-    setErrorMP("");
-    try {
-      await onPagarMP(venta);
-    } catch (err) {
-      setErrorMP(err.message || "No se pudo generar el enlace de pago en Mercado Pago.");
-    } finally {
-      setProcesandoMP(false);
-    }
-  };
-
-  const verificarPagoMP = async () => {
-    if (!onVerificarMP || verificandoMP) return;
-    setErrorMP("");
-    await onVerificarMP(venta);
-  };
 
   return (
     <ModalShell
@@ -1234,22 +1164,20 @@ export function VerVentaModal({
         <span>Estado venta</span>
         <Badge color={ESTADO_VENTA_META[venta.estadoVenta]?.color}>{venta.estadoVenta}</Badge>
       </div>
-      <div className="ru-v-kv plain">
-        <span>Estado pago</span>
-        <Badge color={ESTADO_PAGO_META[venta.estadoPago]}>{venta.estadoPago}</Badge>
-      </div>
       {venta.fechaEntrega && (
         <div className="ru-v-kv plain">
-          <span>Entrega</span>
-          <strong>Entregada el {venta.fechaEntrega}</strong>
+          <span>{venta.estadoVenta === "Completada" ? "Entrega" : "Entrega programada"}</span>
+          <strong>
+            {venta.estadoVenta === "Completada" ? `Entregada el ${venta.fechaEntrega}` : venta.fechaEntrega}
+          </strong>
         </div>
       )}
-      {(venta.mpPaymentId || venta.mpStatus || venta.mpPreferenceId) && (
+      {venta.mpPaymentId && (
         <div className="ru-v-kv plain">
-          <span>Referencia Mercado Pago</span>
+          <span>Pago Mercado Pago</span>
           <strong>
-            {venta.mpPaymentId ? `Pago #${venta.mpPaymentId}` : "Preferencia generada"}
-            {venta.mpStatus ? ` (${venta.mpStatus})` : ""}
+            #{venta.mpPaymentId}
+            {mpSandbox ? " (prueba)" : ""}
           </strong>
         </div>
       )}
@@ -1276,48 +1204,6 @@ export function VerVentaModal({
             <Icons.Info width={15} height={15} />
           </span>
           <span>{motivoNoEditable}</span>
-        </div>
-      )}
-
-      {(puedeCobrarMP || puedeSyncMP) && (
-        <div className="ru-v-mp-actions ru-v-no-print">
-          {puedeCobrarMP && (
-            <button
-              type="button"
-              className="btn btn-primary ru-v-block"
-              disabled={procesandoMP || verificandoMP}
-              onClick={iniciarCobroMP}
-            >
-              <Icons.Card width={16} height={16} />
-              <span>
-                {procesandoMP
-                  ? "Generando enlace en Mercado Pago..."
-                  : mpSandbox
-                  ? "Cobrar con Mercado Pago (Prueba)"
-                  : "Cobrar con Mercado Pago"}
-              </span>
-            </button>
-          )}
-          {puedeSyncMP && (
-            <button
-              type="button"
-              className="btn btn-outline ru-v-block"
-              disabled={verificandoMP || procesandoMP}
-              onClick={verificarPagoMP}
-            >
-              <Icons.Refresh width={16} height={16} className={verificandoMP ? "ru-v-spin" : ""} />
-              <span>
-                {verificandoMP
-                  ? "Verificando en Mercado Pago..."
-                  : "Verificar estado en Mercado Pago"}
-              </span>
-            </button>
-          )}
-          {errorMP && (
-            <p className="ru-v-field-error" role="alert" style={{ marginTop: "4px" }}>
-              {errorMP}
-            </p>
-          )}
         </div>
       )}
 
@@ -1415,7 +1301,6 @@ export function VerVentaModal({
         <div className="ru-v-recibo-meta">
           <span>Método: <strong>{venta.metodoPago}</strong></span>
           <span>Estado: <strong>{venta.estadoVenta}</strong></span>
-          <span>Pago: <strong>{venta.estadoPago}</strong></span>
         </div>
         {venta.mpPaymentId && (
           <div className="ru-v-recibo-sub" style={{ marginTop: "6px" }}>
@@ -1435,324 +1320,35 @@ export function VerVentaModal({
 
 /* ------------------------------------------------------------------ */
 /*  MODAL: EDITAR VENTA                                               */
-/*  Solo ventas Pendiente creadas en panel administrativo (Admin/Emp) */
-/*  Edita: productos/cantidades, método de pago y observaciones       */
-/*  (sin duplicar el cambio de estado).                               */
+/*  Solo ventas en Procesando (ya pagadas, pendientes de entrega).    */
+/*  Edita únicamente las notas y la fecha de entrega.                 */
 /* ------------------------------------------------------------------ */
 export function EditarVentaModal({ venta, usuarioActual = null, onClose, onSave }) {
   const motivoBloqueo = obtenerMotivoBloqueoEdicion(venta, usuarioActual);
   const bloqueada = Boolean(motivoBloqueo);
+  const hoy = obtenerHoyBogotaISO();
 
-  const [metodoPago, setMetodoPago] = useState(venta.metodoPago);
-  const [observaciones, setObservaciones] = useState(venta.observaciones || "");
-  const [items, setItems] = useState(() =>
-    (venta.items || []).map((it) => ({
-      idProductoVari: it.idProductoVari ?? it.id_producto_vari,
-      producto: it.producto,
-      cantidad: Number(it.cantidad || 1),
-      cantidadTexto: String(it.cantidad || 1),
-      stockMax: Math.max(1, Number(it.cantidad || 1)),
-      talla: it.talla || "Única",
-      color: it.color || "Único",
-      subtotal: Number(it.subtotal || Number(it.producto?.precio || 0) * Number(it.cantidad || 1)),
-      errorCantidad: "",
-    }))
-  );
-
-  const [listaMetodosPago, setListaMetodosPago] = useState(() =>
-    venta.metodoPago ? [{ id: venta.idMetodoPago || venta.metodoPago, nombre: venta.metodoPago }] : []
-  );
-  const [listaVariantes, setListaVariantes] = useState([]);
-  const [mostrarAgregar, setMostrarAgregar] = useState(false);
-  const [prodId, setProdId] = useState("");
-  const [talla, setTalla] = useState("");
-  const [color, setColor] = useState("");
-  const [cantidadAgregar, setCantidadAgregar] = useState("1");
-  const [errorAgregar, setErrorAgregar] = useState("");
+  const fechaOriginal = String(venta.fechaEntrega || "").slice(0, 10);
+  const obsOriginal = String(venta.observaciones || "");
+  const [fechaEntrega, setFechaEntrega] = useState(fechaOriginal);
+  const [observaciones, setObservaciones] = useState(obsOriginal);
   const [guardando, setGuardando] = useState(false);
 
-  const cantidadesOriginales = useMemo(() => {
-    const mapa = new Map();
-    for (const it of venta.items || []) {
-      const vid = it.idProductoVari ?? it.id_producto_vari;
-      if (vid !== undefined && vid !== null) {
-        mapa.set(Number(vid), (mapa.get(Number(vid)) || 0) + Number(it.cantidad || 0));
-      }
-    }
-    return mapa;
-  }, [venta.items]);
+  // Se permite conservar una fecha ya guardada aunque sea anterior a hoy
+  const errorFecha =
+    fechaEntrega && fechaEntrega !== fechaOriginal && fechaEntrega < hoy
+      ? "La fecha de entrega no puede ser anterior a hoy."
+      : "";
+  const hayCambios = fechaEntrega !== fechaOriginal || observaciones.trim() !== obsOriginal.trim();
 
-  const bloqueaMetodoPago = bloqueada || tienePagoMPIniciadoOAprobado(venta);
-
-  useEffect(() => {
-    let montado = true;
-    obtenerAuxiliaresVenta()
-      .then((data) => {
-        if (!montado || !data) return;
-        const permitidos = (Array.isArray(data.metodosPago) ? data.metodosPago : []).filter((m) =>
-          esMetodoPermitidoPanel(m?.nombre)
-        );
-        if (permitidos.length > 0) {
-          const existeActual = permitidos.some(
-            (m) => normalizarNombre(m.nombre) === normalizarNombre(venta.metodoPago)
-          );
-          const metodos =
-            venta.metodoPago && !existeActual
-              ? [
-                  ...permitidos,
-                  {
-                    id: venta.idMetodoPago || `actual-${venta.metodoPago}`,
-                    nombre: venta.metodoPago,
-                    inactivo: true,
-                  },
-                ]
-              : permitidos;
-          setListaMetodosPago(metodos);
-        }
-        const prods = Array.isArray(data.productos) ? data.productos : [];
-        setListaVariantes(prods);
-        if (prods.length > 0) {
-          setProdId(prods[0].idProducto);
-          setTalla(prods[0].talla);
-          setColor(prods[0].color);
-        }
-      })
-      .catch((err) => {
-        console.warn("No se pudieron cargar auxiliares para EditarVentaModal:", err.message);
-      });
-    return () => {
-      montado = false;
-    };
-  }, [venta.metodoPago, venta.idMetodoPago]);
-
-  // Stock máximo efectivo por variante = stock actual en BD + cantidad ya reservada por esta venta
-  const stockEfectivoPorVariante = useMemo(() => {
-    const mapa = new Map();
-    for (const v of listaVariantes) {
-      const orig = cantidadesOriginales.get(Number(v.idProductoVari)) || 0;
-      mapa.set(Number(v.idProductoVari), Number(v.stock || 0) + orig);
-    }
-    for (const [vid, cantOrig] of cantidadesOriginales.entries()) {
-      if (!mapa.has(vid)) mapa.set(vid, cantOrig);
-    }
-    return mapa;
-  }, [listaVariantes, cantidadesOriginales]);
-
-  const productosUnicos = useMemo(() => {
-    const mapa = new Map();
-    for (const v of listaVariantes) {
-      if (!mapa.has(v.idProducto)) {
-        mapa.set(v.idProducto, {
-          id: v.idProducto,
-          nombre: v.nombre,
-          precio: v.precio,
-          variantes: [],
-        });
-      }
-      mapa.get(v.idProducto).variantes.push(v);
-    }
-    return Array.from(mapa.values());
-  }, [listaVariantes]);
-
-  const prodSel = useMemo(
-    () => productosUnicos.find((p) => p.id === Number(prodId)) || productosUnicos[0] || null,
-    [productosUnicos, prodId]
-  );
-
-  const tallasDisp = useMemo(
-    () => (prodSel ? Array.from(new Set(prodSel.variantes.map((v) => v.talla))) : []),
-    [prodSel]
-  );
-
-  const coloresDisp = useMemo(() => {
-    if (!prodSel) return [];
-    return Array.from(
-      new Set(prodSel.variantes.filter((v) => !talla || v.talla === talla).map((v) => v.color))
-    );
-  }, [prodSel, talla]);
-
-  const varianteSel = useMemo(() => {
-    if (!prodSel) return null;
-    return (
-      prodSel.variantes.find((v) => v.talla === talla && v.color === color) ||
-      prodSel.variantes.find((v) => v.talla === talla) ||
-      prodSel.variantes[0] ||
-      null
-    );
-  }, [prodSel, talla, color]);
-
-  const cantidadEnListaVariante = useMemo(() => {
-    if (!varianteSel) return 0;
-    return items
-      .filter((it) => Number(it.idProductoVari) === Number(varianteSel.idProductoVari))
-      .reduce((acc, it) => acc + Math.max(0, Number(it.cantidad || 0)), 0);
-  }, [items, varianteSel]);
-
-  const stockRestanteAgregar = varianteSel
-    ? Math.max(
-        0,
-        (stockEfectivoPorVariante.get(Number(varianteSel.idProductoVari)) ?? Number(varianteSel.stock || 0)) -
-          cantidadEnListaVariante
-      )
-    : 0;
-
-  const totalActual = useMemo(
-    () => items.reduce((acc, it) => acc + (Number(it.subtotal) || 0), 0),
-    [items]
-  );
-
-  const hayErroresItems = useMemo(
-    () =>
-      items.length === 0 ||
-      items.some(
-        (it) =>
-          Boolean(it.errorCantidad) ||
-          !Number.isInteger(Number(it.cantidad)) ||
-          Number(it.cantidad) < 1
-      ),
-    [items]
-  );
-
-  const cambioMetodo = normalizarNombre(metodoPago) !== normalizarNombre(venta.metodoPago);
-  const cambioObservaciones = (observaciones || "").trim() !== String(venta.observaciones || "").trim();
-  const cambioItems = useMemo(() => {
-    const nuevoMapa = new Map();
-    for (const it of items) {
-      const vid = Number(it.idProductoVari);
-      nuevoMapa.set(vid, (nuevoMapa.get(vid) || 0) + Number(it.cantidad || 0));
-    }
-    if (nuevoMapa.size !== cantidadesOriginales.size) return true;
-    for (const [vid, q] of nuevoMapa.entries()) {
-      if (cantidadesOriginales.get(vid) !== q) return true;
-    }
-    return false;
-  }, [items, cantidadesOriginales]);
-
-  const hayCambios = cambioMetodo || cambioObservaciones || cambioItems;
-
-  const actualizarCantidadItem = (idxObjetivo, valorTexto) => {
-    setItems((prev) =>
-      prev.map((it, idx) => {
-        if (idx !== idxObjetivo) return it;
-        const maxStock = stockEfectivoPorVariante.get(Number(it.idProductoVari)) ?? it.stockMax ?? 1;
-        const precio = Number(it.producto?.precio || 0);
-        const errLinea = validarCantidadTexto(valorTexto, maxStock);
-        const limpio = String(valorTexto ?? "").trim();
-        const cantParseada = /^\d+$/.test(limpio) ? Number(limpio) : 0;
-        const cantEfectiva = !errLinea ? cantParseada : Math.min(Math.max(0, cantParseada), maxStock);
-        return {
-          ...it,
-          cantidadTexto: valorTexto,
-          cantidad: !errLinea ? cantParseada : cantEfectiva,
-          subtotal: (!errLinea ? cantParseada : cantEfectiva) * precio,
-          stockMax: maxStock,
-          errorCantidad: errLinea,
-        };
-      })
-    );
-  };
-
-  const stepCantidadItem = (idxObjetivo, delta) => {
-    setItems((prev) =>
-      prev.map((it, idx) => {
-        if (idx !== idxObjetivo) return it;
-        const maxStock = stockEfectivoPorVariante.get(Number(it.idProductoVari)) ?? it.stockMax ?? 1;
-        const precio = Number(it.producto?.precio || 0);
-        const raw = String(it.cantidadTexto ?? it.cantidad ?? "").trim();
-        const base = /^\d+$/.test(raw) && Number(raw) >= 1 ? Number(raw) : 1;
-        const siguiente = Math.min(Math.max(1, maxStock), Math.max(1, base + delta));
-        return {
-          ...it,
-          cantidad: siguiente,
-          cantidadTexto: String(siguiente),
-          subtotal: siguiente * precio,
-          stockMax: maxStock,
-          errorCantidad: validarCantidadTexto(String(siguiente), maxStock),
-        };
-      })
-    );
-  };
-
-  const quitarItem = (idx) => {
-    setItems((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)));
-  };
-
-  const handleAgregarVariante = () => {
-    if (!varianteSel) return;
-    const err = validarCantidadTexto(cantidadAgregar, stockRestanteAgregar);
-    if (err) {
-      setErrorAgregar(err);
-      return;
-    }
-    const cantNum = Number(cantidadAgregar.trim());
-    setErrorAgregar("");
-    const precioUnit = Number(varianteSel.precio || prodSel?.precio || 0);
-    const maxStock = stockEfectivoPorVariante.get(Number(varianteSel.idProductoVari)) ?? Number(varianteSel.stock || 0);
-
-    setItems((prev) => {
-      const idxEx = prev.findIndex((it) => Number(it.idProductoVari) === Number(varianteSel.idProductoVari));
-      if (idxEx >= 0) {
-        return prev.map((it, i) => {
-          if (i !== idxEx) return it;
-          const nuevaCant = Number(it.cantidad || 0) + cantNum;
-          return {
-            ...it,
-            cantidad: nuevaCant,
-            cantidadTexto: String(nuevaCant),
-            stockMax: maxStock,
-            subtotal: nuevaCant * precioUnit,
-            errorCantidad: validarCantidadTexto(String(nuevaCant), maxStock),
-          };
-        });
-      }
-      return [
-        ...prev,
-        {
-          idProductoVari: varianteSel.idProductoVari,
-          producto: {
-            id: prodSel.id,
-            nombre: prodSel.nombre,
-            precio: precioUnit,
-          },
-          cantidad: cantNum,
-          cantidadTexto: String(cantNum),
-          stockMax: maxStock,
-          talla: varianteSel.talla,
-          color: varianteSel.color,
-          subtotal: cantNum * precioUnit,
-          errorCantidad: "",
-        },
-      ];
-    });
-    setCantidadAgregar("1");
-  };
-
-  const handleGuardar = async () => {
-    if (bloqueada || !hayCambios || hayErroresItems || guardando) return;
+  const guardar = async () => {
+    if (bloqueada || guardando || errorFecha || !hayCambios) return;
     setGuardando(true);
     try {
-      const mpObj = listaMetodosPago.find((m) => m.nombre === metodoPago);
       await onSave({
         ...venta,
-        ...(cambioMetodo
-          ? {
-              idMetodoPago: typeof mpObj?.id === "number" ? mpObj.id : undefined,
-              metodoPago,
-            }
-          : {}),
-        ...(cambioObservaciones ? { observaciones: observaciones.trim() } : {}),
-        ...(cambioItems
-          ? {
-              items: items.map((it) => ({
-                idProductoVari: it.idProductoVari,
-                producto: it.producto,
-                cantidad: Number(it.cantidad),
-                talla: it.talla,
-                color: it.color,
-                subtotal: Number(it.subtotal),
-              })),
-            }
-          : {}),
+        fechaEntrega: fechaEntrega || null,
+        observaciones: observaciones.trim(),
       });
     } finally {
       setGuardando(false);
@@ -1761,11 +1357,10 @@ export function EditarVentaModal({ venta, usuarioActual = null, onClose, onSave 
 
   return (
     <ModalShell
-      eyebrow={`EDITANDO ${venta.codigo} · VENTAS ADMINISTRATIVO`}
+      eyebrow={`EDITAR ${venta.codigo}`}
       title="Editar Venta"
       onClose={onClose}
-      closeOnOverlay={false}
-      maxWidth="620px"
+      maxWidth="520px"
       footer={
         <>
           <button type="button" className="btn btn-outline" disabled={guardando} onClick={onClose}>
@@ -1774,189 +1369,69 @@ export function EditarVentaModal({ venta, usuarioActual = null, onClose, onSave 
           <button
             type="button"
             className="btn btn-primary"
-            onClick={handleGuardar}
-            disabled={bloqueada || !hayCambios || hayErroresItems || guardando}
+            disabled={bloqueada || guardando || Boolean(errorFecha) || !hayCambios}
+            onClick={guardar}
           >
             {guardando ? "Guardando..." : "Guardar cambios"}
           </button>
         </>
       }
     >
-      {bloqueada && (
-        <div className="ru-v-cancel-reason-box" style={{ marginBottom: "14px" }} role="alert">
-          <span className="ru-v-cancel-reason-label">EDICIÓN NO PERMITIDA</span>
-          <p>{motivoBloqueo}</p>
+      {bloqueada ? (
+        <div className="ru-v-info-box">
+          <span className="ru-v-info-icon"><Icons.Info width={15} height={15} /></span>
+          <span>{motivoBloqueo}</span>
         </div>
-      )}
-
-      <Section>Cliente y estado actual</Section>
-      <div className="ru-v-readonly" style={{ marginBottom: "10px" }}>
-        <strong>{venta.cliente?.nombre}</strong> <span className="ru-v-muted">—</span> {venta.cliente?.email}
-      </div>
-      <div className="ru-form-grid" style={{ marginBottom: "12px" }}>
-        <Field label="ESTADO VENTA (SOLO LECTURA)">
-          <div className="ru-v-readonly" style={{ display: "flex", alignItems: "center", minHeight: "38px" }}>
-            <Badge color={ESTADO_VENTA_META[venta.estadoVenta]?.color || "amber"}>{venta.estadoVenta}</Badge>
-          </div>
-        </Field>
-        <Field label="ESTADO PAGO (SOLO LECTURA)">
-          <div className="ru-v-readonly" style={{ display: "flex", alignItems: "center", minHeight: "38px" }}>
-            <Badge plain color={ESTADO_PAGO_META[venta.estadoPago]}>{venta.estadoPago}</Badge>
-          </div>
-        </Field>
-      </div>
-      <p className="ru-v-hint" style={{ marginBottom: "12px" }}>
-        Los cambios de estado se realizan haciendo clic en el estado de la venta o con el botón de cancelar en la tabla. Aquí puedes editar productos/cantidades, método de pago y observaciones (el stock y el total se ajustan atómicamente).
-      </p>
-
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px" }}>
-        <Section>Productos y cantidades</Section>
-        {!bloqueada && productosUnicos.length > 0 && (
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={() => setMostrarAgregar((v) => !v)}
-          >
-            <Icons.Plus width={14} height={14} />
-            <span>{mostrarAgregar ? "Ocultar catálogo" : "Agregar producto"}</span>
-          </button>
-        )}
-      </div>
-
-      {!bloqueada && mostrarAgregar && productosUnicos.length > 0 && (
-        <div className="ru-v-add-box" style={{ marginBottom: "12px" }}>
-          <div className="ru-form-grid">
-            <Field label="PRODUCTO">
-              <select
-                className="ru-form-input"
-                value={prodSel?.id || ""}
-                onChange={(e) => {
-                  const p = productosUnicos.find((x) => x.id === Number(e.target.value));
-                  setProdId(Number(e.target.value));
-                  setErrorAgregar("");
-                  if (p && p.variantes.length > 0) {
-                    setTalla(p.variantes[0].talla);
-                    setColor(p.variantes[0].color);
-                  }
-                }}
-              >
-                {productosUnicos.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nombre} — {formatoMoneda(p.precio)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="CANTIDAD">
-              <input
-                type="text"
-                inputMode="numeric"
-                className="ru-form-input"
-                value={cantidadAgregar}
-                onChange={(e) => {
-                  setCantidadAgregar(e.target.value);
-                  setErrorAgregar("");
-                }}
-              />
-            </Field>
-            <Field label="TALLA">
-              <select
-                className="ru-form-input"
-                value={talla}
-                onChange={(e) => {
-                  setTalla(e.target.value);
-                  const m = prodSel?.variantes.find((v) => v.talla === e.target.value);
-                  if (m) setColor(m.color);
-                }}
-              >
-                {tallasDisp.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="COLOR">
-              <select className="ru-form-input" value={color} onChange={(e) => setColor(e.target.value)}>
-                {coloresDisp.map((co) => (
-                  <option key={co} value={co}>{co}</option>
-                ))}
-              </select>
-            </Field>
-          </div>
-          <div className={cx("ru-v-stock-bar", stockRestanteAgregar < 1 && "is-empty")}>
-            <span>Disponible para añadir: <strong>{stockRestanteAgregar} und.</strong></span>
-            <span>Precio: <strong>{formatoMoneda(varianteSel?.precio ?? prodSel?.precio ?? 0)}</strong></span>
-          </div>
-          {errorAgregar && <span className="ru-v-field-error" role="alert" style={{ marginBottom: "8px" }}>{errorAgregar}</span>}
-          <button
-            type="button"
-            className="btn btn-secondary ru-v-block"
-            disabled={stockRestanteAgregar < 1 || !varianteSel}
-            onClick={handleAgregarVariante}
-          >
-            <Icons.Plus width={15} height={15} />
-            <span>Añadir a esta venta</span>
-          </button>
-        </div>
-      )}
-
-      <div className="ru-v-summary">
-        <ProductosLista
-          items={items}
-          editable={!bloqueada}
-          minItems={1}
-          stockPorVariante={stockEfectivoPorVariante}
-          onUpdateQty={actualizarCantidadItem}
-          onStepQty={stepCantidadItem}
-          onRemove={quitarItem}
-        />
-        <div className="ru-v-product-row total">
-          <span>Total recalculado</span>
-          <span>{formatoMoneda(totalActual)}</span>
-        </div>
-      </div>
-
-      <div className="ru-form-grid ru-v-form-top">
-        <Field label="MÉTODO DE PAGO" required full>
-          <select
-            className="ru-form-input"
-            value={metodoPago}
-            onChange={(e) => setMetodoPago(e.target.value)}
-            disabled={bloqueaMetodoPago}
-          >
-            {listaMetodosPago.map((m) => (
-              <option key={m.id || m.nombre} value={m.nombre}>
-                {m.nombre}{m.nroCuenta ? ` (${m.nroCuenta})` : ""}{m.inactivo ? " — actual" : ""}
-              </option>
-            ))}
-          </select>
-          {tienePagoMPIniciadoOAprobado(venta) && (
-            <span className="ru-v-hint" style={{ display: "block", marginTop: "6px" }}>
-              No se puede cambiar el método de pago porque la venta ya tiene un cobro de Mercado Pago iniciado o aprobado.
-            </span>
-          )}
-        </Field>
-
-        <Field label="OBSERVACIONES" full>
-          <textarea
-            className="ru-form-input"
-            rows={3}
-            maxLength={500}
-            disabled={bloqueada}
-            placeholder="Notas internas de la venta, acuerdos de entrega o comentarios..."
-            value={observaciones}
-            onChange={(e) => setObservaciones(e.target.value.slice(0, 500))}
-          />
-          <span className="ru-v-muted" style={{ display: "block", marginTop: "4px", textAlign: "right" }}>
-            {observaciones.length}/500
+      ) : (
+        <div className="ru-v-info-box">
+          <span className="ru-v-info-icon"><Icons.Info width={15} height={15} /></span>
+          <span>
+            Esta venta ya está <strong>pagada</strong>: los productos, cantidades y método de pago no se
+            modifican. Solo puedes cambiar la fecha de entrega y las notas.
           </span>
-        </Field>
+        </div>
+      )}
+
+      <Section>Cliente</Section>
+      <ClienteBox cliente={venta.cliente} />
+
+      <Section>Productos</Section>
+      <div className="ru-v-summary">
+        <ProductosLista items={venta.items || []} />
+        <div className="ru-v-product-row total"><span>Total</span><span>{formatoMoneda(venta.total)}</span></div>
       </div>
+      <div className="ru-v-kv plain"><span>Método de pago</span><strong>{venta.metodoPago}</strong></div>
+
+      <Section>Entrega</Section>
+      <Field label="FECHA DE ENTREGA" full>
+        <input
+          type="date"
+          className="ru-form-input"
+          min={hoy}
+          value={fechaEntrega}
+          disabled={bloqueada}
+          onChange={(e) => setFechaEntrega(e.target.value)}
+        />
+        {errorFecha && <span className="ru-v-field-error" role="alert">{errorFecha}</span>}
+      </Field>
+      <Field label="NOTAS (OPCIONAL)" full>
+        <textarea
+          className="ru-form-input"
+          rows={3}
+          maxLength={500}
+          disabled={bloqueada}
+          placeholder="Ej: Entregar en portería, llamar antes de llegar..."
+          value={observaciones}
+          onChange={(e) => setObservaciones(e.target.value.slice(0, 500))}
+        />
+        <span className="ru-v-muted" style={{ display: "block", marginTop: "4px", textAlign: "right" }}>
+          {observaciones.length}/500
+        </span>
+      </Field>
     </ModalShell>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  MODAL: CONFIRMAR AVANCE / COMPLETADO CONTEXTUAL DE ESTADO         */
 /* ------------------------------------------------------------------ */
 export function ConfirmarAvanceEstadoModal({ venta, accionRapida, onClose, onConfirm }) {
   const opciones = useMemo(() => accionRapida?.estadosDestino || [], [accionRapida]);
@@ -2021,7 +1496,8 @@ export function ConfirmarAvanceEstadoModal({ venta, accionRapida, onClose, onCon
         <div className="ru-v-info-box">
           <span className="ru-v-info-icon"><Icons.CheckCircle width={18} height={18} /></span>
           <span>
-            La venta <strong>#{venta.codigo}</strong> pasará a <strong>Completada</strong> y se registrará la fecha de entrega <strong>{obtenerHoyBogotaISO()}</strong>. Esta acción quedará registrada en el historial de auditoría.
+            Confirma que el pedido <strong>#{venta.codigo}</strong> (ya pagado) fue entregado: pasará a <strong>Completada</strong>
+            {venta.fechaEntrega ? "" : <> con fecha de entrega <strong>{obtenerHoyBogotaISO()}</strong></>}. Esta acción quedará registrada en el historial de auditoría.
           </span>
         </div>
       ) : (
@@ -2055,24 +1531,27 @@ export function ConfirmarAvanceEstadoModal({ venta, accionRapida, onClose, onCon
 }
 
 /* ------------------------------------------------------------------ */
-/*  MODAL: CANCELACIÓN AUDITADA CON MOTIVO OBLIGATORIO Y GUÍA MP      */
+/*  MODAL: CANCELACIÓN / ANULACIÓN CON MOTIVO OBLIGATORIO             */
+/*  - Procesando: cancelar con motivo (devuelve el stock).            */
+/*  - Completada: solo anulación de Administrador, Efectivo, mismo día.*/
+/*  - Pagada con Mercado Pago: aviso de reembolso.                    */
 /* ------------------------------------------------------------------ */
 export function CancelarVentaModal({
   venta,
   puedeCancelarVentas = false,
-  verificandoMP = false,
+  usuarioActual = null,
   onClose,
   onConfirm,
-  onVerificarMP,
 }) {
   const [motivo, setMotivo] = useState("");
   const [errorMotivo, setErrorMotivo] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const bloqueoCancelacion = obtenerMotivoBloqueoCancelacion(venta, puedeCancelarVentas);
+  const bloqueoCancelacion = obtenerMotivoBloqueoCancelacion(venta, puedeCancelarVentas, usuarioActual);
   const estaBloqueada = Boolean(bloqueoCancelacion);
-  const tieneMPPendiente = !estaBloqueada && tienePagoMPIniciadoOAprobado(venta);
-  const puedeSyncMP = Boolean(onVerificarMP) && puedeVerificarMercadoPago(venta);
+  const esAnulacion = normalizarNombre(venta.estadoVenta) === "completada";
+  const pagadaConMP = fuePagadaPorMercadoPago(venta);
+  const verbo = esAnulacion ? "anular" : "cancelar";
 
   const motivoLimpio = motivo.replace(/\s+/g, " ").trim();
   const motivoValido = motivoLimpio.length >= MIN_LONGITUD_MOTIVO_CANCELACION && motivoLimpio.length <= 300;
@@ -2090,7 +1569,7 @@ export function CancelarVentaModal({
     try {
       await onConfirm(motivoLimpio);
     } catch (err) {
-      setErrorMotivo(err.message || "No se pudo cancelar la venta.");
+      setErrorMotivo(err.message || `No se pudo ${verbo} la venta.`);
     } finally {
       setSubmitting(false);
     }
@@ -2098,29 +1577,16 @@ export function CancelarVentaModal({
 
   return (
     <ModalShell
-      eyebrow={`VENTA ${venta.codigo} · CANCELACIÓN AUDITADA`}
-      title={estaBloqueada ? "Cancelación restringida" : "¿Cancelar Venta?"}
+      eyebrow={`VENTA ${venta.codigo} · ${esAnulacion ? "ANULACIÓN ADMINISTRATIVA" : "CANCELACIÓN AUDITADA"}`}
+      title={estaBloqueada ? "Cancelación restringida" : esAnulacion ? "¿Anular Venta?" : "¿Cancelar Venta?"}
       onClose={onClose}
       closeOnOverlay={!submitting}
       maxWidth="500px"
       footer={
         estaBloqueada ? (
-          <>
-            <button type="button" className="btn btn-outline" onClick={onClose}>
-              Entendido
-            </button>
-            {puedeSyncMP && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={verificandoMP}
-                onClick={() => onVerificarMP(venta)}
-              >
-                <Icons.Refresh width={15} height={15} className={verificandoMP ? "ru-v-spin" : ""} />
-                <span>{verificandoMP ? "Verificando..." : "Verificar en Mercado Pago"}</span>
-              </button>
-            )}
-          </>
+          <button type="button" className="btn btn-outline" onClick={onClose}>
+            Entendido
+          </button>
         ) : (
           <>
             <button type="button" className="btn btn-outline" disabled={submitting} onClick={onClose}>
@@ -2132,7 +1598,9 @@ export function CancelarVentaModal({
               disabled={!motivoValido || submitting}
               onClick={handleConfirmar}
             >
-              {submitting ? "Cancelando..." : "Sí, cancelar venta"}
+              {submitting
+                ? esAnulacion ? "Anulando..." : "Cancelando..."
+                : esAnulacion ? "Sí, anular venta" : "Sí, cancelar venta"}
             </button>
           </>
         )
@@ -2151,42 +1619,35 @@ export function CancelarVentaModal({
         <div className="ru-v-warning-box" style={{ flexDirection: "column", alignItems: "flex-start", gap: "8px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700 }}>
             <Icons.Ban width={16} height={16} />
-            <span>No es posible cancelar directamente esta venta</span>
+            <span>No es posible cancelar esta venta</span>
           </div>
           <p style={{ margin: 0 }}>{bloqueoCancelacion}</p>
-          {(fuePagadaPorMercadoPago(venta) || venta.mpPaymentId) && (
-            <p style={{ margin: 0, fontSize: "12px", opacity: 0.92 }}>
-              <strong>Guía Mercado Pago:</strong>{" "}
-              {venta.mpPaymentId
-                ? `Ubica el pago #${venta.mpPaymentId} en tu panel de Mercado Pago para emitir un reembolso total o parcial.`
-                : "Usa el botón «Verificar en Mercado Pago» para confirmar si el pago fue acreditado o rechazado antes de tomar acción."}
-            </p>
-          )}
         </div>
       ) : (
         <>
-          {tieneMPPendiente && (
-            <div className="ru-v-warning-box" style={{ marginBottom: "14px", flexDirection: "column", alignItems: "flex-start", gap: "8px" }}>
+          {pagadaConMP && (
+            <div className="ru-v-warning-box" style={{ marginBottom: "14px" }}>
               <span>
-                <strong>Atención Mercado Pago:</strong> esta venta tiene un enlace de cobro generado
-                {venta.mpStatus ? ` (estado actual: ${venta.mpStatus})` : ""}. Te recomendamos verificar su estado en Mercado Pago antes de cancelar para confirmar que no acaba de pagarse.
+                <strong>Recuerda hacer el reembolso en Mercado Pago.</strong>{" "}
+                {venta.mpPaymentId
+                  ? `Busca el pago #${venta.mpPaymentId} en tu panel de Mercado Pago y emite el reembolso al cliente.`
+                  : "Esta venta se pagó con Mercado Pago: emite el reembolso desde tu panel de Mercado Pago."}
               </span>
-              {puedeSyncMP && (
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  disabled={verificandoMP}
-                  onClick={() => onVerificarMP(venta)}
-                >
-                  <Icons.Refresh width={14} height={14} className={verificandoMP ? "ru-v-spin" : ""} />
-                  <span>{verificandoMP ? "Verificando..." : "Verificar estado en Mercado Pago"}</span>
-                </button>
-              )}
+            </div>
+          )}
+
+          {esAnulacion && (
+            <div className="ru-v-info-box" style={{ marginBottom: "14px" }}>
+              <span className="ru-v-info-icon"><Icons.Info width={15} height={15} /></span>
+              <span>
+                Anulación administrativa: solo se permite el mismo día de la venta en efectivo. Quedará
+                registrada en el historial con tu nombre.
+              </span>
             </div>
           )}
 
           <p className="ru-v-hint" style={{ marginBottom: "10px" }}>
-            Al cancelar la venta <strong>#{venta.codigo}</strong> se reintegrarán las existencias al inventario y el motivo quedará guardado en las observaciones y el historial de auditoría.
+            Al {verbo} la venta <strong>#{venta.codigo}</strong> se reintegrarán las existencias al inventario y el motivo quedará guardado en las observaciones y el historial de auditoría.
           </p>
 
           <div className="ru-v-quick-chips">
@@ -2205,12 +1666,12 @@ export function CancelarVentaModal({
             ))}
           </div>
 
-          <Field label="MOTIVO DE CANCELACIÓN" required full>
+          <Field label={esAnulacion ? "MOTIVO DE ANULACIÓN" : "MOTIVO DE CANCELACIÓN"} required full>
             <textarea
               className={cx("ru-form-input", errorMotivo && "is-invalid")}
               rows={3}
               maxLength={300}
-              placeholder="Explica claramente por qué se cancela esta venta (mínimo 5 caracteres)..."
+              placeholder={`Explica claramente por qué se va a ${verbo} esta venta (mínimo 5 caracteres)...`}
               value={motivo}
               onChange={(e) => {
                 setMotivo(e.target.value.slice(0, 300));

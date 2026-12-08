@@ -80,6 +80,7 @@ class CompraService:
     def registrar_compra(
         self,
         datos: CompraCreate,
+        id_empleado: int | None = None,
     ) -> CompraResponse:
         """Registra una compra y sus detalles. Siempre queda en estado Registrada y suma stock."""
 
@@ -91,6 +92,7 @@ class CompraService:
         cabecera, detalles = self._preparar_datos(datos, es_creacion=True)
         # Regla de negocio: toda compra nueva queda Registrada y suma stock al inventario.
         cabecera["estado"] = ESTADO_POR_DEFECTO
+        cabecera["id_empleado"] = id_empleado
 
         compra = self.repositorio.guardar_compra_transaccional(
             cabecera=cabecera,
@@ -215,6 +217,7 @@ class CompraService:
         self,
         compra_id: int,
         datos: CompraUpdate,
+        id_empleado: int | None = None,
     ) -> CompraResponse:
         """Las compras registradas no editan ítems; si hubo un error, deben anularse."""
 
@@ -226,6 +229,7 @@ class CompraService:
             )
 
         cabecera, detalles = self._preparar_datos(datos, es_creacion=False)
+        cabecera["id_empleado"] = id_empleado
 
         compra = self.repositorio.actualizar_compra(
             compra_id=compra_id,
@@ -239,6 +243,7 @@ class CompraService:
         self,
         compra_id: int,
         estado: str,
+        id_empleado: int | None = None,
     ) -> CompraResponse:
         """Cambia únicamente el estado de una compra Registrada hacia Anulada."""
 
@@ -251,6 +256,7 @@ class CompraService:
         compra = self.repositorio.cambiar_estado(
             compra_id=compra_id,
             estado=estado,
+            id_empleado=id_empleado,
         )
 
         return CompraResponse.model_validate(compra)
@@ -258,20 +264,31 @@ class CompraService:
     def anular_compra(
         self,
         compra_id: int,
+        id_empleado: int | None = None,
     ) -> CompraResponse:
         """Anula una compra Registrada y revierte sus cantidades del inventario."""
 
         self._validar_compra_modificable(compra_id)
 
-        compra = self.repositorio.anular_compra(compra_id)
+        compra = self.repositorio.anular_compra(
+            compra_id,
+            id_empleado=id_empleado,
+        )
 
         return CompraResponse.model_validate(compra)
 
-    def eliminar_compra(self, compra_id: int) -> None:
+    def eliminar_compra(
+        self,
+        compra_id: int,
+        id_empleado: int | None = None,
+    ) -> None:
         """Compatibilidad: anula la compra sin eliminarla físicamente."""
 
         self._validar_compra_modificable(compra_id)
-        self.repositorio.anular_compra(compra_id)
+        self.repositorio.anular_compra(
+            compra_id,
+            id_empleado=id_empleado,
+        )
 
     def obtener_catalogo_recursos(self) -> dict:
         """Obtiene proveedores, métodos de pago, insumos y variantes disponibles."""

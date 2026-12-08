@@ -56,12 +56,13 @@ export default function ModalRegistrarProduccion({
 
   const opcionesEmpleados = useMemo(() => {
     return empleados.map((emp) => {
-      const id = emp.id_usuario ?? emp.id;
-      const label =
+      const id = emp.id_empleado ?? emp.id;
+      const nombreBase =
         emp.nombre_completo ||
         (emp.nombres && emp.apellidos
           ? `${emp.nombres} ${emp.apellidos}`
           : emp.nombre || `Empleado #${id}`);
+      const label = emp.cargo ? `${nombreBase} (${emp.cargo})` : nombreBase;
       return { value: id, label };
     });
   }, [empleados]);
@@ -268,7 +269,7 @@ export default function ModalRegistrarProduccion({
 
     try {
       await onSubmit({
-        id_usuario: Number(idUsuario),
+        id_empleado: Number(idUsuario),
         fecha_inicio: fechaInicio,
         fecha_estimada: fechaEstimada,
         observaciones: observaciones.trim() || null,

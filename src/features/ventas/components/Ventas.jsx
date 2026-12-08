@@ -17,7 +17,7 @@ import {
   RegistrarDevolucionModal,
 } from "./ModalsVentas";
 import FacturaVentaModal from "./FacturaVentaModal";
-import { ESTADO_VENTA_META, ESTADO_PAGO_META, formatoMoneda } from "../../../data/dataVentas";
+import { ESTADO_VENTA_META, formatoMoneda } from "../../../data/dataVentas";
 import {
   esVentaDevolvible,
   esVentaEditable,
@@ -52,7 +52,6 @@ export default function Ventas() {
     mpSandbox,
     exportando,
     cargandoFacturaId,
-    verificandoMPId,
     facturaActiva,
     search,
     estadoFilter,
@@ -82,9 +81,6 @@ export default function Ventas() {
     setPage,
     setModal,
     handleCreate,
-    handleCreateAndPayMP,
-    handlePayWithMP,
-    handleVerificarPagoMP,
     handleSave,
     handleChangeStatus,
     confirmCancel,
@@ -218,9 +214,9 @@ export default function Ventas() {
     },
     {
       icon: <Icons.Info width={18} height={18} />,
-      title: "Ventas pendientes",
-      value: metricas.ventasPendientes,
-      label: hayContextoFiltro ? "pendientes en filtro" : "por cobrar",
+      title: "Pedidos por entregar",
+      value: metricas.ventasPorEntregar,
+      label: hayContextoFiltro ? "por entregar (filtro)" : "pagados, sin entregar",
     },
   ];
 
@@ -304,11 +300,6 @@ export default function Ventas() {
       },
     },
     {
-      header: "Estado pago",
-      className: "ru-v-col-estado-pago",
-      render: (v) => <Badge plain color={ESTADO_PAGO_META[v.estadoPago]}>{v.estadoPago}</Badge>,
-    },
-    {
       header: "Acciones",
       className: "ru-v-col-acciones",
       render: (v) => {
@@ -317,9 +308,13 @@ export default function Ventas() {
         const devolvible = esVentaDevolvible(v);
         const estaCancelada = v.estadoVenta === "Cancelada";
         const estaCompletada = v.estadoVenta === "Completada";
-        const bloqueoCancel = obtenerMotivoBloqueoCancelacion(v, puedeCancelarVentas);
+        const tituloCancelar = estaCompletada
+          ? "Anular venta en efectivo del mismo día (solo Administrador, con motivo)"
+          : "Cancelar venta (requiere motivo obligatorio)";
+        const bloqueoCancel = obtenerMotivoBloqueoCancelacion(v, puedeCancelarVentas, usuarioActual);
         const puedeCancelar = !bloqueoCancel;
-        const tieneFactura = !estaCancelada && (v.estadoPago === "Pagado" || estaCompletada);
+        // Toda venta que no esté cancelada ya está pagada
+        const tieneFactura = !estaCancelada;
         const generandoFactura = cargandoFacturaId === v.id;
 
         return (
@@ -343,9 +338,9 @@ export default function Ventas() {
               }}
               title={
                 editable
-                  ? "Editar venta pendiente (método, productos y observaciones)"
+                  ? "Editar notas y fecha de entrega"
                   : motivoBloqueoEdicion ||
-                    "Solo se pueden editar ventas en estado Pendiente creadas desde el panel administrativo"
+                    "Solo se pueden editar las notas y la fecha de entrega de ventas en Procesando"
               }
             >
               <Icons.Pencil width={15} height={15} />
@@ -376,7 +371,7 @@ export default function Ventas() {
                 if (!puedeCancelar) return;
                 setCancelTarget(v);
               }}
-              title={bloqueoCancel || "Cancelar venta (requiere motivo obligatorio)"}
+              title={bloqueoCancel || tituloCancelar}
             >
               <Icons.Ban width={15} height={15} />
             </button>
@@ -393,7 +388,7 @@ export default function Ventas() {
                 !tieneFactura
                   ? estaCancelada
                     ? "No disponible para ventas canceladas"
-                    : "Disponible solo para ventas pagadas o completadas"
+                    : "Comprobante no disponible"
                   : generandoFactura
                   ? "Generando comprobante PDF..."
                   : "Ver / descargar factura PDF"
@@ -553,7 +548,6 @@ export default function Ventas() {
           mpSandbox={mpSandbox}
           onClose={() => setModal(null)}
           onGuardar={handleCreate}
-          onGuardarYPagarMP={handleCreateAndPayMP}
         />
       )}
 
@@ -562,15 +556,12 @@ export default function Ventas() {
           venta={activeVenta}
           usuarioActual={usuarioActual}
           mpSandbox={mpSandbox}
-          verificandoMP={verificandoMPId === activeVenta.id}
           onClose={() => setModal(null)}
           onEdit={
             esVentaEditable(activeVenta, usuarioActual)
               ? () => setModal({ type: "edit", ventaId: activeVenta.id })
               : undefined
           }
-          onPagarMP={handlePayWithMP}
-          onVerificarMP={handleVerificarPagoMP}
         />
       )}
 
@@ -596,10 +587,9 @@ export default function Ventas() {
         <CancelarVentaModal
           venta={cancelTarget}
           puedeCancelarVentas={puedeCancelarVentas}
-          verificandoMP={verificandoMPId === cancelTarget.id}
+          usuarioActual={usuarioActual}
           onClose={() => setCancelTarget(null)}
           onConfirm={confirmCancel}
-          onVerificarMP={handleVerificarPagoMP}
         />
       )}
 

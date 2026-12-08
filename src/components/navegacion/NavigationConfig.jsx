@@ -39,19 +39,13 @@ const navigationConfig = [
         ],
     },
     {
-        title: 'Personas',
+        title: 'Usuarios',
         items: [
             {
-                label: 'Empleados',
-                path: '/administracion/empleados',
-                icon: UserCog,
-                permiso: 'Empleados',
-            },
-            {
-                label: 'Clientes',
-                path: '/administracion/clientes',
+                label: 'Usuarios',
+                path: '/administracion/usuarios',
                 icon: Users,
-                permiso: 'Clientes',
+                permiso: 'Usuarios',
             },
         ],
     },
@@ -116,6 +110,12 @@ const navigationConfig = [
                 icon: Factory,
                 permiso: 'Orden de Produccion',
             },
+            {
+                label: 'Empleados',
+                path: '/administracion/empleados',
+                icon: UserCog,
+                permiso: 'Empleados',
+            },
         ],
     },
     {
@@ -126,6 +126,12 @@ const navigationConfig = [
                 path: '/ventas',
                 icon: TrendingUp,
                 permiso: 'Ventas',
+            },
+            {
+                label: 'Clientes',
+                path: '/administracion/clientes',
+                icon: Users,
+                permiso: 'Clientes',
             },
             {
                 label: 'Devoluciones',

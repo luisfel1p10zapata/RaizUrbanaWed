@@ -80,12 +80,13 @@ export default function ModalEditarProduccion({
 
   const opcionesEmpleados = useMemo(() => {
     return empleados.map((emp) => {
-      const id = emp.id_usuario ?? emp.id;
-      const label =
+      const id = emp.id_empleado ?? emp.id;
+      const nombreBase =
         emp.nombre_completo ||
         (emp.nombres && emp.apellidos
           ? `${emp.nombres} ${emp.apellidos}`
           : emp.nombre || `Empleado #${id}`);
+      const label = emp.cargo ? `${nombreBase} (${emp.cargo})` : nombreBase;
       return { value: id, label };
     });
   }, [empleados]);
@@ -109,7 +110,7 @@ export default function ModalEditarProduccion({
       const data = await obtenerProduccionPorId(id);
       if (data) {
         setOrdenData(data);
-        setIdUsuario(String(data.id_usuario || ''));
+        setIdUsuario(String(data.id_empleado ?? data.id_usuario ?? ''));
         setFechaInicio(data.fecha_inicio ? String(data.fecha_inicio).slice(0, 10) : '');
         setFechaEstimada(data.fecha_estimada ? String(data.fecha_estimada).slice(0, 10) : '');
         setObservaciones(data.observaciones || '');
@@ -136,7 +137,7 @@ export default function ModalEditarProduccion({
     } catch {
       if (selectedOrden) {
         setOrdenData(selectedOrden);
-        setIdUsuario(String(selectedOrden.id_usuario || ''));
+        setIdUsuario(String(selectedOrden.id_empleado ?? selectedOrden.id_usuario ?? ''));
         setFechaInicio(selectedOrden.fecha_inicio ? String(selectedOrden.fecha_inicio).slice(0, 10) : '');
         setFechaEstimada(selectedOrden.fecha_estimada ? String(selectedOrden.fecha_estimada).slice(0, 10) : '');
         setObservaciones(selectedOrden.observaciones || '');
@@ -301,7 +302,7 @@ export default function ModalEditarProduccion({
     try {
       const id = selectedOrden.id || selectedOrden.id_orden_produccion;
       await onSubmit(id, {
-        id_usuario: Number(idUsuario),
+        id_empleado: Number(idUsuario),
         fecha_inicio: fechaInicio,
         fecha_estimada: fechaEstimada,
         observaciones: observaciones.trim() || null,

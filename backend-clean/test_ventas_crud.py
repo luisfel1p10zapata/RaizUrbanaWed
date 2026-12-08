@@ -34,7 +34,7 @@ def test_ventas_crud():
     # 2. Métricas de ventas
     metricas_cu = ObtenerMetricasVentas()
     metricas = metricas_cu.ejecutar()
-    print(f"[OK] Métricas: Totales={metricas.ventas_totales}, Monto=${metricas.monto_total:,.2f}, Pendientes={metricas.ventas_pendientes}, Mes={metricas.ventas_del_mes}")
+    print(f"[OK] Métricas: Totales={metricas.ventas_totales}, Monto=${metricas.monto_total:,.2f}, PorEntregar={metricas.ventas_por_entregar}, Mes={metricas.ventas_del_mes}")
     assert metricas.ventas_totales >= 10
 
     # 3. Obtener venta por ID
@@ -77,7 +77,7 @@ def test_ventas_crud():
     # 6. Cambiar estado
     cambiar_cu = CambiarEstadoVenta()
     v_estado = cambiar_cu.ejecutar(venta_creada.id, EstadoVenta.PROCESANDO)
-    print(f"[OK] Estado de venta cambiado en Supabase: Estado={v_estado.estado_venta}, Pago={v_estado.estado_pago}")
+    print(f"[OK] Estado de venta cambiado en Supabase: Estado={v_estado.estado_venta}")
     assert v_estado.estado_venta == EstadoVenta.PROCESANDO
 
     # 7. Eliminar venta

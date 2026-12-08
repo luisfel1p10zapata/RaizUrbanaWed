@@ -17,12 +17,6 @@ class EstadoVenta(StrEnum):
     CANCELADA = "Cancelada"
 
 
-class EstadoPago(StrEnum):
-    PAGADO = "Pagado"
-    PENDIENTE = "Pendiente"
-    CANCELADO = "Cancelado"
-
-
 class MetodoPago(StrEnum):
     EFECTIVO = "Efectivo"
     TARJETA = "Tarjeta"
@@ -86,8 +80,7 @@ class VentaCreate(CamelModel):
     id_metodo_pago: int | None = None
     metodo_pago: str = "Efectivo"
     id_estado_comp: int | None = None
-    estado_venta: str = EstadoVenta.PENDIENTE.value
-    estado_pago: EstadoPago = EstadoPago.PENDIENTE
+    estado_venta: str = EstadoVenta.COMPLETADA.value
     foto_comprobante: str | None = Field(default=None, max_length=255)
     fecha_entrega: date | None = None
     observaciones: str | None = Field(default=None, max_length=500)
@@ -96,11 +89,13 @@ class VentaCreate(CamelModel):
 
 
 class VentaUpdate(CamelModel):
-    """Editar venta en estado Pendiente (solo ventas creadas en panel administrativo)."""
+    """Editar venta en Procesando: solo observaciones (notas) y fecha de entrega.
+
+    Los demás campos se aceptan por compatibilidad, pero se rechazan si intentan cambiar algo.
+    """
 
     id_estado_comp: int | None = None
     estado_venta: str | None = None
-    estado_pago: EstadoPago | None = None
     id_metodo_pago: int | None = None
     metodo_pago: str | None = None
     observaciones: str | None = Field(default=None, max_length=500)
@@ -174,7 +169,6 @@ class VentaResponse(CamelModel):
     foto_comprobante: str | None = None
     id_estado_comp: int | None = None
     estado_venta: str
-    estado_pago: EstadoPago
     id_metodo_pago: int | None = None
     metodo_pago: str
     items: list[ItemVentaResponse]
@@ -199,7 +193,7 @@ class VentasMetricas(CamelModel):
     ventas_totales: int
     ventas_del_mes: int
     monto_total: float
-    ventas_pendientes: int
+    ventas_por_entregar: int
 
 
 class ClienteAuxiliar(CamelModel):

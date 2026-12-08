@@ -1,8 +1,12 @@
 from datetime import date
+from typing import Any
 
 import psycopg
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.modules.accesos.presentation.dependencies import (
+    exigir_permiso,
+)
 from app.modules.orden_produccion.infrastructure.orden_produccion_repository import (
     OrdenProduccionRepository,
 )
@@ -16,9 +20,12 @@ from app.modules.orden_produccion.presentation.schemas import (
     AnularNoConformeRequest,
 )
 
+permiso_produccion = exigir_permiso("Orden de Produccion")
+
 router = APIRouter(
     prefix="/api/ordenes-produccion",
     tags=["Orden de Producción"],
+    dependencies=[Depends(permiso_produccion)],
 )
 
 
@@ -86,6 +93,7 @@ def filtrar_ordenes(
     id_estado_orden: int | None = Query(default=None, gt=0),
     fecha_desde: date | None = None,
     fecha_hasta: date | None = None,
+    id_empleado: int | None = Query(default=None, gt=0),
     id_usuario: int | None = Query(default=None, gt=0),
 ):
     if fecha_desde and fecha_hasta and fecha_desde > fecha_hasta:
@@ -99,6 +107,7 @@ def filtrar_ordenes(
             id_estado_orden=id_estado_orden,
             fecha_desde=fecha_desde,
             fecha_hasta=fecha_hasta,
+            id_empleado=id_empleado,
             id_usuario=id_usuario,
         )
     except Exception as error:
@@ -251,6 +260,7 @@ def registrar_orden(datos: RegistrarOrdenProduccionRequest):
         ]
 
         return OrdenProduccionRepository().registrar(
+            id_empleado=datos.id_empleado,
             id_usuario=datos.id_usuario,
             fecha_estimada=datos.fecha_estimada,
             observaciones=datos.observaciones,
@@ -299,6 +309,7 @@ def actualizar_orden(
 
         resultado = OrdenProduccionRepository().actualizar(
             id_orden_produccion=id_orden_produccion,
+            id_empleado=datos.id_empleado,
             id_usuario=datos.id_usuario,
             fecha_estimada=datos.fecha_estimada,
             observaciones=datos.observaciones,

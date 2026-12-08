@@ -180,6 +180,8 @@ export function compraDesdeBackend(compra) {
     status: compra.estado,
     observations: compra.observaciones || '',
     tipoCompra,
+    idEmpleado: compra.idEmpleado ?? null,
+    empleado: compra.empleado || null,
 
     products: (compra.detalles || []).map((detalle) => ({
       productId: detalle.productoId,

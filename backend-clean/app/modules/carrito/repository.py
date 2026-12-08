@@ -5,7 +5,6 @@ public.tb_producto_variante, public.tb_productos, public.tb_metodo_pago,
 public.tb_usuario y registra la venta final mediante sp_registrar_venta.
 """
 
-import json
 from datetime import date
 from typing import Any
 
@@ -459,6 +458,7 @@ class CarritoRepository:
 
                 cursor.execute(
                     """
+                    -- La tienda online solo cobra con Mercado Pago (habilitado para ventas)
                     SELECT
                         id_metodo_pago AS id,
                         nombre,
@@ -466,6 +466,8 @@ class CarritoRepository:
                         estado
                     FROM public.tb_metodo_pago
                     WHERE estado = 'Activo'
+                      AND aplica_ventas = TRUE
+                      AND LOWER(BTRIM(nombre)) LIKE 'mercado%%pago'
                     ORDER BY id_metodo_pago;
                     """
                 )
@@ -535,191 +537,12 @@ class CarritoRepository:
         fecha_entrega: date | None = None,
         usuario_actual: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        with get_connection() as conn:
-            with conn.cursor(row_factory=dict_row) as cursor:
-                # 0. El carrito/checkout online SIEMPRE usa el id_cliente de la cuenta que inició sesión.
-                # Si un empleado compra en la tienda y aún no tiene ficha de cliente, se crea automáticamente (ficha espejo).
-                id_cliente_final = self._asegurar_cliente(cursor, id_usuario_sesion)
+        """Ya no registra ventas: una venta solo existe cuando el pago está aprobado.
 
-                # 1. Resolver ítems desde override o desde tb_det_carrito
-                detalles_agrupados: dict[int, int] = {}
-                if items_override:
-                    for it in items_override:
-                        vid = int(it["id_producto_vari"])
-                        cant = int(it["cantidad"])
-                        if cant < 1:
-                            raise ValueError("La cantidad de cada producto debe ser mayor que cero.")
-                        detalles_agrupados[vid] = detalles_agrupados.get(vid, 0) + cant
-                else:
-                    carrito_actual = self._leer_carrito_en_cursor(cursor, id_usuario_sesion)
-                    for it in carrito_actual["items"]:
-                        vid = int(it["id_producto_vari"])
-                        detalles_agrupados[vid] = detalles_agrupados.get(vid, 0) + int(it["cantidad"])
-
-                if not detalles_agrupados:
-                    raise ValueError("El carrito está vacío. Agrega al menos un producto antes de confirmar.")
-
-                # 2. Validar stock real disponible en Supabase antes de registrar la venta
-                for vid, cant_req in detalles_agrupados.items():
-                    cursor.execute(
-                        """
-                        SELECT pv.stock, p.nombre
-                        FROM public.tb_producto_variante pv
-                        JOIN public.tb_productos p ON p.id_producto = pv.id_producto
-                        WHERE pv.id_producto_vari = %s::INT
-                          AND pv.estado = TRUE
-                          AND p.estado = TRUE;
-                        """,
-                        (vid,),
-                    )
-                    vari = cursor.fetchone()
-                    if not vari:
-                        raise ValueError("Uno de los productos del carrito ya no está disponible.")
-                    if cant_req > int(vari["stock"] or 0):
-                        raise ValueError(
-                            f'Stock insuficiente para "{vari["nombre"]}". '
-                            f'Disponible: {vari["stock"]}, solicitado: {cant_req}.'
-                        )
-
-                # 3. Validar método de pago activo
-                cursor.execute(
-                    """
-                    SELECT id_metodo_pago, nombre
-                    FROM public.tb_metodo_pago
-                    WHERE id_metodo_pago = %s::INT
-                      AND estado = 'Activo';
-                    """,
-                    (int(id_metodo_pago),),
-                )
-                mp = cursor.fetchone()
-                if not mp:
-                    raise ValueError("El método de pago seleccionado no existe o está inactivo.")
-
-                # 4. Estado inicial 'Pendiente' (dispara trigger pago_pendiente hacia Ventas/Admin)
-                cursor.execute(
-                    """
-                    SELECT id_estado_comp, nombre
-                    FROM public.tb_estado_comp
-                    WHERE LOWER(BTRIM(nombre)) = 'pendiente'
-                    ORDER BY id_estado_comp
-                    LIMIT 1;
-                    """
-                )
-                est = cursor.fetchone()
-                id_estado_comp = int(est["id_estado_comp"]) if est else 2
-                nombre_estado = est["nombre"] if est else "Pendiente"
-
-                detalles_json = json.dumps(
-                    [
-                        {"id_producto_vari": vid, "cantidad": cant}
-                        for vid, cant in detalles_agrupados.items()
-                    ]
-                )
-
-                # 5. Invocar sp_registrar_venta con id_cliente y id_empleado = NULL (compra tienda online)
-                try:
-                    cursor.execute(
-                        """
-                        SELECT public.sp_registrar_venta(
-                            %s::INT,
-                            %s::INT,
-                            %s,
-                            %s,
-                            %s::INT,
-                            %s::json,
-                            NULL
-                        ) AS id_venta;
-                        """,
-                        (
-                            id_cliente_final,
-                            int(id_metodo_pago),
-                            foto_comprobante,
-                            fecha_entrega,
-                            id_estado_comp,
-                            detalles_json,
-                        ),
-                    )
-                    id_venta = int(cursor.fetchone()["id_venta"])
-                except psycopg.Error as exc:
-                    conn.rollback()
-                    diag = getattr(exc, "diag", None)
-                    msg = (diag.message_primary if diag and diag.message_primary else str(exc).split("\n")[0]).strip()
-                    raise ValueError(msg or "No fue posible registrar la compra.") from exc
-
-                # 6. Registrar origen 'carrito_web' y evento real de auditoría en la misma transacción
-                cursor.execute(
-                    """
-                    UPDATE public.tb_ventas
-                       SET origen_creacion = 'carrito_web'
-                     WHERE id_venta = %s::INT;
-                    """,
-                    (id_venta,),
-                )
-
-                total_und = sum(detalles_agrupados.values())
-                etiqueta_resp = "Cliente web"
-                if usuario_actual:
-                    noms = str(usuario_actual.get("nombres") or "").strip()
-                    apes = str(usuario_actual.get("apellidos") or "").strip()
-                    nom_comp = " ".join(p for p in (noms, apes) if p).strip()
-                    rol_u = str(usuario_actual.get("rol") or "").strip()
-                    if nom_comp:
-                        etiqueta_resp = f"{nom_comp} ({rol_u})" if rol_u else nom_comp
-
-                cursor.execute("SAVEPOINT sp_carrito_hist;")
-                try:
-                    cursor.execute(
-                        """
-                        INSERT INTO public.tb_ventas_historial (
-                            id_venta,
-                            accion,
-                            detalle,
-                            estado_nuevo,
-                            origen,
-                            id_usuario_responsable,
-                            usuario_responsable
-                        )
-                        VALUES (%s::INT, %s, %s, %s, %s, %s::INT, %s);
-                        """,
-                        (
-                            id_venta,
-                            "Venta registrada",
-                            f"Pedido creado desde el carrito/checkout público · Método: {mp['nombre']} · {total_und} unidad(es).",
-                            nombre_estado,
-                            "carrito_web",
-                            int(id_usuario_sesion),
-                            etiqueta_resp[:160],
-                        ),
-                    )
-                    cursor.execute("RELEASE SAVEPOINT sp_carrito_hist;")
-                except psycopg.Error:
-                    cursor.execute("ROLLBACK TO SAVEPOINT sp_carrito_hist;")
-
-                # 7. Consultar total real calculado en BD y vaciar tb_det_carrito del usuario
-                cursor.execute(
-                    "SELECT costo_total::float8 AS costo_total FROM public.tb_ventas WHERE id_venta = %s::INT;",
-                    (id_venta,),
-                )
-                venta_row = cursor.fetchone()
-                total_real = float(venta_row["costo_total"]) if venta_row else 0.0
-
-                cursor.execute(
-                    """
-                    DELETE FROM public.tb_det_carrito dc
-                    USING public.tb_carrito c
-                    WHERE dc.id_carrito = c.id_carrito
-                      AND c.id_cliente = %s::INT;
-                    """,
-                    (id_cliente_final,),
-                )
-                conn.commit()
-
-                codigo = f"{id_venta:03d}"
-                return {
-                    "id_venta": id_venta,
-                    "codigo": codigo,
-                    "total": total_real,
-                    "estado_venta": nombre_estado,
-                    "metodo_pago": mp["nombre"],
-                    "mensaje": f"Venta #{codigo} registrada correctamente en la base de datos.",
-                }
+        La compra en línea se paga con Mercado Pago (POST /api/pagos/mercadopago/checkout),
+        que guarda un pedido en tb_pedido_pago y crea la venta al aprobarse el pago.
+        """
+        raise ValueError(
+            "Las compras en la tienda online se pagan con Mercado Pago. "
+            "Usa el botón \"Pagar con Mercado Pago\": tu pedido se registra cuando el pago sea aprobado."
+        )

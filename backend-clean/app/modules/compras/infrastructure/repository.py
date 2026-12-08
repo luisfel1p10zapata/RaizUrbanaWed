@@ -349,6 +349,8 @@ class CompraInMemoryRepository:
             "total": round(total, 2),
             "total_articulos": total_articulos,
             "observaciones": cabecera.get("observaciones"),
+            "id_empleado": cabecera.get("id_empleado"),
+            "empleado": cabecera.get("empleado"),
         }
 
         return compra, siguiente_detalle_id
@@ -585,6 +587,7 @@ class CompraInMemoryRepository:
         self,
         compra_id: int,
         estado: str,
+        id_empleado: int | None = None,
     ) -> dict[str, Any]:
 
         cls = type(self)
@@ -637,7 +640,11 @@ class CompraInMemoryRepository:
 
         return copy.deepcopy(actualizada)
 
-    def anular_compra(self, compra_id: int) -> dict[str, Any]:
+    def anular_compra(
+        self,
+        compra_id: int,
+        id_empleado: int | None = None,
+    ) -> dict[str, Any]:
         anterior = self.obtener_por_id(compra_id)
         if anterior is None:
             raise CompraNoEncontradaError(compra_id)
@@ -645,10 +652,14 @@ class CompraInMemoryRepository:
         if anterior.get("estado") == "Anulada":
             raise CompraInvalidaError("Esta compra ya se encuentra anulada.")
 
-        return self.cambiar_estado(compra_id, "Anulada")
+        return self.cambiar_estado(compra_id, "Anulada", id_empleado=id_empleado)
 
-    def eliminar_compra(self, compra_id: int) -> None:
-        self.anular_compra(compra_id)
+    def eliminar_compra(
+        self,
+        compra_id: int,
+        id_empleado: int | None = None,
+    ) -> None:
+        self.anular_compra(compra_id, id_empleado=id_empleado)
 
     def obtener_catalogo_recursos(self) -> dict[str, Any]:
         return {
@@ -1050,6 +1061,8 @@ class CompraPostgresRepository:
             "total_articulos": sum(d["cantidad"] for d in detalles_resp),
             "observaciones": None,
             "tipo_compra": tipo_compra,
+            "id_empleado": raw.get("id_empleado"),
+            "empleado": raw.get("empleado"),
         }
 
     def consultar_stock(self, producto_id: str | int, tipo: str | None = None) -> int:
@@ -1147,10 +1160,18 @@ class CompraPostgresRepository:
                             p_id_metodo_pago => %s,
                             p_detalles       => %s::jsonb,
                             p_id_estado_comp => %s,
-                            p_fecha          => %s
+                            p_fecha          => %s,
+                            p_id_empleado    => %s
                         );
                         """,
-                        (id_prov, id_mp, json.dumps(detalles_payload), id_estado, fecha_compra),
+                        (
+                            id_prov,
+                            id_mp,
+                            json.dumps(detalles_payload),
+                            id_estado,
+                            fecha_compra,
+                            cabecera.get("id_empleado"),
+                        ),
                     )
                     id_compra = cursor.fetchone()[0]
                     compra = self._obtener_por_id_en_cursor(cursor, id_compra)
@@ -1170,6 +1191,7 @@ class CompraPostgresRepository:
         JOIN tb_proveedores prov ON c.id_proveedor = prov.id_proveedor
         JOIN tb_metodo_pago mp ON c.id_metodo_pago = mp.id_metodo_pago
         JOIN tb_estado_comp ec ON c.id_estado_comp = ec.id_estado_comp
+        LEFT JOIN tb_empleado emp ON c.id_empleado = emp.id_empleado
         WHERE
             (%(proveedor_id)s::int IS NULL OR c.id_proveedor = %(proveedor_id)s::int)
             AND (%(id_estado)s::int IS NULL OR c.id_estado_comp = %(id_estado)s::int)
@@ -1185,6 +1207,7 @@ class CompraPostgresRepository:
                 OR prov.nombre ILIKE '%%' || %(buscar)s::text || '%%'
                 OR ec.nombre ILIKE '%%' || %(buscar)s::text || '%%'
                 OR mp.nombre ILIKE '%%' || %(buscar)s::text || '%%'
+                OR COALESCE(concat_ws(' ', emp.nombres, emp.apellidos), '') ILIKE '%%' || %(buscar)s::text || '%%'
                 OR c.fecha::text ILIKE '%%' || %(buscar)s::text || '%%'
                 OR c.total::text ILIKE '%%' || %(buscar)s::text || '%%'
                 OR EXISTS (
@@ -1255,6 +1278,11 @@ class CompraPostgresRepository:
                                     prov.nombre AS proveedor,
                                     mp.nombre AS metodo_pago,
                                     ec.nombre AS estado_compra,
+                                    c.id_empleado,
+                                    CASE
+                                        WHEN emp.id_empleado IS NULL THEN NULL
+                                        ELSE BTRIM(concat_ws(' ', emp.nombres, emp.apellidos))
+                                    END AS empleado,
                                     c.total
                                 {self._SQL_FROM_FILTROS}
                                 ORDER BY c.id_compra DESC
@@ -1296,6 +1324,8 @@ class CompraPostgresRepository:
                                 'proveedor', cf.proveedor,
                                 'metodo_pago', cf.metodo_pago,
                                 'estado_compra', cf.estado_compra,
+                                'id_empleado', cf.id_empleado,
+                                'empleado', cf.empleado,
                                 'total', cf.total,
                                 'detalles', COALESCE(da.detalles, '[]'::json)
                             )
@@ -1459,7 +1489,10 @@ class CompraPostgresRepository:
 
                     if estado_actual in {"Registrada", "Completada"}:
                         if cabecera.get("estado") == "Anulada":
-                            return self.anular_compra(compra_id)
+                            return self.anular_compra(
+                                compra_id,
+                                id_empleado=cabecera.get("id_empleado"),
+                            )
                         raise CompraInvalidaError(
                             "No se pueden modificar los ítems ni valores de una compra registrada. Si requiere anularla, utilice la opción Anular para revertir el inventario."
                         )
@@ -1526,7 +1559,7 @@ class CompraPostgresRepository:
                                 p_fecha => %s,
                                 p_detalles => %s::jsonb,
                                 p_nuevo_estado_comp => %s,
-                                p_id_usuario => %s
+                                p_id_empleado => %s
                             );
                             """,
                             (
@@ -1536,7 +1569,7 @@ class CompraPostgresRepository:
                                 cabecera.get("fecha"),
                                 json.dumps(detalles_json) if detalles_json is not None else None,
                                 id_nuevo_estado if (nuevo_estado and nuevo_estado != estado_actual) else None,
-                                None,
+                                cabecera.get("id_empleado"),
                             ),
                         )
                         actualizado = self._obtener_por_id_en_cursor(cursor, compra_id)
@@ -1604,8 +1637,8 @@ class CompraPostgresRepository:
 
                     if nuevo_estado and nuevo_estado != estado_actual:
                         cursor.execute(
-                            "SELECT sp_actualizar_estado_compra(p_id_compra => %s, p_nuevo_estado_comp => %s);",
-                            (compra_id, id_nuevo_estado),
+                            "SELECT sp_actualizar_estado_compra(p_id_compra => %s, p_nuevo_estado_comp => %s, p_id_empleado => %s);",
+                            (compra_id, id_nuevo_estado, cabecera.get("id_empleado")),
                         )
 
                     compra_actualizada = self._obtener_por_id_en_cursor(cursor, compra_id)
@@ -1617,10 +1650,15 @@ class CompraPostgresRepository:
             self._mapear_error(error, id_compra=compra_id)
             raise
 
-    def cambiar_estado(self, compra_id: int, estado: str) -> dict[str, Any]:
+    def cambiar_estado(
+        self,
+        compra_id: int,
+        estado: str,
+        id_empleado: int | None = None,
+    ) -> dict[str, Any]:
         estado_norm = str(estado or "").strip().lower()
         if estado_norm == "anulada":
-            return self.anular_compra(compra_id)
+            return self.anular_compra(compra_id, id_empleado=id_empleado)
         if estado_norm == "registrada":
             raise CompraInvalidaError(
                 "Una compra ya registrada o anulada no puede cambiar a estado Registrada."
@@ -1629,7 +1667,11 @@ class CompraPostgresRepository:
             f"El estado '{estado}' no es válido. Los estados permitidos son Registrada y Anulada."
         )
 
-    def anular_compra(self, compra_id: int) -> dict[str, Any]:
+    def anular_compra(
+        self,
+        compra_id: int,
+        id_empleado: int | None = None,
+    ) -> dict[str, Any]:
         """Anula una compra cambiando su estado a 'Anulada' de forma transaccional y segura."""
         try:
             with get_connection() as conn:
@@ -1644,8 +1686,8 @@ class CompraPostgresRepository:
 
                     if CompraPostgresRepository._tiene_sp_anular_cache is True:
                         cursor.execute(
-                            "SELECT sp_anular_compra(p_id_compra => %s);",
-                            (compra_id,),
+                            "SELECT sp_anular_compra(p_id_compra => %s, p_id_empleado => %s);",
+                            (compra_id, id_empleado),
                         )
                     else:
                         id_anulada = self._resolver_id_estado("Anulada", cursor=cursor)
@@ -1707,11 +1749,11 @@ class CompraPostgresRepository:
                                     """
                                     INSERT INTO tb_movimiento_insumo(
                                         id_insumo, tipo, cantidad, stock_resultante,
-                                        origen, id_origen, id_usuario, observaciones
+                                        origen, id_origen, id_empleado, observaciones
                                     )
-                                    VALUES (%s, 'Salida', %s, %s, 'Compra', %s, NULL, 'Reversión por anulación de compra');
+                                    VALUES (%s, 'Salida', %s, %s, 'Compra', %s, %s, 'Reversión por anulación de compra');
                                     """,
-                                    (id_insumo, -cantidad, nuevo_stock, compra_id),
+                                    (id_insumo, -cantidad, nuevo_stock, compra_id, id_empleado),
                                 )
 
                             cursor.execute(
@@ -1753,9 +1795,13 @@ class CompraPostgresRepository:
             self._mapear_error(error, id_compra=compra_id)
             raise
 
-    def eliminar_compra(self, compra_id: int) -> None:
+    def eliminar_compra(
+        self,
+        compra_id: int,
+        id_empleado: int | None = None,
+    ) -> None:
         """Compatibilidad: delega a anular_compra para mantener estado Anulada sin borrado físico."""
-        self.anular_compra(compra_id)
+        self.anular_compra(compra_id, id_empleado=id_empleado)
 
     def obtener_catalogo_recursos(self) -> dict[str, Any]:
         """Obtiene proveedores, métodos de pago, categorías activas, insumos y productos activos en un solo viaje SQL."""
@@ -1780,7 +1826,7 @@ class CompraPostgresRepository:
                                         ORDER BY m.id_metodo_pago
                                     )
                                     FROM tb_metodo_pago m
-                                    WHERE m.estado = 'Activo'
+                                    WHERE m.estado = 'Activo' AND m.aplica_compras = TRUE
                                 ), '[]'::json),
                                 'categorias', COALESCE((
                                     SELECT json_agg(
@@ -1862,7 +1908,7 @@ class CompraPostgresRepository:
                                 ), '[]'::json),
                                 'metodos_pago', COALESCE((
                                     SELECT json_agg(json_build_object('id', m.id_metodo_pago, 'nombre', m.nombre) ORDER BY m.id_metodo_pago)
-                                    FROM tb_metodo_pago m WHERE m.estado = 'Activo'
+                                    FROM tb_metodo_pago m WHERE m.estado = 'Activo' AND m.aplica_compras = TRUE
                                 ), '[]'::json),
                                 'categorias', COALESCE((
                                     SELECT json_agg(

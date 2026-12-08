@@ -1536,7 +1536,8 @@
 .ru-compras-root .ru-c-col-id        { width: 72px; }
 .ru-compras-root .ru-c-col-fecha     { width: 110px; font-variant-numeric: tabular-nums; }
 .ru-compras-root .ru-c-col-proveedor { width: auto; }
-.ru-compras-root .ru-c-col-pago      { width: 204px; }
+.ru-compras-root .ru-c-col-empleado  { width: 155px; }
+.ru-compras-root .ru-c-col-pago      { width: 170px; }
 .ru-compras-root .ru-c-col-estado    { width: 138px; }
 .ru-compras-root .ru-c-col-total     { width: 132px; font-variant-numeric: tabular-nums; }
 .ru-compras-root .ru-c-col-acciones  { width: 120px; }
@@ -1546,6 +1547,15 @@
   width: 34px;
   height: 34px;
   border-radius: 9px;
+}
+
+.ru-c-cell-empleado {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--ink);
 }
 
 .ru-c-code-pill {
@@ -1738,6 +1748,7 @@
   .ru-compras-root .purchase-photo { width: 30px; height: 30px; }
   .ru-compras-root .produccion-table .provider-cell strong { font-size: 12.5px; }
   .ru-compras-root .produccion-table .provider-cell > span { font-size: 11px; }
+  .ru-c-cell-empleado { font-size: 12px; }
   .ru-c-code-pill { font-size: 11px; padding: 2px 7px; }
   .ru-compras-root .produccion-table .payment-cell { font-size: 12px; line-height: 1.18; }
   .ru-compras-root .status-badge { font-size: 11px; padding: 3px 8px; }
@@ -1763,6 +1774,7 @@
 
 @media (max-width: 1180px) and (min-width: 769px) {
   .ru-compras-root .ru-c-col-pago { display: none !important; }
+  .ru-compras-root .ru-c-col-empleado { width: 145px; }
   .ru-compras-root .ru-c-col-fecha { width: 110px; }
   .ru-compras-root .ru-c-col-estado { width: 142px; }
   .ru-compras-root .ru-c-col-total { width: 132px; }

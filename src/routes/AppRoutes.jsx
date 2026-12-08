@@ -44,6 +44,7 @@ import Produccion from '../features/produccion/components/Produccion';
 // Administración
 import Empleados from '../features/empleados/components/Empleados';
 import Clientes from '../features/clientes/components/Clientes';
+import Usuarios from '../features/usuarios/components/Usuarios';
 import Roles from '../features/config/components/Roles';
 
 // Cuenta y autenticación
@@ -378,12 +379,18 @@ const AppRoutes = () => {
             </Route>
 
 
-            {/* Compatibilidad con ruta anterior /administracion/usuarios */}
+            {/* Usuarios */}
 
             <Route
-              path="/administracion/usuarios"
-              element={<Navigate to="/administracion/empleados" replace />}
-            />
+              element={
+                <RutaProtegida permiso="Usuarios" />
+              }
+            >
+              <Route
+                path="/administracion/usuarios"
+                element={<Usuarios />}
+              />
+            </Route>
 
 
             {/* Roles */}

@@ -88,7 +88,11 @@ export const filtrarProduccion = async (filtros = {}) => {
   if (filtros.id_estado_orden) params.append('id_estado_orden', filtros.id_estado_orden);
   if (filtros.fecha_desde) params.append('fecha_desde', filtros.fecha_desde);
   if (filtros.fecha_hasta) params.append('fecha_hasta', filtros.fecha_hasta);
-  if (filtros.id_usuario) params.append('id_usuario', filtros.id_usuario);
+  if (filtros.id_empleado) {
+    params.append('id_empleado', filtros.id_empleado);
+  } else if (filtros.id_usuario) {
+    params.append('id_usuario', filtros.id_usuario);
+  }
 
   const query = params.toString();
   const { data } = await apiClient.get(`/ordenes-produccion/filtrar${query ? `?${query}` : ''}`);
@@ -97,7 +101,7 @@ export const filtrarProduccion = async (filtros = {}) => {
 
 export const crearProduccion = async (datos) => {
   const payload = {
-    id_usuario: Number(datos.id_usuario),
+    id_empleado: Number(datos.id_empleado ?? datos.id_usuario),
     fecha_inicio: datos.fecha_inicio,
     fecha_estimada: datos.fecha_estimada,
     observaciones: datos.observaciones?.trim() || null,
@@ -112,7 +116,7 @@ export const crearProduccion = async (datos) => {
 
 export const editarProduccion = async (id, datos) => {
   const payload = {
-    id_usuario: Number(datos.id_usuario),
+    id_empleado: Number(datos.id_empleado ?? datos.id_usuario),
     fecha_inicio: datos.fecha_inicio,
     fecha_estimada: datos.fecha_estimada,
     observaciones: datos.observaciones?.trim() || null,

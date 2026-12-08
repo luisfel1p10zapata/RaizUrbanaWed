@@ -264,7 +264,7 @@ export default function useProduccion(initialPageSize = 6) {
 
       // 3. Filtro de Empleado
       if (empleadoFilter) {
-        if (String(orden.id_usuario) !== String(empleadoFilter)) {
+        if (String(orden.id_empleado ?? orden.id_usuario) !== String(empleadoFilter)) {
           return false;
         }
       }
@@ -373,7 +373,7 @@ export default function useProduccion(initialPageSize = 6) {
       setGuardando(true);
       try {
         const payload = {
-          id_usuario: Number(formData.id_usuario),
+          id_empleado: Number(formData.id_empleado ?? formData.id_usuario),
           fecha_inicio: formData.fecha_inicio,
           fecha_estimada: formData.fecha_estimada,
           observaciones: formData.observaciones || null,
@@ -403,7 +403,7 @@ export default function useProduccion(initialPageSize = 6) {
       setGuardando(true);
       try {
         const payload = {
-          id_usuario: Number(formData.id_usuario),
+          id_empleado: Number(formData.id_empleado ?? formData.id_usuario),
           fecha_inicio: formData.fecha_inicio,
           fecha_estimada: formData.fecha_estimada,
           observaciones: formData.observaciones || null,

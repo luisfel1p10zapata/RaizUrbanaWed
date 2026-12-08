@@ -30,20 +30,11 @@ export async function obtenerConfigMercadoPago() {
 }
 
 /**
- * Solicita al backend FastAPI crear una preferencia de pago Checkout Pro en Mercado Pago
- * vinculada al ID real de la venta en PostgreSQL (external_reference).
+ * Inicia el pago del carrito con Mercado Pago.
+ * El backend valida el stock, guarda un pedido (no una venta) y crea la preferencia Checkout Pro.
+ * La venta se registra solo cuando Mercado Pago aprueba el pago.
  */
-export async function crearPreferenciaMercadoPago({
-  ventaId,
-  moneda = 'COP',
-  frontendUrl,
-  returnPath,
-}) {
-  const idNumerico = Number(ventaId);
-  if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
-    throw new Error('Se requiere un ID de venta válido para iniciar el cobro con Mercado Pago.');
-  }
-
+export async function iniciarPagoCarritoMercadoPago({ moneda = 'COP', frontendUrl, returnPath } = {}) {
   const origin =
     frontendUrl ||
     (typeof window !== 'undefined' && window.location?.origin
@@ -51,42 +42,35 @@ export async function crearPreferenciaMercadoPago({
       : 'http://localhost:5173');
 
   const token = obtenerToken();
-  const data = await apiRequest('pagos/mercadopago', '/crear', {
+  const data = await apiRequest('pagos/mercadopago', '/checkout', {
     method: 'POST',
     ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
     body: JSON.stringify({
-      ventaId: idNumerico,
       moneda,
       frontendUrl: origin,
       ...(returnPath ? { returnPath } : {}),
     }),
   });
 
-  const checkoutUrl =
-    data?.checkoutUrl || data?.sandboxInitPoint || data?.initPoint || '';
-
+  const checkoutUrl = data?.checkoutUrl || data?.sandboxInitPoint || data?.initPoint || '';
   if (!checkoutUrl) {
     throw new Error('El servidor no devolvió el enlace de pago de Mercado Pago.');
   }
-
-  return {
-    ...data,
-    checkoutUrl,
-  };
+  return { ...data, checkoutUrl };
 }
 
 /**
- * Consulta y sincroniza directamente el estado del pago de una venta en Mercado Pago.
- * Si el pago ya fue aprobado, el backend actualiza la venta a Procesando (Pagado) y audita el evento.
+ * Consulta en Mercado Pago el pago de un pedido. Si fue aprobado, el backend crea la venta
+ * (una sola vez) y devuelve su código.
  */
-export async function verificarEstadoMercadoPago(ventaId) {
-  const idNumerico = Number(ventaId);
+export async function verificarPagoPedido(pedidoId) {
+  const idNumerico = Number(pedidoId);
   if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
-    throw new Error('Se requiere un ID de venta válido para verificar el pago en Mercado Pago.');
+    throw new Error('Se requiere un número de pedido válido para verificar el pago.');
   }
 
   const token = obtenerToken();
-  return apiRequest('pagos/mercadopago', `/verificar/${encodeURIComponent(idNumerico)}`, {
+  return apiRequest('pagos/mercadopago', `/pedidos/${encodeURIComponent(idNumerico)}/verificar`, {
     method: 'POST',
     ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
   });
@@ -96,8 +80,8 @@ const mercadoPagoService = {
   MP_PUBLIC_KEY,
   tieneClavePublicaMP,
   obtenerConfigMercadoPago,
-  crearPreferenciaMercadoPago,
-  verificarEstadoMercadoPago,
+  iniciarPagoCarritoMercadoPago,
+  verificarPagoPedido,
 };
 
 export default mercadoPagoService;

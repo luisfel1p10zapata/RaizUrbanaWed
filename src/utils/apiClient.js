@@ -4,6 +4,8 @@
  * reintento automático ante fallas de red o CORS, y parseo seguro de respuestas.
  */
 
+import { obtenerToken } from '../features/usuarios/services/authService';
+
 export const getApiBaseCandidates = (modulo = '') => {
   const path = modulo ? `/${modulo.replace(/^\/+/, '')}` : '';
   const candidates = [];
@@ -47,8 +49,10 @@ export const apiRequest = async (modulo, ruta = '', opciones = {}) => {
     const fullUrl = `${baseUrl}${cleanRoute}`;
 
     try {
+      const token = obtenerToken();
       const headers = {
         ...(opciones.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...opciones.headers,
       };
 

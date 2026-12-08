@@ -14,6 +14,23 @@ class OrdenProduccionRepository:
             for fila in cursor.fetchall()
         ]
 
+    @staticmethod
+    def _resolver_id_empleado(
+        cursor,
+        id_empleado: int | None = None,
+        id_usuario: int | None = None,
+    ) -> int | None:
+        if id_empleado is not None:
+            return int(id_empleado)
+        if id_usuario is not None:
+            cursor.execute(
+                "SELECT id_empleado FROM public.tb_empleado WHERE id_usuario = %s LIMIT 1",
+                (int(id_usuario),),
+            )
+            fila = cursor.fetchone()
+            return int(fila[0]) if fila else None
+        return None
+
     # --------------------------------------------------
     # LISTAR ÓRDENES
     # --------------------------------------------------
@@ -50,10 +67,16 @@ class OrdenProduccionRepository:
         id_estado_orden: int | None = None,
         fecha_desde=None,
         fecha_hasta=None,
+        id_empleado: int | None = None,
         id_usuario: int | None = None,
     ):
         with get_connection() as conn:
             with conn.cursor() as cursor:
+                emp_id = self._resolver_id_empleado(
+                    cursor,
+                    id_empleado=id_empleado,
+                    id_usuario=id_usuario,
+                )
                 cursor.execute(
                     """
                     SELECT *
@@ -63,7 +86,7 @@ class OrdenProduccionRepository:
                         id_estado_orden,
                         fecha_desde,
                         fecha_hasta,
-                        id_usuario,
+                        emp_id,
                     ),
                 )
                 return self._obtener_registros(cursor)
@@ -114,15 +137,21 @@ class OrdenProduccionRepository:
 
     def registrar(
         self,
-        id_usuario: int,
+        id_empleado: int | None,
         fecha_estimada,
         observaciones: str | None,
         detalles: list[dict],
         fecha_inicio,
         id_estado_orden: int | None = None,
+        id_usuario: int | None = None,
     ):
         with get_connection() as conn:
             with conn.cursor() as cursor:
+                emp_id = self._resolver_id_empleado(
+                    cursor,
+                    id_empleado=id_empleado,
+                    id_usuario=id_usuario,
+                )
                 cursor.execute(
                     """
                     CALL sp_insertarordenproduccion(
@@ -130,7 +159,7 @@ class OrdenProduccionRepository:
                     )
                     """,
                     (
-                        id_usuario,
+                        emp_id,
                         fecha_estimada,
                         observaciones,
                         Jsonb(detalles),
@@ -166,14 +195,20 @@ class OrdenProduccionRepository:
     def actualizar(
         self,
         id_orden_produccion: int,
-        id_usuario: int,
+        id_empleado: int | None,
         fecha_estimada,
         observaciones: str | None,
         detalles: list[dict],
         fecha_inicio,
+        id_usuario: int | None = None,
     ):
         with get_connection() as conn:
             with conn.cursor() as cursor:
+                emp_id = self._resolver_id_empleado(
+                    cursor,
+                    id_empleado=id_empleado,
+                    id_usuario=id_usuario,
+                )
                 cursor.execute(
                     """
                     CALL sp_actualizarordenproduccion(
@@ -182,7 +217,7 @@ class OrdenProduccionRepository:
                     """,
                     (
                         id_orden_produccion,
-                        id_usuario,
+                        emp_id,
                         fecha_estimada,
                         observaciones,
                         Jsonb(detalles),

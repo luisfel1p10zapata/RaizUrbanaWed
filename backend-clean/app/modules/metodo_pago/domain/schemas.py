@@ -53,6 +53,9 @@ class MetodoPagoCreate(CamelModel):
     nombre: str = Field(..., min_length=2, max_length=100)
     numero_cuenta: str | None = Field(default="", max_length=50)
     estado: str = Field(default="Activo")
+    # Uso del método: las ventas y las compras tienen métodos distintos
+    aplica_ventas: bool = False
+    aplica_compras: bool = True
 
     @field_validator("nombre")
     @classmethod
@@ -74,6 +77,8 @@ class MetodoPagoUpdate(CamelModel):
     nombre: str | None = Field(default=None, min_length=2, max_length=100)
     numero_cuenta: str | None = Field(default=None, max_length=50)
     estado: str | None = None
+    aplica_ventas: bool | None = None
+    aplica_compras: bool | None = None
 
     @field_validator("nombre")
     @classmethod
@@ -111,6 +116,8 @@ class MetodoPagoResponse(CamelModel):
     nombre: str
     numero_cuenta: str | None = ""
     estado: str = "Activo"
+    aplica_ventas: bool = False
+    aplica_compras: bool = True
 
 
 class MetodoPagoMetricasResponse(CamelModel):

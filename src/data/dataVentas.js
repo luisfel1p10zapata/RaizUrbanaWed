@@ -17,17 +17,11 @@ export const PRODUCTOS = [
 export const METODOS_PAGO = ["Efectivo", "Tarjeta", "Transferencia", "Cheque"];
 
 // El orden de las claves define el orden en el filtro y en "Cambiar Estado"
+// Una venta solo existe si ya está pagada: no hay estado "Pendiente" ni estado de pago aparte
 export const ESTADO_VENTA_META = {
-  Pendiente: { color: "amber", desc: "La venta está en espera de procesamiento" },
-  Procesando: { color: "blue", desc: "La venta se está procesando actualmente" },
-  Completada: { color: "green", desc: "La venta fue entregada y finalizada" },
-  Cancelada: { color: "red", desc: "La venta fue cancelada" },
-};
-
-export const ESTADO_PAGO_META = {
-  Pagado: "green",
-  Pendiente: "amber",
-  Cancelado: "gray",
+  Procesando: { color: "blue", desc: "Pagada con Mercado Pago, pendiente de entrega" },
+  Completada: { color: "green", desc: "Pagada y entregada" },
+  Cancelada: { color: "red", desc: "La venta fue cancelada y su stock devuelto" },
 };
 
 /* ---------------- Utilidades ---------------- */

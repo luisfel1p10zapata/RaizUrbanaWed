@@ -3,12 +3,15 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowLeft,
   Bell,
   CheckCheck,
+  History,
   CreditCard,
   Factory,
   Inbox,
   PackageCheck,
+  ShoppingBag,
   X,
 } from 'lucide-react';
 
@@ -22,8 +25,20 @@ import { obtenerToken } from '../../features/usuarios/services/authService';
 import './NotificacionesBell.css';
 
 const POLL_INTERVAL_MS = 20000;
+const LIMITE_LEIDAS = 100;
 
 const TIPO_META = {
+  venta_nueva: {
+    label: 'Venta nueva',
+    icon: ShoppingBag,
+    tone: 'success',
+  },
+  venta_sin_stock: {
+    label: 'Urgente: venta sin stock',
+    icon: AlertTriangle,
+    tone: 'danger',
+  },
+  // Tipo antiguo: ya no se generan (una venta solo existe si está pagada)
   pago_pendiente: {
     label: 'Pago pendiente',
     icon: CreditCard,
@@ -110,7 +125,7 @@ function notificacionPermitidaParaUsuario(notif, currentUser) {
   const permisos = currentUser?.permisos || [];
   const mensaje = normalizarTexto(notif?.mensaje);
 
-  if (tipo === 'pago_pendiente') {
+  if (tipo === 'venta_nueva' || tipo === 'venta_sin_stock' || tipo === 'pago_pendiente') {
     return tienePermiso(permisos, 'Ventas');
   }
 
@@ -191,7 +206,7 @@ function resolverRutaDestino(notif, currentUser, pathname) {
   const tipo = normalizarTexto(notif?.tipo);
   const mensaje = normalizarTexto(notif?.mensaje);
 
-  if (tipo === 'pago_pendiente') {
+  if (tipo === 'venta_nueva' || tipo === 'venta_sin_stock' || tipo === 'pago_pendiente') {
     return tienePermiso(permisos, 'Ventas') ? '/ventas' : null;
   }
 
@@ -266,6 +281,12 @@ export default function NotificacionesBell({
   const [marcandoTodas, setMarcandoTodas] = useState(false);
   const [error, setError] = useState('');
   const [alertaPendiente, setAlertaPendiente] = useState(null);
+  // Vista del modal: 'nuevas' (sin leer) o 'leidas' (historial del mes)
+  const [vista, setVista] = useState('nuevas');
+  const [itemsLeidos, setItemsLeidos] = useState([]);
+  const [totalLeidas, setTotalLeidas] = useState(0);
+  const [cargandoLeidas, setCargandoLeidas] = useState(false);
+  const [errorLeidas, setErrorLeidas] = useState('');
 
   const userId = currentUser?.id ?? currentUser?.idUsuario ?? null;
   const autenticado = Boolean(currentUser && obtenerToken());
@@ -319,6 +340,7 @@ export default function NotificacionesBell({
       return {
         items: filtradas,
         totalNoLeidas: totalSeguro,
+        totalLeidas: Number(res?.totalLeidas || 0),
       };
     },
     [currentUser]
@@ -332,10 +354,11 @@ export default function NotificacionesBell({
 
       try {
         const res = filtrarRespuesta(
-          await obtenerNotificaciones({ limite: 30, offset: 0 })
+          await obtenerNotificaciones({ limite: 30, offset: 0, estado: 'no_leidas' })
         );
         setItems(res.items);
         setTotalNoLeidas(res.totalNoLeidas);
+        setTotalLeidas(res.totalLeidas);
         setError('');
         evaluarAlertaPendiente(res);
       } catch (err) {
@@ -372,11 +395,12 @@ export default function NotificacionesBell({
 
       try {
         const res = filtrarRespuesta(
-          await obtenerNotificaciones({ limite: 30, offset: 0 })
+          await obtenerNotificaciones({ limite: 30, offset: 0, estado: 'no_leidas' })
         );
         if (!activo) return;
         setItems(res.items);
         setTotalNoLeidas(res.totalNoLeidas);
+        setTotalLeidas(res.totalLeidas);
         setError('');
         evaluarAlertaPendiente(res);
       } catch {
@@ -437,18 +461,35 @@ export default function NotificacionesBell({
     const nextOpen = !open;
     if (nextOpen) {
       setAlertaPendiente(null);
+      setVista('nuevas');
       cargarNotificaciones({ silencioso: items.length > 0 });
     }
     setOpen(nextOpen);
   };
 
+  // Historial de mensajes leídos (se vacía automáticamente al iniciar cada mes)
+  const abrirLeidas = async () => {
+    setVista('leidas');
+    setCargandoLeidas(true);
+    setErrorLeidas('');
+    try {
+      const res = filtrarRespuesta(
+        await obtenerNotificaciones({ limite: LIMITE_LEIDAS, offset: 0, estado: 'leidas' })
+      );
+      setItemsLeidos(res.items);
+      setTotalLeidas(res.totalLeidas);
+    } catch {
+      setErrorLeidas('No se pudieron cargar los mensajes leídos.');
+    } finally {
+      setCargandoLeidas(false);
+    }
+  };
+
   const handleClickNotificacion = async (notif) => {
     if (!notif.leida) {
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === notif.id ? { ...item, leida: true } : item
-        )
-      );
+      // Al leerla pasa al historial de mensajes leídos
+      setItems((prev) => prev.filter((item) => item.id !== notif.id));
+      setTotalLeidas((prev) => prev + 1);
       setTotalNoLeidas((prev) => {
         const next = Math.max(0, prev - 1);
         ultimoTotalRef.current = next;
@@ -473,7 +514,8 @@ export default function NotificacionesBell({
     if (marcandoTodas || totalNoLeidas === 0) return;
 
     setMarcandoTodas(true);
-    setItems((prev) => prev.map((item) => ({ ...item, leida: true })));
+    setTotalLeidas((prev) => prev + items.length);
+    setItems([]);
     setTotalNoLeidas(0);
     ultimoTotalRef.current = 0;
 
@@ -487,6 +529,10 @@ export default function NotificacionesBell({
   };
 
   const badgeText = totalNoLeidas > 99 ? '99+' : String(totalNoLeidas);
+  const enLeidas = vista === 'leidas';
+  const listaVista = enLeidas ? itemsLeidos : items;
+  const cargandoVista = enLeidas ? cargandoLeidas : cargando;
+  const errorVista = enLeidas ? errorLeidas : error;
 
   return (
     <>
@@ -580,37 +626,68 @@ export default function NotificacionesBell({
               <div className="ru-notif-header">
                 <div className="ru-notif-header-title">
                   <span className="ru-notif-header-icon" aria-hidden="true">
-                    <Bell size={20} />
+                    {enLeidas ? <History size={20} /> : <Bell size={20} />}
                   </span>
                   <div className="ru-notif-header-copy">
                     <div className="ru-notif-header-line">
-                      <h3>Centro de Notificaciones</h3>
-                      {totalNoLeidas > 0 && (
+                      <h3>{enLeidas ? 'Mensajes leídos' : 'Centro de Notificaciones'}</h3>
+                      {!enLeidas && totalNoLeidas > 0 && (
                         <span className="ru-notif-header-badge">
                           {totalNoLeidas} nueva{totalNoLeidas === 1 ? '' : 's'}
                         </span>
                       )}
                     </div>
                     <p className="ru-notif-header-subtitle">
-                      {obtenerSubtituloNotificaciones(currentUser)}
+                      {enLeidas
+                        ? 'Se eliminan automáticamente al iniciar cada mes'
+                        : obtenerSubtituloNotificaciones(currentUser)}
                     </p>
                   </div>
                 </div>
 
                 <div className="ru-notif-header-actions">
-                  {totalNoLeidas > 0 && (
+                  {enLeidas ? (
                     <button
                       type="button"
                       className="ru-notif-mark-all"
-                      onClick={handleMarcarTodas}
-                      disabled={marcandoTodas}
-                      title="Marcar todas como leídas"
+                      onClick={() => setVista('nuevas')}
+                      title="Volver a las notificaciones nuevas"
                     >
-                      <CheckCheck size={15} />
-                      <span>
-                        {marcandoTodas ? 'Marcando...' : 'Marcar todas'}
-                      </span>
+                      <ArrowLeft size={15} />
+                      <span>Volver</span>
                     </button>
+                  ) : (
+                    <>
+                      {totalNoLeidas > 0 && (
+                        <button
+                          type="button"
+                          className="ru-notif-mark-all"
+                          onClick={handleMarcarTodas}
+                          disabled={marcandoTodas}
+                          title="Marcar todas como leídas"
+                        >
+                          <CheckCheck size={15} />
+                          <span>
+                            {marcandoTodas ? 'Marcando...' : 'Marcar todas'}
+                          </span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        className="ru-notif-mark-all ru-notif-read-btn"
+                        onClick={abrirLeidas}
+                        title="Ver los mensajes que ya leíste este mes"
+                      >
+                        <History size={15} />
+                        <span>Mensajes leídos</span>
+                        {totalLeidas > 0 && (
+                          <span className="ru-notif-read-count">
+                            {totalLeidas > 99 ? '99+' : totalLeidas}
+                          </span>
+                        )}
+                      </button>
+                    </>
                   )}
 
                   <button
@@ -625,25 +702,29 @@ export default function NotificacionesBell({
               </div>
 
               <div className="ru-notif-body">
-                {cargando ? (
+                {cargandoVista ? (
                   <div className="ru-notif-empty" role="status">
-                    Cargando notificaciones...
+                    {enLeidas ? 'Cargando mensajes leídos...' : 'Cargando notificaciones...'}
                   </div>
-                ) : error ? (
+                ) : errorVista ? (
                   <div className="ru-notif-empty ru-notif-error" role="alert">
-                    {error}
+                    {errorVista}
                   </div>
-                ) : items.length === 0 ? (
+                ) : listaVista.length === 0 ? (
                   <div className="ru-notif-empty">
                     <Inbox size={34} />
-                    <strong>Sin notificaciones por ahora</strong>
+                    <strong>
+                      {enLeidas ? 'No hay mensajes leídos este mes' : 'No tienes notificaciones nuevas'}
+                    </strong>
                     <span>
-                      Cuando ocurran novedades relevantes aparecerán aquí.
+                      {enLeidas
+                        ? 'Los mensajes que marques como leídos aparecerán aquí hasta fin de mes.'
+                        : 'Cuando ocurran novedades relevantes aparecerán aquí.'}
                     </span>
                   </div>
                 ) : (
                   <ul className="ru-notif-list">
-                    {items.map((notif) => {
+                    {listaVista.map((notif) => {
                       const meta = TIPO_META[normalizarTexto(notif.tipo)] || {
                         label: 'Aviso',
                         icon: Bell,
@@ -675,6 +756,12 @@ export default function NotificacionesBell({
                               <span className="ru-notif-message">
                                 {notif.mensaje}
                               </span>
+
+                              {enLeidas && notif.fechaLectura && (
+                                <span className="ru-notif-read-at">
+                                  <CheckCheck size={12} /> Leída {formatearTiempoRelativo(notif.fechaLectura).toLowerCase()}
+                                </span>
+                              )}
                             </span>
 
                             {!notif.leida && (
@@ -693,11 +780,11 @@ export default function NotificacionesBell({
 
               <div className="ru-notif-footer">
                 <span className="ru-notif-footer-summary">
-                  {items.length === 0
-                    ? 'Estás al día'
+                  {enLeidas
+                    ? `${totalLeidas} mensaje${totalLeidas === 1 ? '' : 's'} leído${totalLeidas === 1 ? '' : 's'} este mes`
                     : totalNoLeidas > 0
-                      ? `${totalNoLeidas} sin leer de ${items.length} mostradas`
-                      : `${items.length} notificación${items.length === 1 ? '' : 'es'} revisada${items.length === 1 ? '' : 's'}`}
+                      ? `${totalNoLeidas} sin leer`
+                      : 'Estás al día'}
                 </span>
 
                 <button

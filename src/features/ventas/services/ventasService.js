@@ -150,7 +150,7 @@ const mapearItemsPayload = (items = []) =>
   }));
 
 /**
- * Registrar una nueva venta en el backend desde el módulo administrativo.
+ * Registrar una venta de tienda física (ya pagada en Efectivo): se crea en estado Completada.
  */
 export async function crearVenta(datos) {
   const payload = {
@@ -166,7 +166,7 @@ export async function crearVenta(datos) {
     idMetodoPago: datos.idMetodoPago || (datos.metodoPago?.id ? datos.metodoPago.id : undefined),
     metodoPago: typeof datos.metodoPago === 'string' ? datos.metodoPago : datos.metodoPago?.nombre || 'Efectivo',
     ...(datos.idEstadoComp ? { idEstadoComp: Number(datos.idEstadoComp) } : {}),
-    estadoVenta: 'Pendiente',
+    estadoVenta: 'Completada',
     ...(datos.observaciones !== undefined && String(datos.observaciones || '').trim()
       ? { observaciones: String(datos.observaciones).trim() }
       : {}),
@@ -181,17 +181,13 @@ export async function crearVenta(datos) {
 }
 
 /**
- * Actualizar una venta en estado Pendiente creada en el panel administrativo
- * (método de pago, observaciones y/o ítems/cantidades con ajuste atómico de stock).
+ * Editar una venta en Procesando: solo notas (observaciones) y fecha de entrega.
+ * La venta ya está pagada, así que productos, cantidades y método no se modifican.
  */
 export async function actualizarVenta(id, datos) {
   const payload = {
-    ...(datos.idMetodoPago ? { idMetodoPago: Number(datos.idMetodoPago) } : {}),
-    ...(datos.metodoPago ? { metodoPago: datos.metodoPago } : {}),
     ...(datos.observaciones !== undefined ? { observaciones: String(datos.observaciones || '').trim() } : {}),
-    ...(Array.isArray(datos.items) && datos.items.length > 0
-      ? { items: mapearItemsPayload(datos.items) }
-      : {}),
+    ...(datos.fechaEntrega !== undefined ? { fechaEntrega: datos.fechaEntrega || null } : {}),
   };
 
   return solicitar(`/${encodeURIComponent(id)}`, {

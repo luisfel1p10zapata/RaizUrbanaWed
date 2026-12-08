@@ -14,6 +14,10 @@ from app.modules.notificaciones.schemas import (
 )
 
 
+# Filtros válidos del listado según el estado de lectura
+ESTADOS_LECTURA = {"todas", "no_leidas", "leidas"}
+
+
 def _normalizar_texto(valor: str | None) -> str:
     texto = str(valor or "").strip().lower()
     if not texto:
@@ -49,7 +53,8 @@ def notificacion_permitida_para_usuario(
 
     msg_norm = _normalizar_texto(mensaje)
 
-    if tipo_norm == "pago_pendiente":
+    # Ventas nuevas pagadas y alertas de ventas pagadas sin stock (pago_pendiente queda por historial)
+    if tipo_norm in {"venta_nueva", "venta_sin_stock", "pago_pendiente"}:
         return "ventas" in permisos_norm
 
     if tipo_norm == "asignacion_produccion":
@@ -98,17 +103,23 @@ class NotificacionService:
         offset: int = 0,
         rol: str | None = None,
         permisos: Iterable[str] | None = None,
+        estado: str = "todas",
     ) -> NotificacionesListadoResponse:
         if id_usuario <= 0:
             raise ValueError("El identificador de usuario no es válido.")
 
+        estado_norm = str(estado or "todas").strip().lower()
+        if estado_norm not in ESTADOS_LECTURA:
+            raise ValueError("El estado debe ser 'todas', 'no_leidas' o 'leidas'.")
+
         limite_seguro = max(1, min(int(limite), 100))
         offset_seguro = max(0, int(offset))
 
-        registros, total_no_leidas = self.repositorio.listar_por_usuario(
+        registros, total_no_leidas, total_leidas = self.repositorio.listar_por_usuario(
             id_usuario=id_usuario,
             limite=limite_seguro,
             offset=offset_seguro,
+            estado=estado_norm,
         )
 
         if rol is not None or permisos is not None:
@@ -122,10 +133,11 @@ class NotificacionService:
                     permisos=permisos,
                 )
             ]
-            if len(filtrados) != len(registros):
+            if len(filtrados) != len(registros) and estado_norm == "todas":
                 total_no_leidas = sum(
                     1 for registro in filtrados if not registro.get("leida")
                 )
+                total_leidas = sum(1 for registro in filtrados if registro.get("leida"))
             registros = filtrados
 
         items = [
@@ -135,6 +147,7 @@ class NotificacionService:
         return NotificacionesListadoResponse(
             items=items,
             total_no_leidas=total_no_leidas,
+            total_leidas=total_leidas,
         )
 
     def marcar_como_leida(

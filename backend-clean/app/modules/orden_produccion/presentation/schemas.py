@@ -8,7 +8,8 @@ class DetalleOrdenProduccionRequest(BaseModel):
 
 
 class RegistrarOrdenProduccionRequest(BaseModel):
-    id_usuario: int = Field(gt=0)
+    id_empleado: int | None = Field(default=None, gt=0)
+    id_usuario: int | None = Field(default=None, gt=0)
     fecha_estimada: date
     fecha_inicio: date
     observaciones: str | None = Field(default=None, max_length=255)
@@ -17,6 +18,9 @@ class RegistrarOrdenProduccionRequest(BaseModel):
 
     @model_validator(mode="after")
     def validar_detalles_unicos(self):
+        if self.id_empleado is None and self.id_usuario is None:
+            raise ValueError("Debe seleccionar un empleado responsable.")
+
         ids = [detalle.id_producto_vari for detalle in self.detalles]
 
         if len(ids) != len(set(ids)):
@@ -33,7 +37,8 @@ class RegistrarOrdenProduccionRequest(BaseModel):
 
 
 class ActualizarOrdenProduccionRequest(BaseModel):
-    id_usuario: int = Field(gt=0)
+    id_empleado: int | None = Field(default=None, gt=0)
+    id_usuario: int | None = Field(default=None, gt=0)
     fecha_estimada: date
     fecha_inicio: date
     observaciones: str | None = Field(default=None, max_length=255)
@@ -41,6 +46,9 @@ class ActualizarOrdenProduccionRequest(BaseModel):
 
     @model_validator(mode="after")
     def validar_detalles_unicos(self):
+        if self.id_empleado is None and self.id_usuario is None:
+            raise ValueError("Debe seleccionar un empleado responsable.")
+
         ids = [detalle.id_producto_vari for detalle in self.detalles]
 
         if len(ids) != len(set(ids)):

@@ -36,7 +36,8 @@ NOTA_MARGEN_BRUTO = (
 )
 
 MARGEN_BAJO_UMBRAL_PCT = 25.0
-DIAS_PAGO_PENDIENTE_ALERTA = 3
+# Días en Procesando (pagado y sin entregar) a partir de los cuales se alerta
+DIAS_PEDIDO_POR_ENTREGAR_ALERTA = 3
 DIAS_SIN_VENTAS_ROPA_ALERTA = 60
 STOCK_BAJO_VARIANTE_UMBRAL = 5
 
@@ -333,17 +334,18 @@ class DashboardRepository:
                 )
 
         if puede_ventas:
-            filas_pend = alertas_raw.get("pagos_pendientes") or []
+            # Una venta solo existe si está pagada: lo que queda pendiente es entregar
+            filas_pend = alertas_raw.get("pedidos_por_entregar") or []
             if filas_pend:
                 monto_pend = round(sum(float(r.get("total") or 0.0) for r in filas_pend), 2)
                 alertas.append(
                     {
-                        "id": "pagos_pendientes_vencidos",
+                        "id": "pedidos_por_entregar",
                         "prioridad": "urgente" if int(filas_pend[0]["dias"]) >= 7 else "atencion",
                         "categoria": "Ventas",
-                        "titulo": f"{len(filas_pend)} pago(s) pendiente(s) con más de {DIAS_PAGO_PENDIENTE_ALERTA} días",
-                        "descripcion": f"Total pendiente por confirmar: {_formato_cop(monto_pend)} (el más antiguo lleva {filas_pend[0]['dias']} días).",
-                        "accion_sugerida": "Confirmar los pagos en Ventas, revisar Mercado Pago o cancelar pedidos vencidos para liberar inventario.",
+                        "titulo": f"{len(filas_pend)} pedido(s) pagado(s) sin entregar hace más de {DIAS_PEDIDO_POR_ENTREGAR_ALERTA} días",
+                        "descripcion": f"Valor ya cobrado por entregar: {_formato_cop(monto_pend)} (el más antiguo lleva {filas_pend[0]['dias']} días).",
+                        "accion_sugerida": "Coordinar la entrega y marcar las ventas como Completadas en Ventas.",
                         "cantidad": len(filas_pend),
                         "valor_impacto": monto_pend,
                         "columnas": [
@@ -351,7 +353,7 @@ class DashboardRepository:
                             {"key": "cliente", "label": "Cliente", "tipo": "texto"},
                             {"key": "metodo", "label": "Método de pago", "tipo": "texto"},
                             {"key": "fecha", "label": "Fecha", "tipo": "fecha"},
-                            {"key": "dias", "label": "Días pendiente", "tipo": "numero"},
+                            {"key": "dias", "label": "Días sin entregar", "tipo": "numero"},
                             {"key": "total", "label": "Monto (COP)", "tipo": "moneda"},
                         ],
                         "filas": filas_pend,
@@ -694,6 +696,6 @@ class DashboardRepository:
             "alertas": alertas,
             "detalles_kpi": {
                 "pedidos_completados": actual.get("detalle_pedidos") or [],
-                "por_cobrar": actual.get("detalle_pendientes") or [],
+                "por_entregar": actual.get("detalle_por_entregar") or actual.get("detalle_pendientes") or [],
             },
         }

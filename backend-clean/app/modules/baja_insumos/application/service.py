@@ -28,13 +28,13 @@ class BajaInsumoService:
     def registrar(
         self,
         datos: BajaInsumoCreate,
-        id_usuario: int,
+        id_empleado: int,
     ) -> dict[str, Any]:
-        """Registra una baja para el usuario autenticado."""
+        """Registra una baja para el empleado autenticado."""
 
         return self.repositorio.registrar(
             id_insumo=datos.id_insumo,
-            id_usuario=id_usuario,
+            id_empleado=id_empleado,
             cantidad=datos.cantidad,
             motivo=datos.motivo,
         )
