@@ -161,12 +161,16 @@ def registrar_cliente(datos: RegisterSchema):
         ) from error
 
     except psycopg.Error as error:
+        mensaje_pg = (
+            getattr(getattr(error, "diag", None), "message_primary", None)
+            or str(error).split("\n")[0].replace("ERROR:", "").strip()
+        )
         if error.sqlstate == "23505":
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=(
-                    "No fue posible completar el registro: "
-                    "el correo o documento ya está registrado."
+                    mensaje_pg
+                    or "No fue posible completar el registro: el correo o documento ya está registrado."
                 ),
             ) from error
 
@@ -178,8 +182,8 @@ def registrar_cliente(datos: RegisterSchema):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=(
-                    "Algunos datos del registro no son válidos. "
-                    "Revísalos e inténtalo nuevamente."
+                    mensaje_pg
+                    or "Algunos datos del registro no son válidos. Revísalos e inténtalo nuevamente."
                 ),
             ) from error
 

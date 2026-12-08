@@ -13,9 +13,15 @@ from app.modules.accesos.presentation.router import (
     router as auth_router,
 )
 
-# Roles y usuarios
+# Roles, empleados, clientes y usuarios
 from app.modules.roles.presentation.roles_router import (
     router as roles_router,
+)
+from app.modules.empleados.router import (
+    router as empleados_router,
+)
+from app.modules.clientes.router import (
+    router as clientes_router,
 )
 from app.modules.usuarios.presentation.usuarios_router import (
     router as usuarios_router,
@@ -188,7 +194,9 @@ app.include_router(auth_router, prefix="/api")
 # Este router ya incluye su propio prefijo /api/roles.
 app.include_router(roles_router)
 
-# Usuarios
+# Empleados, clientes y usuarios (activación legacy)
+app.include_router(empleados_router, prefix="/api")
+app.include_router(clientes_router, prefix="/api")
 app.include_router(usuarios_router, prefix="/api")
 
 # Ventas y devoluciones

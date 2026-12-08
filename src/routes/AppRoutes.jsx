@@ -42,7 +42,8 @@ import BajasInsumos from '../features/control-de-existencias/components/BajasIns
 import Produccion from '../features/produccion/components/Produccion';
 
 // Administración
-import Usuarios from '../features/usuarios/components/Usuarios';
+import Empleados from '../features/empleados/components/Empleados';
+import Clientes from '../features/clientes/components/Clientes';
 import Roles from '../features/config/components/Roles';
 
 // Cuenta y autenticación
@@ -349,18 +350,40 @@ const AppRoutes = () => {
             </Route>
 
 
-            {/* Usuarios */}
+            {/* Empleados */}
 
             <Route
               element={
-                <RutaProtegida permiso="Usuarios" />
+                <RutaProtegida permiso="Empleados" />
               }
             >
               <Route
-                path="/administracion/usuarios"
-                element={<Usuarios />}
+                path="/administracion/empleados"
+                element={<Empleados />}
               />
             </Route>
+
+
+            {/* Clientes */}
+
+            <Route
+              element={
+                <RutaProtegida permiso="Clientes" />
+              }
+            >
+              <Route
+                path="/administracion/clientes"
+                element={<Clientes />}
+              />
+            </Route>
+
+
+            {/* Compatibilidad con ruta anterior /administracion/usuarios */}
+
+            <Route
+              path="/administracion/usuarios"
+              element={<Navigate to="/administracion/empleados" replace />}
+            />
 
 
             {/* Roles */}

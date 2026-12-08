@@ -48,6 +48,7 @@ class AccesoRepository:
             WHERE u.id_usuario = %s
               AND u.estado = 'Activo'
               AND r.estado = TRUE
+              AND p.estado = TRUE
             ORDER BY p.nombre
             """,
             (usuario_id,),
