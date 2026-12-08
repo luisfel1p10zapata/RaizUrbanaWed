@@ -26,8 +26,13 @@ ESTADOS_COMPRA_EGRESO: tuple[str, ...] = ("registrada",)
 ESTADOS_COMPRA_EGRESO_LABELS: tuple[str, ...] = ("Registrada",)
 
 NOTA_GANANCIA_BRUTA = (
-    "Ventas menos el costo de los productos vendidos (compras de ropa e insumos "
-    "de accesorios). No incluye sueldos, servicios ni otros gastos operativos."
+    "Lo que queda de cada venta después de restar lo que costó comprar o fabricar "
+    "el producto. No incluye sueldos ni servicios."
+)
+
+NOTA_MARGEN_BRUTO = (
+    "Porcentaje de ganancia que deja cada venta después de restar lo que costó "
+    "el producto. No incluye sueldos ni servicios."
 )
 
 MARGEN_BAJO_UMBRAL_PCT = 25.0
@@ -61,7 +66,7 @@ def _formato_cop(valor: float | int | None) -> str:
 def _formato_pct(valor: float | None) -> str:
     if valor is None:
         return "Dato no disponible"
-    return f"{float(valor):.1f} %"
+    return f"{float(valor):.1f}".replace(".", ",") + " %"
 
 
 def _calcular_variacion(
@@ -78,22 +83,24 @@ def _calcular_variacion(
     if es_puntos_porcentuales:
         diff = round(float(actual) - float(anterior), 1)
         if abs(diff) < 0.05:
-            return 0.0, "0.0 pp vs. periodo anterior", "neutral"
+            return 0.0, "0,0 puntos vs. periodo anterior", "neutral"
         signo = "+" if diff > 0 else ""
-        return diff, f"{signo}{diff:.1f} pp vs. periodo anterior", ("up" if diff > 0 else "down")
+        diff_txt = f"{signo}{diff:.1f}".replace(".", ",")
+        return diff, f"{diff_txt} puntos vs. periodo anterior", ("up" if diff > 0 else "down")
 
     ant = float(anterior)
     act = float(actual)
     if ant == 0:
         if act == 0:
-            return 0.0, "0.0 % vs. periodo anterior", "neutral"
-        return 100.0, "+100.0 % vs. periodo anterior", "up"
+            return 0.0, "0,0 % vs. periodo anterior", "neutral"
+        return 100.0, "+100,0 % vs. periodo anterior", "up"
 
     pct = round(((act - ant) / abs(ant)) * 100.0, 1)
     if abs(pct) < 0.05:
-        return 0.0, "0.0 % vs. periodo anterior", "neutral"
+        return 0.0, "0,0 % vs. periodo anterior", "neutral"
     signo = "+" if pct > 0 else ""
-    return pct, f"{signo}{pct:.1f} % vs. periodo anterior", ("up" if pct > 0 else "down")
+    pct_txt = f"{signo}{pct:.1f}".replace(".", ",")
+    return pct, f"{pct_txt} % vs. periodo anterior", ("up" if pct > 0 else "down")
 
 
 def _normalizar_canal(origen: str | None) -> str:
@@ -139,17 +146,17 @@ class DashboardRepository:
                         "id": "insumos_bajo_minimo",
                         "prioridad": "urgente" if hay_agotados or len(filas_ins) >= 3 else "atencion",
                         "categoria": "Insumos",
-                        "titulo": f"{len(filas_ins)} insumo(s) bajo el stock mínimo",
-                        "descripcion": f"Insumo más crítico: {filas_ins[0]['insumo']} (stock: {filas_ins[0]['stock']} / mín.: {filas_ins[0]['minimo']} · {filas_ins[0]['capacidad']}).",
-                        "accion_sugerida": "Generar orden de compra de insumos prioritarios para no frenar producción.",
+                        "titulo": f"{len(filas_ins)} insumo(s) por debajo del mínimo",
+                        "descripcion": f"Insumo más crítico: {filas_ins[0]['insumo']} (disponible: {filas_ins[0]['stock']} / mínimo: {filas_ins[0]['minimo']} · {filas_ins[0]['capacidad']}).",
+                        "accion_sugerida": "Hacer compra de insumos prioritarios para no detener la producción.",
                         "cantidad": len(filas_ins),
                         "valor_impacto": round(sum(f["costo_reposicion"] for f in filas_ins), 2),
                         "columnas": [
                             {"key": "insumo", "label": "Insumo", "tipo": "texto"},
-                            {"key": "stock", "label": "Stock actual", "tipo": "numero"},
-                            {"key": "minimo", "label": "Stock mínimo", "tipo": "numero"},
-                            {"key": "capacidad", "label": "Fabricación restante", "tipo": "texto"},
-                            {"key": "costo_reposicion", "label": "Reposición mín. (COP)", "tipo": "moneda"},
+                            {"key": "stock", "label": "Disponible", "tipo": "numero"},
+                            {"key": "minimo", "label": "Mínimo", "tipo": "numero"},
+                            {"key": "capacidad", "label": "Unidades que se pueden fabricar", "tipo": "texto"},
+                            {"key": "costo_reposicion", "label": "Costo estimado para reponer (COP)", "tipo": "moneda"},
                         ],
                         "filas": filas_ins,
                     }
@@ -163,17 +170,17 @@ class DashboardRepository:
                         "id": "variante_alta_venta_poco_stock",
                         "prioridad": "urgente" if hay_cero else "atencion",
                         "categoria": "Inventario",
-                        "titulo": f"{len(filas_alta_rot)} variante(s) con alta demanda y stock bajo",
+                        "titulo": f"{len(filas_alta_rot)} producto(s) con mucha venta y pocas unidades",
                         "descripcion": f"Mayor riesgo: {filas_alta_rot[0]['producto']} ({filas_alta_rot[0]['variante']}) vendió {filas_alta_rot[0]['vendidas_60d']} uds en 60 días y solo quedan {filas_alta_rot[0]['stock']}.",
-                        "accion_sugerida": "Reponer compra (ropa) o programar orden de producción (accesorios) de inmediato.",
+                        "accion_sugerida": "Comprar más inventario (ropa) o programar producción (accesorios) pronto.",
                         "cantidad": len(filas_alta_rot),
                         "valor_impacto": None,
                         "columnas": [
                             {"key": "producto", "label": "Producto", "tipo": "texto"},
                             {"key": "variante", "label": "Color / Talla", "tipo": "texto"},
-                            {"key": "linea", "label": "Línea", "tipo": "badge"},
+                            {"key": "linea", "label": "Tipo de producto", "tipo": "badge"},
                             {"key": "vendidas_60d", "label": "Vendidas (60 d)", "tipo": "numero"},
-                            {"key": "stock", "label": "Stock actual", "tipo": "numero"},
+                            {"key": "stock", "label": "Disponible", "tipo": "numero"},
                         ],
                         "filas": filas_alta_rot,
                     }
@@ -182,24 +189,45 @@ class DashboardRepository:
             filas_sin_venta = alertas_raw.get("ropa_sin_ventas_60d") or []
             if filas_sin_venta:
                 valor_inmov = round(sum(float(f.get("valor_inmovilizado") or 0.0) for f in filas_sin_venta), 2)
+                uds_sin_venta = sum(int(f.get("stock") or 0) for f in filas_sin_venta)
+                cols_sin_venta = [
+                    {"key": "producto", "label": "Producto", "tipo": "texto"},
+                    {"key": "variante", "label": "Color / Talla", "tipo": "texto"},
+                    {"key": "stock", "label": "Disponible", "tipo": "numero"},
+                ]
+                if puede_ver_rentabilidad:
+                    cols_sin_venta.extend(
+                        [
+                            {"key": "valor_inmovilizado", "label": "Dinero en mercancía sin vender (COP)", "tipo": "moneda"},
+                            {"key": "base_valor", "label": "Calculado con", "tipo": "badge"},
+                        ]
+                    )
+                    filas_out = filas_sin_venta
+                else:
+                    filas_out = [
+                        {"producto": f.get("producto"), "variante": f.get("variante"), "stock": f.get("stock")}
+                        for f in filas_sin_venta
+                    ]
                 alertas.append(
                     {
                         "id": "ropa_sin_ventas_60d",
                         "prioridad": "atencion",
                         "categoria": "Ropa",
-                        "titulo": f"{len(filas_sin_venta)} referencia(s) de ropa sin ventas en 60 días",
-                        "descripcion": f"Capital inmovilizado: {_formato_cop(valor_inmov)} en inventario sin rotación reciente.",
-                        "accion_sugerida": "Lanzar promoción dirigida, combo o liquidación para liberar liquidez.",
+                        "titulo": f"{len(filas_sin_venta)} prenda(s) de ropa sin ventas en 60 días",
+                        "descripcion": (
+                            f"Dinero en mercancía sin vender: {_formato_cop(valor_inmov)} en prendas sin salida reciente."
+                            if puede_ver_rentabilidad
+                            else f"Hay {uds_sin_venta} unidad(es) disponibles sin salida reciente."
+                        ),
+                        "accion_sugerida": (
+                            "Lanzar promoción, combo o descuento para recuperar ese dinero."
+                            if puede_ver_rentabilidad
+                            else "Revisar exhibición o proponer promoción para mover estas prendas."
+                        ),
                         "cantidad": len(filas_sin_venta),
-                        "valor_impacto": valor_inmov,
-                        "columnas": [
-                            {"key": "producto", "label": "Producto", "tipo": "texto"},
-                            {"key": "variante", "label": "Color / Talla", "tipo": "texto"},
-                            {"key": "stock", "label": "Stock", "tipo": "numero"},
-                            {"key": "valor_inmovilizado", "label": "Valor inmovilizado (COP)", "tipo": "moneda"},
-                            {"key": "base_valor", "label": "Base de cálculo", "tipo": "badge"},
-                        ],
-                        "filas": filas_sin_venta,
+                        "valor_impacto": valor_inmov if puede_ver_rentabilidad else None,
+                        "columnas": cols_sin_venta,
+                        "filas": filas_out,
                     }
                 )
 
@@ -211,7 +239,7 @@ class DashboardRepository:
                         "prioridad": "atencion",
                         "categoria": "Catálogo",
                         "titulo": f"{len(sin_foto)} producto(s) activo(s) sin fotografía",
-                        "descripcion": "Los productos sin imagen reducen la conversión en el catálogo online.",
+                        "descripcion": "Los productos sin imagen reducen las ventas en la tienda online.",
                         "accion_sugerida": "Cargar al menos una foto en el módulo de Productos.",
                         "cantidad": len(sin_foto),
                         "valor_impacto": None,
@@ -232,17 +260,17 @@ class DashboardRepository:
                     {
                         "id": "accesorio_margen_bajo",
                         "prioridad": "urgente" if float(filas_margen_bajo[0]["margen_pct"]) < 15 else "atencion",
-                        "categoria": "Rentabilidad",
+                        "categoria": "Ganancia",
                         "titulo": f"{len(filas_margen_bajo)} accesorio(s) con margen bruto menor al {MARGEN_BAJO_UMBRAL_PCT:.0f} %",
                         "descripcion": f"Menor margen: {filas_margen_bajo[0]['producto']} ({float(filas_margen_bajo[0]['margen_pct']):.1f} %).",
-                        "accion_sugerida": "Revisar precio de venta o renegociar costos de insumos de la ficha técnica.",
+                        "accion_sugerida": "Revisar precio de venta o el costo de los insumos usados para fabricarlo.",
                         "cantidad": len(filas_margen_bajo),
                         "valor_impacto": None,
                         "columnas": [
                             {"key": "producto", "label": "Accesorio", "tipo": "texto"},
                             {"key": "variante", "label": "Variante", "tipo": "texto"},
-                            {"key": "costo_real", "label": "Costo real (COP)", "tipo": "moneda"},
-                            {"key": "precio_venta", "label": "Precio venta (COP)", "tipo": "moneda"},
+                            {"key": "costo_real", "label": "Costo de insumos (COP)", "tipo": "moneda"},
+                            {"key": "precio_venta", "label": "Precio de venta (COP)", "tipo": "moneda"},
                             {"key": "margen_pct", "label": "Margen bruto %", "tipo": "porcentaje"},
                         ],
                         "filas": filas_margen_bajo,
@@ -256,22 +284,22 @@ class DashboardRepository:
                     {
                         "id": "ventas_sin_costo_registrado",
                         "prioridad": "atencion",
-                        "categoria": "Rentabilidad",
+                        "categoria": "Ganancia",
                         "titulo": f"Hay {_formato_cop(ingreso_sin_costo)} en ventas sin costo registrado",
                         "descripcion": (
-                            f"{len(detalle_sin_costo)} producto(s)/variante(s) vendido(s) en el periodo "
-                            "no tienen costo de compra o producción registrado, por lo que no entran en la ganancia bruta."
+                            f"{len(detalle_sin_costo)} producto(s) vendido(s) en el periodo "
+                            "no tienen costo registrado, por lo que no se incluyen en la ganancia bruta."
                         ),
                         "accion_sugerida": (
-                            "Registra la compra correspondiente (ropa) o los costos de orden de producción (accesorios) "
-                            "para completar la cobertura de rentabilidad."
+                            "Registra la compra (ropa) o los insumos usados en producción (accesorios) "
+                            "para calcular la ganancia completa."
                         ),
                         "cantidad": len(detalle_sin_costo),
                         "valor_impacto": ingreso_sin_costo,
                         "columnas": [
                             {"key": "producto", "label": "Producto", "tipo": "texto"},
                             {"key": "variante", "label": "Variante", "tipo": "badge"},
-                            {"key": "linea", "label": "Línea", "tipo": "texto"},
+                            {"key": "linea", "label": "Tipo de producto", "tipo": "texto"},
                             {"key": "unidades", "label": "Unidades", "tipo": "numero"},
                             {"key": "ventas_sin_costo", "label": "Ventas sin costo (COP)", "tipo": "moneda"},
                             {"key": "como_completar", "label": "Cómo completarlo", "tipo": "texto"},
@@ -290,7 +318,7 @@ class DashboardRepository:
                         "categoria": "Producción",
                         "titulo": f"{len(filas_ret)} orden(es) de producción retrasada(s)",
                         "descripcion": f"La orden {filas_ret[0]['codigo']} lleva {filas_ret[0]['dias_retraso']} día(s) de retraso (fecha estimada: {filas_ret[0]['fecha_estimada']}).",
-                        "accion_sugerida": "Dar seguimiento al responsable y actualizar fecha de cierre en Producción.",
+                        "accion_sugerida": "Dar seguimiento al responsable y actualizar la fecha en Producción.",
                         "cantidad": len(filas_ret),
                         "valor_impacto": None,
                         "columnas": [
@@ -314,14 +342,14 @@ class DashboardRepository:
                         "prioridad": "urgente" if int(filas_pend[0]["dias"]) >= 7 else "atencion",
                         "categoria": "Ventas",
                         "titulo": f"{len(filas_pend)} pago(s) pendiente(s) con más de {DIAS_PAGO_PENDIENTE_ALERTA} días",
-                        "descripcion": f"Total por cobrar rezagado: {_formato_cop(monto_pend)} (más antiguo: {filas_pend[0]['dias']} días).",
-                        "accion_sugerida": "Confirmar pagos en Ventas, verificar Mercado Pago o cancelar pedidos vencidos para liberar stock.",
+                        "descripcion": f"Total pendiente por confirmar: {_formato_cop(monto_pend)} (el más antiguo lleva {filas_pend[0]['dias']} días).",
+                        "accion_sugerida": "Confirmar los pagos en Ventas, revisar Mercado Pago o cancelar pedidos vencidos para liberar inventario.",
                         "cantidad": len(filas_pend),
                         "valor_impacto": monto_pend,
                         "columnas": [
                             {"key": "codigo", "label": "Código", "tipo": "texto"},
                             {"key": "cliente", "label": "Cliente", "tipo": "texto"},
-                            {"key": "metodo", "label": "Método", "tipo": "texto"},
+                            {"key": "metodo", "label": "Método de pago", "tipo": "texto"},
                             {"key": "fecha", "label": "Fecha", "tipo": "fecha"},
                             {"key": "dias", "label": "Días pendiente", "tipo": "numero"},
                             {"key": "total", "label": "Monto (COP)", "tipo": "moneda"},
@@ -333,6 +361,76 @@ class DashboardRepository:
         orden_prio = {"urgente": 0, "atencion": 1}
         alertas.sort(key=lambda a: (orden_prio.get(a["prioridad"], 2), -float(a.get("valor_impacto") or 0), -int(a.get("cantidad") or 0)))
         return alertas
+
+    @staticmethod
+    def _consultar_unidades_vendidas(
+        cursor,
+        *,
+        fecha_desde: date,
+        fecha_hasta: date,
+        linea: str,
+        categoria_id: int | None,
+        canal: str,
+    ) -> dict[str, int]:
+        """Calcula unidades vendidas netas (completadas menos devueltas) y productos distintos."""
+        cursor.execute(
+            """
+            WITH dev_det AS (
+                SELECT
+                    d.id_det_venta,
+                    COALESCE(SUM(d.cantidad), 0)::int AS cant_dev
+                FROM public.tb_devoluciones d
+                WHERE LOWER(BTRIM(COALESCE(d.estado, ''))) NOT IN ('cancelada', 'anulada', 'rechazada')
+                  AND UPPER(BTRIM(COALESCE(d.observaciones, ''))) NOT LIKE '[ANULADA]%%'
+                GROUP BY d.id_det_venta
+            ),
+            por_prod AS (
+                SELECT
+                    p.id_producto,
+                    GREATEST(0, SUM(COALESCE(dv.cantidad, 0))::int - SUM(COALESCE(dd.cant_dev, 0))::int) AS uds_netas,
+                    SUM(COALESCE(dd.cant_dev, 0))::int AS uds_dev
+                FROM public.tb_ventas v
+                JOIN public.tb_estado_comp ec ON ec.id_estado_comp = v.id_estado_comp
+                JOIN public.tb_det_ventas dv ON dv.id_ventas = v.id_venta
+                JOIN public.tb_producto_variante pv ON pv.id_producto_vari = dv.id_producto_vari
+                JOIN public.tb_productos p ON p.id_producto = pv.id_producto
+                LEFT JOIN dev_det dd ON dd.id_det_venta = dv.id_det_venta
+                WHERE v.fecha >= %s
+                  AND v.fecha <= %s
+                  AND LOWER(BTRIM(COALESCE(ec.nombre, ''))) = 'completada'
+                  AND (%s = 'todo' OR (CASE WHEN COALESCE(p.tipo_abastecimiento, 'reventa') = 'fabricado' THEN 'accesorios' ELSE 'ropa' END) = %s)
+                  AND (%s::int IS NULL OR p.id_categoria = %s::int)
+                  AND (
+                      %s = 'todos'
+                      OR (%s = 'web' AND LOWER(COALESCE(v.origen_creacion, 'panel_admin')) ~ '(web|carrito|checkout)')
+                      OR (%s = 'fisico' AND LOWER(COALESCE(v.origen_creacion, 'panel_admin')) !~ '(web|carrito|checkout)')
+                  )
+                GROUP BY p.id_producto
+            )
+            SELECT
+                COALESCE(SUM(uds_netas), 0)::int AS unidades_vendidas,
+                COALESCE(SUM(uds_dev), 0)::int AS unidades_devueltas,
+                COUNT(*) FILTER (WHERE uds_netas > 0)::int AS productos_distintos
+            FROM por_prod;
+            """,
+            (
+                fecha_desde,
+                fecha_hasta,
+                linea,
+                linea,
+                categoria_id,
+                categoria_id,
+                canal,
+                canal,
+                canal,
+            ),
+        )
+        res = cursor.fetchone() or {}
+        return {
+            "unidades_vendidas": int(res.get("unidades_vendidas") or 0),
+            "unidades_devueltas": int(res.get("unidades_devueltas") or 0),
+            "productos_distintos": int(res.get("productos_distintos") or 0),
+        }
 
     def obtener_resumen_ejecutivo(
         self,
@@ -373,6 +471,23 @@ class DashboardRepository:
                 row = cursor.fetchone()
                 raw = (row or {}).get("data") or {}
 
+                uds_actual_info = self._consultar_unidades_vendidas(
+                    cursor,
+                    fecha_desde=f_desde,
+                    fecha_hasta=f_hasta,
+                    linea=linea_norm,
+                    categoria_id=categoria_id,
+                    canal=canal_norm,
+                )
+                uds_anterior_info = self._consultar_unidades_vendidas(
+                    cursor,
+                    fecha_desde=prev_desde,
+                    fecha_hasta=prev_hasta,
+                    linea=linea_norm,
+                    categoria_id=categoria_id,
+                    canal=canal_norm,
+                )
+
         actual = raw.get("actual") or {}
         anterior = raw.get("anterior") or {}
         categorias = raw.get("categorias") or []
@@ -402,13 +517,13 @@ class DashboardRepository:
                 "variacion_label": lbl_ing,
                 "tendencia": tend_ing,
                 "disponible": True,
-                "tooltip": "Ventas Completadas y Pagadas menos montos reembolsados en devoluciones.",
+                "tooltip": "Dinero recibido por ventas completadas, descontando devoluciones.",
                 "subtexto": (
-                    f"Reembolsos descontados: {_formato_cop(actual.get('total_reembolsos', 0.0))}"
+                    f"Devoluciones descontadas: {_formato_cop(actual.get('total_reembolsos', 0.0))}"
                     if float(actual.get("total_reembolsos") or 0.0) > 0
-                    else "Completadas y pagadas"
+                    else "Ventas completadas"
                 ),
-                "detalle_clave": "pedidos_completados",
+                "detalle_clave": None,
             }
         )
 
@@ -417,7 +532,7 @@ class DashboardRepository:
             ing_cc = float(actual.get("ingreso_con_costo") or 0.0)
             cob_pct = float(actual.get("cobertura_costo_pct") or 0.0)
             subtexto_cobertura = (
-                f"Calculado sobre {_formato_cop(ing_cc)} de ventas con costo registrado ({cob_pct:.1f} % del ingreso real)"
+                f"Calculado con {_formato_cop(ing_cc)} en ventas con costo registrado ({_formato_pct(cob_pct)} del total)"
                 if ing_real > 0
                 else "Sin ventas completadas en el periodo"
             )
@@ -437,7 +552,7 @@ class DashboardRepository:
                     "disponible": actual.get("ganancia_bruta") is not None,
                     "tooltip": NOTA_GANANCIA_BRUTA,
                     "subtexto": subtexto_cobertura,
-                    "detalle_clave": "rentabilidad_linea",
+                    "detalle_clave": None,
                 }
             )
 
@@ -458,9 +573,9 @@ class DashboardRepository:
                     "variacion_label": lbl_mar,
                     "tendencia": tend_mar,
                     "disponible": actual.get("margen_bruto_pct") is not None,
-                    "tooltip": NOTA_GANANCIA_BRUTA,
+                    "tooltip": NOTA_MARGEN_BRUTO,
                     "subtexto": subtexto_cobertura,
-                    "detalle_clave": "rentabilidad_linea",
+                    "detalle_clave": None,
                 }
             )
 
@@ -468,7 +583,7 @@ class DashboardRepository:
         kpis.append(
             {
                 "clave": "ticket_promedio",
-                "nombre": "Ticket promedio",
+                "nombre": "Valor promedio por pedido",
                 "valor": actual.get("ticket_promedio", 0.0),
                 "valor_formateado": _formato_cop(actual.get("ticket_promedio", 0.0)),
                 "unidad": "COP",
@@ -477,9 +592,9 @@ class DashboardRepository:
                 "variacion_label": lbl_tkt,
                 "tendencia": tend_tkt,
                 "disponible": True,
-                "tooltip": "Ingreso real dividido entre el número de pedidos completados.",
+                "tooltip": "Total de ventas dividido entre la cantidad de pedidos completados.",
                 "subtexto": "Por pedido completado",
-                "detalle_clave": "pedidos_completados",
+                "detalle_clave": None,
             }
         )
 
@@ -487,7 +602,7 @@ class DashboardRepository:
         kpis.append(
             {
                 "clave": "num_pedidos",
-                "nombre": "Número de pedidos",
+                "nombre": "Pedidos completados",
                 "valor": actual.get("num_pedidos", 0),
                 "valor_formateado": str(actual.get("num_pedidos", 0)),
                 "unidad": "pedidos",
@@ -496,28 +611,43 @@ class DashboardRepository:
                 "variacion_label": lbl_ped,
                 "tendencia": tend_ped,
                 "disponible": True,
-                "tooltip": "Cantidad de ventas en estado Completada dentro del periodo filtrado.",
-                "subtexto": "Pedidos completados",
-                "detalle_clave": "pedidos_completados",
+                "tooltip": "Cantidad de pedidos completados dentro del periodo seleccionado.",
+                "subtexto": "Pedidos entregados y pagados",
+                "detalle_clave": None,
             }
         )
 
-        var_cob, lbl_cob, tend_cob = _calcular_variacion(actual.get("por_cobrar"), anterior.get("por_cobrar"))
+        uds_actual = uds_actual_info["unidades_vendidas"]
+        uds_anterior = uds_anterior_info["unidades_vendidas"]
+        uds_dev = uds_actual_info["unidades_devueltas"]
+        prods_distintos = uds_actual_info["productos_distintos"]
+
+        var_uds, lbl_uds, tend_uds = _calcular_variacion(uds_actual, uds_anterior)
+        tooltip_uds = "Unidades vendidas en ventas completadas menos unidades devueltas en el periodo."
+        if uds_dev > 0:
+            tooltip_uds += f" ({uds_dev} unidad(es) devuelta(s) descontada(s))."
+        if prods_distintos == 0:
+            subtexto_uds = "Sin ventas en el periodo"
+        elif prods_distintos == 1:
+            subtexto_uds = "en 1 producto"
+        else:
+            subtexto_uds = f"en {prods_distintos} productos"
+
         kpis.append(
             {
-                "clave": "por_cobrar",
-                "nombre": "Por cobrar",
-                "valor": actual.get("por_cobrar", 0.0),
-                "valor_formateado": _formato_cop(actual.get("por_cobrar", 0.0)),
-                "unidad": "COP",
-                "valor_anterior": anterior.get("por_cobrar", 0.0),
-                "variacion_pct": var_cob,
-                "variacion_label": lbl_cob,
-                "tendencia": tend_cob,
+                "clave": "unidades_vendidas",
+                "nombre": "Unidades vendidas",
+                "valor": uds_actual,
+                "valor_formateado": f"{uds_actual:,}".replace(",", "."),
+                "unidad": "uds",
+                "valor_anterior": uds_anterior,
+                "variacion_pct": var_uds,
+                "variacion_label": lbl_uds,
+                "tendencia": tend_uds,
                 "disponible": True,
-                "tooltip": "Ventas en estado Pendiente de pago (no incluidas en Ingreso real).",
-                "subtexto": f"{actual.get('pedidos_pendientes', 0)} pedido(s) pendiente(s)",
-                "detalle_clave": "por_cobrar",
+                "tooltip": tooltip_uds,
+                "subtexto": subtexto_uds,
+                "detalle_clave": None,
             }
         )
 
@@ -536,8 +666,8 @@ class DashboardRepository:
 
         estados_txt = ", ".join(ESTADOS_COMPRA_EGRESO_LABELS)
         nota_compras = (
-            f"Egresos y costos de reventa cuentan compras en estado: {estados_txt} "
-            "(excluye Anulada)."
+            f"Los gastos en compras y costos de reventa solo cuentan compras en estado {estados_txt} "
+            "(no incluyen compras anuladas)."
         )
 
         return {

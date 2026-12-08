@@ -8,7 +8,7 @@ const fmtCop = (v) => {
 
 const fmtPct = (v) => {
   if (v === null || v === undefined || Number.isNaN(Number(v))) return "Sin dato";
-  return `${Number(v).toFixed(1)} %`;
+  return `${Number(v).toFixed(1).replace(".", ",")} %`;
 };
 
 const fmtNum = (v) => {
@@ -39,13 +39,10 @@ export default function DashboardModalDetalle({
   filas = [],
   onClose,
 }) {
-  const [sortCol, setSortCol] = useState(null);
-  const [sortDir, setSortDir] = useState("desc");
+  const [sortState, setSortState] = useState({ titulo: "", col: null, dir: "desc" });
 
-  useEffect(() => {
-    setSortCol(null);
-    setSortDir("desc");
-  }, [titulo, abierto]);
+  const sortCol = sortState.titulo === titulo ? sortState.col : null;
+  const sortDir = sortState.titulo === titulo ? sortState.dir : "desc";
 
   useEffect(() => {
     if (!abierto) return undefined;
@@ -80,10 +77,9 @@ export default function DashboardModalDetalle({
 
   const toggleSort = (key) => {
     if (sortCol === key) {
-      setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+      setSortState({ titulo, col: key, dir: sortDir === "asc" ? "desc" : "asc" });
     } else {
-      setSortCol(key);
-      setSortDir("desc");
+      setSortState({ titulo, col: key, dir: "desc" });
     }
   };
 

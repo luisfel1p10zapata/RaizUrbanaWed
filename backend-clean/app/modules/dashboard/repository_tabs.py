@@ -15,14 +15,18 @@ from app.modules.dashboard.repository import (
     DashboardRepository,
     ESTADOS_COMPRA_EGRESO_LABELS,
     NOTA_GANANCIA_BRUTA,
+    NOTA_MARGEN_BRUTO,
     _formato_cop,
     _formato_fecha_corta,
     _formato_pct,
     _hoy_colombia,
 )
 
-NOTA_MARGEN_ACCESORIOS = (
+NOTA_GANANCIA_ACCESORIOS = (
     f"{NOTA_GANANCIA_BRUTA} El costo de producción solo incluye insumos; no incluye mano de obra."
+)
+NOTA_MARGEN_ACCESORIOS = (
+    f"{NOTA_MARGEN_BRUTO} El costo de producción solo incluye insumos; no incluye mano de obra."
 )
 
 
@@ -38,8 +42,8 @@ def _resolver_fechas(fecha_desde: date | None, fecha_hasta: date | None) -> tupl
 def _nota_estados_compra() -> str:
     estados_txt = ", ".join(ESTADOS_COMPRA_EGRESO_LABELS)
     return (
-        f"Costos de reventa cuentan compras en estado: {estados_txt} "
-        "(excluye Anulada)."
+        f"Los costos de reventa solo cuentan compras en estado {estados_txt} "
+        "(no incluyen compras anuladas)."
     )
 
 
@@ -159,7 +163,7 @@ class DashboardTabsRepository:
                     "total_stock": 0,
                     "total_disponible": 0,
                     "sell_through_total_pct": 0.0,
-                    "nota_formula": "Porcentaje vendido del total disponible (vendido + stock actual).",
+                    "nota_formula": "Porcentaje vendido del total disponible (vendido + inventario actual).",
                     "productos": [],
                     "todos_productos": [],
                 },
@@ -181,7 +185,7 @@ class DashboardTabsRepository:
         margen_bruto = raw.get("margen_bruto_pct")
 
         sub_cob = (
-            f"Calculado sobre {_formato_cop(ingreso_cc)} de ventas con costo registrado ({cobertura:.1f} % del ingreso real)"
+            f"Calculado con {_formato_cop(ingreso_cc)} de ventas con costo registrado ({_formato_pct(cobertura)} del ingreso real)"
             if ingreso_real > 0
             else "Sin ventas de ropa en el periodo"
         )
@@ -200,7 +204,11 @@ class DashboardTabsRepository:
                 "valor": stock_total,
                 "valor_formateado": f"{stock_total:,}".replace(",", "."),
                 "unidad": "uds",
-                "subtexto": f"Valor inventario: {_formato_cop(valor_inv)} (a costo si existe)",
+                "subtexto": (
+                    f"Valor estimado del inventario: {_formato_cop(valor_inv)}"
+                    if puede_ver_rentabilidad
+                    else "Unidades disponibles para la venta"
+                ),
             },
         ]
         if puede_ver_rentabilidad:
@@ -221,7 +229,7 @@ class DashboardTabsRepository:
                         "valor": margen_bruto,
                         "valor_formateado": _formato_pct(margen_bruto),
                         "unidad": "%",
-                        "tooltip": NOTA_GANANCIA_BRUTA,
+                        "tooltip": NOTA_MARGEN_BRUTO,
                         "subtexto": sub_cob,
                     },
                 ]
@@ -260,7 +268,9 @@ class DashboardTabsRepository:
                 "total_stock": st_raw.get("total_stock", 0),
                 "total_disponible": st_raw.get("total_disponible", 0),
                 "sell_through_total_pct": st_raw.get("sell_through_total_pct", 0.0),
-                "nota_formula": st_raw.get("nota_formula") or "Porcentaje vendido del total disponible (vendido + stock actual).",
+                "nota_formula": (
+                    st_raw.get("nota_formula") or "Porcentaje vendido del total disponible (vendido + inventario actual)."
+                ).replace("stock actual", "inventario actual"),
                 "productos": st_todos[:10],
                 "todos_productos": st_todos,
             },
@@ -306,7 +316,7 @@ class DashboardTabsRepository:
                 "puede_ver_rentabilidad": puede_ver_rentabilidad,
                 "excluida_por_filtro": True,
                 "mensaje_filtro": raw.get("mensaje_filtro"),
-                "nota_ganancia_bruta": NOTA_MARGEN_ACCESORIOS,
+                "nota_ganancia_bruta": NOTA_GANANCIA_ACCESORIOS,
                 "kpis": [],
                 "cobertura_costo_pct": 0.0,
                 "ingreso_con_costo": 0.0,
@@ -353,7 +363,7 @@ class DashboardTabsRepository:
         ordenes = raw.get("ordenes_resumen") or {}
 
         sub_cob = (
-            f"Calculado sobre {_formato_cop(ingreso_cc)} de ventas con costo registrado ({cobertura:.1f} % del ingreso real)"
+            f"Calculado con {_formato_cop(ingreso_cc)} de ventas con costo registrado ({_formato_pct(cobertura)} del ingreso real)"
             if ingreso_real > 0
             else "Sin ventas de accesorios en el periodo"
         )
@@ -384,7 +394,7 @@ class DashboardTabsRepository:
                         "valor": ganancia_bruta,
                         "valor_formateado": _formato_cop(ganancia_bruta),
                         "unidad": "COP",
-                        "tooltip": NOTA_MARGEN_ACCESORIOS,
+                        "tooltip": NOTA_GANANCIA_ACCESORIOS,
                         "subtexto": sub_cob,
                     },
                     {
@@ -420,7 +430,7 @@ class DashboardTabsRepository:
             "puede_ver_rentabilidad": puede_ver_rentabilidad,
             "excluida_por_filtro": False,
             "mensaje_filtro": None,
-            "nota_ganancia_bruta": NOTA_MARGEN_ACCESORIOS,
+            "nota_ganancia_bruta": NOTA_GANANCIA_ACCESORIOS,
             "kpis": kpis,
             "cobertura_costo_pct": cobertura,
             "ingreso_con_costo": round(ingreso_cc, 2),
@@ -508,7 +518,7 @@ class DashboardTabsRepository:
             kpis.append(
                 {
                     "clave": "comp_egresos",
-                    "nombre": "Egresos totales (compras)",
+                    "nombre": "Gastos en compras",
                     "valor": round(total_egresos, 2),
                     "valor_formateado": _formato_cop(total_egresos),
                     "unidad": "COP",
@@ -519,7 +529,7 @@ class DashboardTabsRepository:
             [
                 {
                     "clave": "comp_cantidad",
-                    "nombre": "Compras contabilizadas",
+                    "nombre": "Compras registradas",
                     "valor": total_compras,
                     "valor_formateado": str(total_compras),
                     "unidad": "compras",
@@ -527,15 +537,15 @@ class DashboardTabsRepository:
                 },
                 {
                     "clave": "comp_concentracion",
-                    "nombre": "Mayor concentración proveedor",
+                    "nombre": "Proveedor principal",
                     "valor": todos_proveedores[0]["participacion_pct"] if todos_proveedores else 0.0,
-                    "valor_formateado": f"{float(todos_proveedores[0]['participacion_pct']):.1f} %" if todos_proveedores else "0.0 %",
+                    "valor_formateado": _formato_pct(float(todos_proveedores[0]["participacion_pct"])) if todos_proveedores else "0,0 %",
                     "unidad": "%",
                     "subtexto": todos_proveedores[0]["proveedor"] if todos_proveedores else "Sin compras en el periodo",
                 },
                 {
                     "clave": "comp_reposicion",
-                    "nombre": "Insumos bajo mínimo",
+                    "nombre": "Insumos por debajo del mínimo",
                     "valor": len(todos_reposicion),
                     "valor_formateado": str(len(todos_reposicion)),
                     "unidad": "insumos",
@@ -551,7 +561,7 @@ class DashboardTabsRepository:
         return {
             "periodo_label": raw.get("periodo_label") or f"{_formato_fecha_corta(f_desde)} – {_formato_fecha_corta(f_hasta)}",
             "puede_ver_rentabilidad": puede_ver_rentabilidad,
-            "nota_estados_compra": _nota_estados_compra().replace("Costos de reventa", "Egresos y compras"),
+            "nota_estados_compra": _nota_estados_compra().replace("Los costos de reventa", "Los gastos en compras"),
             "kpis": kpis,
             "egresos_por_mes": egresos_por_mes,
             "concentracion_proveedores": todos_proveedores[:10],
@@ -607,9 +617,9 @@ class DashboardTabsRepository:
             },
             {
                 "clave": "cli_recompra",
-                "nombre": "Tasa de recompra",
+                "nombre": "Clientes que volvieron a comprar",
                 "valor": tasa_recompra,
-                "valor_formateado": f"{tasa_recompra:.1f} %",
+                "valor_formateado": _formato_pct(tasa_recompra),
                 "unidad": "%",
                 "subtexto": "Clientes con 2 o más pedidos completados",
             },
