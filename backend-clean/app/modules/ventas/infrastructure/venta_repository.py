@@ -872,7 +872,7 @@ class VentaPostgresRepository:
         - ventas_totales: ventas activas (excluye Cancelada).
         - ventas_del_mes: ventas activas del mes actual en America/Bogota (excluye Cancelada).
         - monto_total: ingresos cobrados (Procesando y Completada; toda venta existente ya está pagada).
-        - ventas_por_entregar: ventas pagadas en Procesando que falta entregar.
+        - canceladas_del_mes: ventas canceladas o anuladas con fecha del mes actual (America/Bogota).
         """
         hoy = hoy_colombia()
         hay_filtros = bool(
@@ -893,16 +893,20 @@ class VentaPostgresRepository:
                     ventas_totales = 0
                     ventas_del_mes = 0
                     monto_total = 0.0
-                    ventas_por_entregar = 0
+                    canceladas_del_mes = 0
 
                     for r in filas:
                         est_norm = normalizar_nombre(r.get("estado"))
-                        if est_norm == "procesando":
-                            ventas_por_entregar += 1
-                        if est_norm != "cancelada":
+                        f_row = self._parsear_fecha(r.get("fecha"), None)
+                        es_del_mes = bool(
+                            f_row and f_row.month == hoy.month and f_row.year == hoy.year
+                        )
+                        if est_norm == "cancelada":
+                            if es_del_mes:
+                                canceladas_del_mes += 1
+                        else:
                             ventas_totales += 1
-                            f_row = self._parsear_fecha(r.get("fecha"), None)
-                            if f_row and f_row.month == hoy.month and f_row.year == hoy.year:
+                            if es_del_mes:
                                 ventas_del_mes += 1
                         if est_norm in ("procesando", "completada"):
                             monto_total += float(r.get("costo_total") or 0.0)
@@ -911,7 +915,7 @@ class VentaPostgresRepository:
                         ventas_totales=ventas_totales,
                         ventas_del_mes=ventas_del_mes,
                         monto_total=round(monto_total, 2),
-                        ventas_por_entregar=ventas_por_entregar,
+                        canceladas_del_mes=canceladas_del_mes,
                     )
 
                 sql = """
@@ -926,8 +930,10 @@ class VentaPostgresRepository:
                             0
                         ) AS monto_total,
                         COUNT(*) FILTER (
-                            WHERE LOWER(BTRIM(COALESCE(ec.nombre, ''))) = 'procesando'
-                        ) AS ventas_por_entregar,
+                            WHERE LOWER(BTRIM(COALESCE(ec.nombre, ''))) = 'cancelada'
+                              AND EXTRACT(MONTH FROM v.fecha) = %s
+                              AND EXTRACT(YEAR FROM v.fecha) = %s
+                        ) AS canceladas_del_mes,
                         COUNT(*) FILTER (
                             WHERE LOWER(BTRIM(COALESCE(ec.nombre, ''))) <> 'cancelada'
                               AND EXTRACT(MONTH FROM v.fecha) = %s
@@ -936,13 +942,13 @@ class VentaPostgresRepository:
                     FROM tb_ventas v
                     LEFT JOIN tb_estado_comp ec ON v.id_estado_comp = ec.id_estado_comp;
                 """
-                cursor.execute(sql, (hoy.month, hoy.year))
+                cursor.execute(sql, (hoy.month, hoy.year, hoy.month, hoy.year))
                 fila = cursor.fetchone()
                 return VentasMetricas(
                     ventas_totales=int(fila["ventas_totales"] or 0),
                     ventas_del_mes=int(fila["ventas_del_mes"] or 0),
                     monto_total=float(fila["monto_total"] or 0.0),
-                    ventas_por_entregar=int(fila["ventas_por_entregar"] or 0),
+                    canceladas_del_mes=int(fila["canceladas_del_mes"] or 0),
                 )
 
     def _preparar_detalles_agrupados(

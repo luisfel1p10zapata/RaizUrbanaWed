@@ -25,8 +25,10 @@ export default function useRoles(initialPageSize = 6) {
 
   useEffect(() => {
     if (initialPageSize && initialPageSize !== pageSize) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza el tamaño de página inicial
       setPageSize(initialPageSize);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo debe reaccionar al cambio de initialPageSize
   }, [initialPageSize]);
 
   // Estado de modales y rol seleccionado

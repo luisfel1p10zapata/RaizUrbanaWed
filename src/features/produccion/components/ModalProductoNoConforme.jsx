@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { X, AlertCircle, CheckCircle, Ban, HelpCircle } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
@@ -63,7 +63,7 @@ export default function ModalProductoNoConforme({
             setIdAccion(data[0].id_accion);
           }
         }
-      } catch (err) {
+      } catch {
         if (!cancel) {
           showAlert?.('error', 'Error al cargar el catálogo de acciones.');
         }
@@ -74,6 +74,7 @@ export default function ModalProductoNoConforme({
 
     if (isOpen) {
       loadAcciones();
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia el formulario al abrir el modal
       setCantidad('1');
       setMotivo('');
       setDetalleAccion('');
@@ -87,6 +88,7 @@ export default function ModalProductoNoConforme({
     return () => {
       cancel = true;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- las acciones solo se recargan al abrir el modal
   }, [isOpen, showAlert]);
 
   const registrableMax = Number(detalle?.cantidad_registrable_no_conforme ?? 0);

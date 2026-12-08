@@ -73,6 +73,7 @@ export function useUsuarios() {
   }, [debouncedSearch, roleFilter, statusFilter, page]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial de datos
     cargarDatos();
   }, [cargarDatos]);
 

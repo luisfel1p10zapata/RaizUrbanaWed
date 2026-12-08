@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import './ProductRail.css';
 
 const PERSPECTIVE = 900;
@@ -7,7 +7,6 @@ const LIFT_SCALE = 0.06;
 const SWING_K = 26;
 const SWING_DAMP = 2.4;
 const SWING_LIMIT = 12;
-const RAD = Math.PI / 180;
 
 const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
 const restAngle = (i) => -9 - ((i * 5 + 3) % 7);
@@ -19,7 +18,6 @@ export default function ProductRail({
   interval = 2800,
   onSelectProduct,
 }) {
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const count = items.length;
   const stageRef = useRef(null);
   const slotsRef = useRef([]);
@@ -50,6 +48,7 @@ export default function ProductRail({
   });
 
   const live = useRef({ active: null, count: 0, width: 0 });
+  // eslint-disable-next-line react-hooks/refs -- copia del estado para el bucle de animación
   live.current = { active, count, width: stageWidth };
 
   const cardH = stageWidth < 640 ? 230 : 290;
@@ -163,6 +162,7 @@ export default function ProductRail({
       }
 
       if (busy) {
+        // eslint-disable-next-line react-hooks/immutability -- la animación se reprograma a sí misma con requestAnimationFrame
         s.raf = requestAnimationFrame(step);
       } else {
         s.raf = 0;

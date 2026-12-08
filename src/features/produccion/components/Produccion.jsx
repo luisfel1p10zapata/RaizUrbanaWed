@@ -7,15 +7,12 @@ import {
   CheckCircle,
   DollarSign,
   Ban,
-  Calendar,
-  Filter,
 } from 'lucide-react';
 import { Icons } from '../../../components/ui/Icons';
 import KpiGlobal from '../../../components/ui/KpiGlobal';
 import useProduccion from '../hooks/useProduccion';
 import TableGlobal from '../../../components/ui/TableGlobal';
 import FiltrarBuscarGlobal from '../../../components/ui/FiltrarBuscarGlobal';
-import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
 import AppAlert from '../../../components/ui/AppAlert';
 import ConfirmModal from '../../../components/ui/ConfirmModal';
@@ -86,8 +83,6 @@ export default function Produccion() {
     selectedOrden,
     abrirRegistrar,
     abrirEditar,
-    recargarSelectedOrden,
-    abrirCambiarEstado,
     abrirCancelar,
     abrirCosto,
     abrirVer,
@@ -191,12 +186,15 @@ export default function Produccion() {
     };
   }, [recalcularFilas]);
 
+  // Cantidad de filas visibles para recalcular el alto de la tabla
+  const totalOrdenesPagina = (paginatedOrdenes || []).length;
+
   useEffect(() => {
     if (!loading) {
       const id = requestAnimationFrame(recalcularFilas);
       return () => cancelAnimationFrame(id);
     }
-  }, [loading, (paginatedOrdenes || []).length, recalcularFilas]);
+  }, [loading, totalOrdenesPagina, recalcularFilas]);
 
   // KPIs de órdenes de producción (4 métricas fijas)
   const kpis = useMemo(() => {

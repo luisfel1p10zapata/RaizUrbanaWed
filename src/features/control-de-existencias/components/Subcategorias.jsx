@@ -263,6 +263,7 @@ export default function Subcategorias() {
           ].some((valor) => normalizar(valor).includes(texto));
         })
         .sort((a, b) => Number(a.id) - Number(b.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nombreCategoriaDe depende de categoriasDisponibles, que ya está en las dependencias
     [registros, buscar, filtroCategoria, filtroEstado, categoriasDisponibles]
   );
 

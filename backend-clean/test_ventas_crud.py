@@ -34,7 +34,7 @@ def test_ventas_crud():
     # 2. Métricas de ventas
     metricas_cu = ObtenerMetricasVentas()
     metricas = metricas_cu.ejecutar()
-    print(f"[OK] Métricas: Totales={metricas.ventas_totales}, Monto=${metricas.monto_total:,.2f}, PorEntregar={metricas.ventas_por_entregar}, Mes={metricas.ventas_del_mes}")
+    print(f"[OK] Métricas: Totales={metricas.ventas_totales}, Monto=${metricas.monto_total:,.2f}, CanceladasMes={metricas.canceladas_del_mes}, Mes={metricas.ventas_del_mes}")
     assert metricas.ventas_totales >= 10
 
     # 3. Obtener venta por ID

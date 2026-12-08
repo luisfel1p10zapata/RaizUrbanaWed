@@ -22,7 +22,6 @@ export default function ModalRegistrarProduccion({
   guardando,
   empleados = [],
   variantes = [],
-  estados = [],
 }) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [idUsuario, setIdUsuario] = useState('');

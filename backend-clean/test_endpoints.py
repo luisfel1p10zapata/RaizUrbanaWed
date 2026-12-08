@@ -138,7 +138,7 @@ print("Orden descendente por fecha: CORRECTO y comprobado.")
 # Métricas de ventas
 metricas_caso = ObtenerMetricasVentas()
 metricas = metricas_caso.ejecutar()
-print(f"Métricas KPI: Total={metricas.ventas_totales}, Monto={metricas.monto_total}, PorEntregar={metricas.ventas_por_entregar}")
+print(f"Métricas KPI: Total={metricas.ventas_totales}, Monto={metricas.monto_total}, CanceladasMes={metricas.canceladas_del_mes}")
 
 # Comprobar manejo de lista vacía
 ventas_vacias = listar_ventas_caso.ejecutar(VentaFiltros(search="ClienteInexistenteXZY999"))

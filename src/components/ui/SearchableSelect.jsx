@@ -58,6 +58,7 @@ export default function SearchableSelect({
   // Sincronizar texto cuando cambia la opción seleccionada
   useEffect(() => {
     if (!isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza el texto visible con la opción seleccionada
       setSearchTerm(selectedOption ? selectedOption.label : '');
     }
   }, [selectedOption, isOpen]);

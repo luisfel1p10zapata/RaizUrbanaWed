@@ -27,7 +27,6 @@ export default function ModalEditarProduccion({
   selectedOrden,
   empleados = [],
   variantes = [],
-  estados = [],
   showAlert,
 }) {
   const [idUsuario, setIdUsuario] = useState('');
@@ -148,6 +147,7 @@ export default function ModalEditarProduccion({
   useEffect(() => {
     if (isOpen && selectedOrden) {
       const id = selectedOrden.id || selectedOrden.id_orden_produccion;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- carga el detalle y reinicia el formulario al abrir el modal
       cargarDetalleOrden(id);
       setErrors({});
       setTouched({});

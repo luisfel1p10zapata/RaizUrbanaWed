@@ -536,6 +536,7 @@ export default function Productos() {
     if (modal !== "producto" || pasoRegistro !== 2 || !esAccesorioSeleccionado) {
       return;
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga asíncrona de insumos al entrar al paso 2
     cargarCatalogoInsumos();
   }, [modal, pasoRegistro, esAccesorioSeleccionado, cargarCatalogoInsumos]);
 

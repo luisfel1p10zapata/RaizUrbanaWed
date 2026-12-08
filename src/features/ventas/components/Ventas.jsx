@@ -213,10 +213,10 @@ export default function Ventas() {
       label: hayContextoFiltro ? "pagado en filtro" : "pagado acumulado",
     },
     {
-      icon: <Icons.Info width={18} height={18} />,
-      title: "Pedidos por entregar",
-      value: metricas.ventasPorEntregar,
-      label: hayContextoFiltro ? "por entregar (filtro)" : "pagados, sin entregar",
+      icon: <Icons.Cancel width={18} height={18} />,
+      title: "Canceladas del mes",
+      value: metricas.canceladasDelMes,
+      label: hayContextoFiltro ? "del mes (filtro)" : "canceladas o anuladas",
     },
   ];
 

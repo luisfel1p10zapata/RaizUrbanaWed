@@ -15,6 +15,7 @@ export default function ModalCambiarEstadoDevoluciones({
 
   useEffect(() => {
     if (isOpen && selectedDevolucion) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia el formulario al abrir el modal
       setSelectedMotivoId(
         selectedDevolucion.id_motivo !== undefined && selectedDevolucion.id_motivo !== null
           ? String(selectedDevolucion.id_motivo)

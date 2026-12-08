@@ -193,7 +193,7 @@ class VentasMetricas(CamelModel):
     ventas_totales: int
     ventas_del_mes: int
     monto_total: float
-    ventas_por_entregar: int
+    canceladas_del_mes: int
 
 
 class ClienteAuxiliar(CamelModel):

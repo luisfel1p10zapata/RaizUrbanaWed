@@ -13,7 +13,6 @@ import {
 } from '../services/produccionService';
 import {
   puedeEditar,
-  normalizarEstado,
   formatearFechaVisual,
   validateFechasFiltro,
 } from '../validations/produccionValidations';
@@ -56,8 +55,10 @@ export default function useProduccion(initialPageSize = 6) {
 
   useEffect(() => {
     if (initialPageSize && initialPageSize !== pageSize) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza el tamaño de página inicial
       setPageSize(initialPageSize);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo debe reaccionar al cambio de initialPageSize
   }, [initialPageSize]);
 
   // Estados de modales y elemento seleccionado
@@ -227,6 +228,7 @@ export default function useProduccion(initialPageSize = 6) {
   useEffect(() => {
     if (fechaDesde && fechaHasta) {
       const err = validateFechasFiltro(fechaDesde, fechaHasta);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial de datos
       setFiltroFechasError(err);
     } else {
       setFiltroFechasError('');

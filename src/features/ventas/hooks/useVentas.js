@@ -218,29 +218,32 @@ export function useVentas(pageSize = PAGE_SIZE) {
         ventasTotales: metricasData.ventasTotales ?? metricasData.ventas_totales ?? 0,
         ventasDelMes: metricasData.ventasDelMes ?? metricasData.ventas_del_mes ?? 0,
         montoTotal: metricasData.montoTotal ?? metricasData.monto_total ?? 0,
-        ventasPorEntregar: metricasData.ventasPorEntregar ?? metricasData.ventas_por_entregar ?? 0,
+        canceladasDelMes: metricasData.canceladasDelMes ?? metricasData.canceladas_del_mes ?? 0,
       };
     }
 
     // Respaldo local alineado con backend (America/Bogota, sin Canceladas y solo cobrado)
     const hoyIso = obtenerHoyBogotaISO();
     const anioMesHoy = hoyIso.slice(0, 7);
+    const esDelMes = (v) => String(v.fecha || "").slice(0, 7) === anioMesHoy;
     const activas = ventas.filter((v) => normalizarNombre(v.estadoVenta) !== "cancelada");
-    const ventasDelMes = activas.filter((v) => String(v.fecha || "").slice(0, 7) === anioMesHoy).length;
+    const ventasDelMes = activas.filter(esDelMes).length;
     const montoTotal = ventas
       .filter((v) => {
         const est = normalizarNombre(v.estadoVenta);
         return est === "procesando" || est === "completada";
       })
       .reduce((s, v) => s + (Number(v.total) || 0), 0);
-    // Pedidos ya pagados que falta entregar
-    const ventasPorEntregar = ventas.filter((v) => normalizarNombre(v.estadoVenta) === "procesando").length;
+    // Ventas canceladas o anuladas del mes actual
+    const canceladasDelMes = ventas.filter(
+      (v) => normalizarNombre(v.estadoVenta) === "cancelada" && esDelMes(v)
+    ).length;
 
     return {
       ventasTotales: activas.length,
       ventasDelMes,
       montoTotal,
-      ventasPorEntregar,
+      canceladasDelMes,
     };
   }, [metricasData, ventas]);
 
