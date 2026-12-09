@@ -12,6 +12,15 @@ export async function obtenerAuxiliaresEmpleados() {
   });
 }
 
+export async function obtenerClientesConCuentaParaEmpleado(search = '') {
+  const params = new URLSearchParams();
+  if (search && search.trim()) params.append('search', search.trim());
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  return apiRequest('empleados', `/clientes-con-cuenta${qs}`, {
+    headers: authHeaders(),
+  });
+}
+
 export async function obtenerEmpleados({ search = '', estado = '', page = 1, pageSize = 10 } = {}) {
   const params = new URLSearchParams();
   if (search && search.trim()) params.append('search', search.trim());

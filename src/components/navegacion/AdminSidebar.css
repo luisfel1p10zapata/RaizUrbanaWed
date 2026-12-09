@@ -508,16 +508,83 @@
 
 /* ==================================================================
    RESPONSIVE
-   Breakpoints: 1200 / 768 / 480 / 380
+   Breakpoints: 1440 (1366×768) / 1200 / 768 / 480 / 380
    ================================================================== */
 
-@media (max-width: 1200px) {
+/* Portátiles estándar (1366×768, 1280×720, 1440×900):
+   proporciones compactas para que el menú luzca igual sin recortes ni solapar las ondas */
+@media (max-width: 1440px) and (min-width: 769px), (max-height: 820px) and (min-width: 769px) {
   .admin-sidebar {
-    width: 226px;
+    width: 224px;
   }
 
   .admin-sidebar.collapsed {
-    width: 72px;
+    width: 70px;
+  }
+
+  .admin-sidebar-header {
+    min-height: 58px;
+    padding: 0 14px;
+    gap: 10px;
+  }
+
+  .admin-sidebar-logo {
+    width: 40px;
+    height: 40px;
+  }
+
+  .admin-sidebar-toggle {
+    width: 34px;
+    height: 34px;
+  }
+
+  .admin-sidebar-nav {
+    padding: 10px 10px 84px;
+  }
+
+  .admin-sidebar.collapsed .admin-sidebar-nav {
+    padding: 10px 8px 84px;
+  }
+
+  .sidebar-section {
+    margin-bottom: 4px;
+  }
+
+  .sidebar-section-header {
+    min-height: 32px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  .sidebar-section-items {
+    gap: 2px;
+    margin-top: 2px;
+  }
+
+  .sidebar-item {
+    min-height: 36px;
+    padding: 0 10px;
+    gap: 10px;
+    font-size: 13px;
+  }
+
+  .admin-sidebar.collapsed .sidebar-item {
+    width: 44px;
+    height: 36px;
+  }
+
+  .admin-sidebar-ondas {
+    height: 92px;
+  }
+}
+
+@media (max-width: 1200px) and (min-width: 769px) {
+  .admin-sidebar {
+    width: 214px;
+  }
+
+  .admin-sidebar.collapsed {
+    width: 68px;
   }
 }
 

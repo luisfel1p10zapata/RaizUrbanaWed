@@ -301,17 +301,28 @@ body {
 
 
 /* =========================================================
-   RESPONSIVE — Sincronizado con AdminSidebar (1200 / 768 / 480)
+   RESPONSIVE — Sincronizado con AdminSidebar (1440 / 1200 / 768 / 480)
    ========================================================= */
 
-@media (max-width: 1200px) {
+@media (max-width: 1440px) and (min-width: 769px), (max-height: 820px) and (min-width: 769px) {
   .admin-content {
-    margin-left: 226px;
-    padding: 24px 20px;
+    margin-left: 224px;
+    padding: 20px 20px;
   }
 
   .admin-layout.sidebar-collapsed .admin-content {
-    margin-left: 72px;
+    margin-left: 70px;
+  }
+}
+
+@media (max-width: 1200px) and (min-width: 769px) {
+  .admin-content {
+    margin-left: 214px;
+    padding: 20px 18px;
+  }
+
+  .admin-layout.sidebar-collapsed .admin-content {
+    margin-left: 68px;
   }
 }
 

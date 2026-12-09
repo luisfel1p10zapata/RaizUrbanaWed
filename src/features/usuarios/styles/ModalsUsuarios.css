@@ -281,6 +281,149 @@
 .ru-status-toggle.selected.inactive .dot { background: var(--muted-text); }
 .ru-status-toggle svg.check { color: var(--primary); }
 
+/* Selector de cliente con cuenta para vincular al registrar empleado */
+.ru-cliente-picker {
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.ru-cliente-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.ru-cliente-picker-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.ru-cliente-picker-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  color: var(--secondary);
+}
+
+.ru-cliente-picker-help {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  color: var(--muted-text);
+  line-height: 1.35;
+}
+
+.ru-cliente-picker-search {
+  position: relative;
+}
+
+.ru-cliente-picker-list {
+  margin-top: 8px;
+  max-height: 168px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-right: 2px;
+}
+
+.ru-cliente-picker-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  color: var(--primary);
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.ru-cliente-picker-option:hover {
+  border-color: var(--primary);
+  background: rgba(74, 78, 105, 0.05);
+}
+
+.ru-cliente-picker-option-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ru-cliente-picker-option-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ru-cliente-picker-option-meta {
+  font-size: 11px;
+  color: var(--muted-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ru-cliente-picker-empty {
+  font-size: 12px;
+  color: var(--muted-text);
+  padding: 8px 4px 2px;
+}
+
+.ru-cliente-picker-selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--primary);
+  background: var(--card-bg);
+}
+
+.ru-cliente-picker-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--card-border);
+  background: var(--background);
+  color: var(--secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-family: inherit;
+}
+
+.ru-cliente-picker-clear:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
 /* ---------- 5. RESPONSIVE (✏️ movido desde Usuarios.css) ---------- */
 @media (max-height: 780px) and (min-width: 781px) {
   .ru-modal-overlay { padding: 14px; }

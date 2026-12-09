@@ -44,7 +44,10 @@ class CategoriaInMemoryRepository:
         buscar: str | None = None,
         estado: bool | None = None,
     ) -> list[dict[str, Any]]:
-        resultado = [dict(c) for c in self._db]
+        resultado = [
+            {**c, "cantidad_productos": self.contar_productos(c["id"])}
+            for c in self._db
+        ]
 
         if estado is not None:
             resultado = [c for c in resultado if c["estado"] is estado]
@@ -114,6 +117,10 @@ class CategoriaInMemoryRepository:
             categoria["estado"] = datos["estado"]
 
         return dict(categoria)
+
+    def contar_productos(self, categoria_id: int) -> int:
+        """Simula la cantidad de productos asociados a la categoría."""
+        return 1 if categoria_id in self._categorias_asociadas else 0
 
     def eliminar(self, categoria_id: int) -> None:
         categoria = next(
@@ -211,17 +218,17 @@ class CategoriaPostgresRepository:
         parametros: list[Any] = []
 
         if estado is True:
-            condiciones.append("LOWER(estado::text) IN ('activo', 'true', '1')")
+            condiciones.append("LOWER(c.estado::text) IN ('activo', 'true', '1')")
         elif estado is False:
-            condiciones.append("LOWER(estado::text) NOT IN ('activo', 'true', '1')")
+            condiciones.append("LOWER(c.estado::text) NOT IN ('activo', 'true', '1')")
 
         if tipo_categoria and tipo_categoria.strip():
-            condiciones.append("LOWER(COALESCE(tipo_categoria, 'Producto')) = LOWER(%s)")
+            condiciones.append("LOWER(COALESCE(c.tipo_categoria, 'Producto')) = LOWER(%s)")
             parametros.append(tipo_categoria.strip())
 
         if buscar and buscar.strip():
             termino = f"%{buscar.strip()}%"
-            condiciones.append("(id_categoria::text ILIKE %s OR nombre ILIKE %s)")
+            condiciones.append("(c.id_categoria::text ILIKE %s OR c.nombre ILIKE %s)")
             parametros.extend([termino, termino])
 
         where_sql = f"WHERE {' AND '.join(condiciones)}" if condiciones else ""
@@ -229,9 +236,14 @@ class CategoriaPostgresRepository:
         try:
             with get_connection() as conn:
                 with conn.cursor() as cursor:
+                    # El conteo de productos se agrupa una sola vez (sin subconsultas por fila)
                     cursor.execute(
-                        f"SELECT id_categoria, nombre, estado, COALESCE(tipo_categoria, 'Producto'), COALESCE(foto_categoria, '') "
-                        f"FROM tb_categorias {where_sql} ORDER BY id_categoria ASC LIMIT 500;",
+                        f"SELECT c.id_categoria, c.nombre, c.estado, COALESCE(c.tipo_categoria, 'Producto'), "
+                        f"COALESCE(c.foto_categoria, ''), COALESCE(pc.total, 0) "
+                        f"FROM tb_categorias c "
+                        f"LEFT JOIN (SELECT id_categoria AS id_cat_prod, COUNT(*) AS total "
+                        f"FROM tb_productos GROUP BY id_categoria) pc ON pc.id_cat_prod = c.id_categoria "
+                        f"{where_sql} ORDER BY c.id_categoria ASC LIMIT 500;",
                         tuple(parametros),
                     )
                     filas = cursor.fetchall()
@@ -242,6 +254,7 @@ class CategoriaPostgresRepository:
                             "estado": str(f[2]).lower() in ("activo", "true", "1"),
                             "tipo_categoria": f[3] or "Producto",
                             "foto_categoria": f[4] or "",
+                            "cantidad_productos": int(f[5] or 0),
                         }
                         for f in filas
                     ]
@@ -342,6 +355,21 @@ class CategoriaPostgresRepository:
                     if not actualizado:
                         raise CategoriaNoEncontradaError(categoria_id)
                     return actualizado
+        except psycopg.Error as error:
+            self._mapear_error(error, id_cat=categoria_id)
+            raise
+
+    def contar_productos(self, categoria_id: int) -> int:
+        """Cantidad de productos asociados a la categoría."""
+        try:
+            with get_connection() as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT COUNT(*) FROM tb_productos WHERE id_categoria = %s;",
+                        (categoria_id,),
+                    )
+                    fila = cursor.fetchone()
+                    return int(fila[0]) if fila else 0
         except psycopg.Error as error:
             self._mapear_error(error, id_cat=categoria_id)
             raise

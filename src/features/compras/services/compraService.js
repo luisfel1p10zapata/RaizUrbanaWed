@@ -42,6 +42,7 @@ export async function obtenerComprasPaginado(params = {}) {
   if (params.buscar) query.append('buscar', params.buscar);
   if (params.estado) query.append('estado', params.estado);
   if (params.metodoPago) query.append('metodo_pago', params.metodoPago);
+  if (params.tipo) query.append('tipo', params.tipo);
   if (params.fechaDesde) query.append('fecha_desde', params.fechaDesde);
   if (params.fechaHasta) query.append('fecha_hasta', params.fechaHasta);
   query.append('page', String(params.page || 1));

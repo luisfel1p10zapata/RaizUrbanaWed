@@ -8,6 +8,9 @@ import {
   Trash2,
   X,
   Package,
+  Shirt,
+  Scissors,
+  Layers,
   Landmark,
   Banknote,
   CreditCard,
@@ -36,6 +39,13 @@ import {
   compraDesdeBackend,
   comprasDesdeBackend,
 } from '../services/compraAdapter';
+import {
+  TIPOS_REPORTE,
+  MENSAJE_SIN_COMPRAS,
+  obtenerComprasParaReporte,
+  exportarComprasExcel,
+  exportarComprasPDF,
+} from '../services/comprasReportesService';
 import { obtenerCategorias } from '../../control-de-existencias/services/categoriaService';
 import { apiRequest } from '../../../utils/apiClient';
 
@@ -52,6 +62,8 @@ const TRANSICIONES_PERMITIDAS = {
 };
 
 const ESTADOS_FINALES = ['Anulada'];
+
+const MENSAJE_COMPRA_ANULADA = 'Compra anulada, no se puede modificar';
 
 const esEstadoFinal = (estado) => ESTADOS_FINALES.includes(estado);
 
@@ -75,6 +87,12 @@ const esTransicionPermitida = (estadoActual, nuevoEstado) => {
 
 const normalizarTexto = (valor) => String(valor ?? '').trim().toLowerCase();
 
+// Muestra un nombre de la base de datos con la primera letra en mayúscula (no altera el dato guardado)
+const capitalizar = (valor) => {
+  const texto = String(valor ?? '').trim();
+  return texto ? texto.charAt(0).toLocaleUpperCase('es-CO') + texto.slice(1) : texto;
+};
+
 const esEstadoActivo = (estado) =>
   estado === true || normalizarTexto(estado) === 'activo';
 
@@ -86,16 +104,17 @@ const money = (value) =>
   new Intl.NumberFormat('es-CO', {
     style: 'currency',
     currency: 'COP',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   }).format(Number(value) || 0);
 
+// Fechas en formato dd/mm/aaaa
 const formatDate = (date) => {
   if (!date) return '';
 
-  const [year, month, day] = date.split('-');
+  const [year, month, day] = String(date).slice(0, 10).split('-');
 
-  return `${year}-${month}-${day}`;
+  return `${day}/${month}/${year}`;
 };
 
 const tieneContenido = (value) =>
@@ -164,6 +183,25 @@ function StatusBadge({ status }) {
     <span className={`status-badge ${statusClass(status)}`}>
       <span className="status-dot" />
       {status}
+    </span>
+  );
+}
+
+// Distintivo del tipo de compra (deducido de sus detalles en el backend)
+const TIPOS_COMPRA_UI = {
+  Productos: { clase: 'productos', icono: Shirt },
+  Insumos: { clase: 'insumos', icono: Scissors },
+  Mixta: { clase: 'mixta', icono: Layers },
+};
+
+function TipoBadge({ tipo }) {
+  const config = TIPOS_COMPRA_UI[tipo] || TIPOS_COMPRA_UI.Productos;
+  const Icono = config.icono;
+  const texto = TIPOS_COMPRA_UI[tipo] ? tipo : 'Productos';
+  return (
+    <span className={`ru-c-tipo-badge ${config.clase}`} title={`Compra de ${texto.toLowerCase()}`}>
+      <Icono size={13} aria-hidden="true" />
+      {texto}
     </span>
   );
 }
@@ -256,6 +294,7 @@ const errorFechaCompra = (valor) => {
   if (valor > obtenerFechaHoyColombia()) return 'No se permiten fechas futuras.';
   return '';
 };
+const MENSAJE_PROVEEDOR_OBLIGATORIO = 'Selecciona un proveedor.';
 const MensajeCampo = ({ mensaje }) => mensaje ? (
   <small className="ru-compras-live-error" role="alert">{mensaje}</small>
 ) : null;
@@ -376,7 +415,7 @@ function ProductEditor({
       size: '',
       productId: null,
       variantId: null,
-      unitPrice: 0,
+      unitPrice: '',
     });
   };
 
@@ -389,7 +428,7 @@ function ProductEditor({
       size: '',
       productId: null,
       variantId: null,
-      unitPrice: 0,
+      unitPrice: '',
     });
   };
 
@@ -401,7 +440,7 @@ function ProductEditor({
       size: '',
       productId: null,
       variantId: null,
-      unitPrice: 0,
+      unitPrice: '',
     });
   };
 
@@ -413,10 +452,8 @@ function ProductEditor({
       size: newSize,
       productId: variante?.id_producto_vari || variante?.id || null,
       variantId: variante?.id_producto_vari || variante?.id || null,
-      unitPrice:
-        variante?.precio !== undefined
-          ? Number(variante.precio)
-          : Number(value.unitPrice || 0),
+      // Si la variante no tiene un precio mayor que 0, el campo queda vacío
+      unitPrice: Number(variante?.precio) > 0 ? Number(variante.precio) : '',
     });
   };
 
@@ -434,7 +471,7 @@ function ProductEditor({
     <div className="product-editor">
       <div className="form-grid form-grid-2">
         <label>
-          <span>CATEGORÍA</span>
+          <span>Categoría</span>
 
           <select
             value={value.category || ''}
@@ -450,14 +487,14 @@ function ProductEditor({
             </option>
             {categoriasActivas.map((cat) => (
               <option key={cat.id || cat.nombre} value={cat.nombre}>
-                {cat.nombre}
+                {capitalizar(cat.nombre)}
               </option>
             ))}
           </select>
         </label>
 
         <label>
-          <span>PRODUCTO</span>
+          <span>Producto</span>
 
           <select
             value={value.product || ''}
@@ -473,7 +510,7 @@ function ProductEditor({
             </option>
             {productsInCategory.map((product) => (
               <option key={product.id || product.name} value={product.name}>
-                {product.name}
+                {capitalizar(product.name)}
               </option>
             ))}
           </select>
@@ -482,7 +519,7 @@ function ProductEditor({
 
       <div className="form-grid form-grid-3">
         <label>
-          <span>COLOR</span>
+          <span>Color</span>
 
           <select
             value={value.color || ''}
@@ -496,14 +533,14 @@ function ProductEditor({
             </option>
             {availableColors.map((color) => (
               <option key={color} value={color}>
-                {color}
+                {capitalizar(color)}
               </option>
             ))}
           </select>
         </label>
 
         <label>
-          <span>TALLA</span>
+          <span>Talla</span>
 
           <select
             value={value.size || ''}
@@ -517,14 +554,14 @@ function ProductEditor({
             </option>
             {availableSizes.map((size) => (
               <option key={size} value={size}>
-                {size}
+                {capitalizar(size)}
               </option>
             ))}
           </select>
         </label>
 
         <label>
-          <span>CANTIDAD</span>
+          <span>Cantidad</span>
 
           <input
             type="number"
@@ -546,7 +583,7 @@ function ProductEditor({
 
       <div className="form-grid product-price-grid">
         <label>
-          <span>PRECIO UNITARIO ($)</span>
+          <span>Precio unitario ($)</span>
 
           <input
             type="number"
@@ -564,7 +601,7 @@ function ProductEditor({
           />
           <MensajeCampo
             mensaje={
-              value.variantId || (value.unitPrice !== 0 && value.unitPrice !== '')
+              value.variantId || value.unitPrice !== ''
                 ? errorPrecioCompra(value.unitPrice)
                 : ''
             }
@@ -640,7 +677,7 @@ function SupplyEditor({
       color: 'No aplica',
       material: '',
       size: '',
-      unitPrice: 0,
+      unitPrice: '',
     });
   };
 
@@ -655,7 +692,7 @@ function SupplyEditor({
         color: 'No aplica',
         material: '',
         size: '',
-        unitPrice: 0,
+        unitPrice: '',
       });
       return;
     }
@@ -689,7 +726,7 @@ function SupplyEditor({
     <div className="product-editor">
       <div className="form-grid form-grid-2">
         <label>
-          <span>CATEGORÍA</span>
+          <span>Categoría</span>
 
           <select
             value={value.category || ''}
@@ -705,14 +742,14 @@ function SupplyEditor({
             </option>
             {categoriasActivas.map((cat) => (
               <option key={cat.id || cat.nombre} value={cat.nombre}>
-                {cat.nombre}
+                {capitalizar(cat.nombre)}
               </option>
             ))}
           </select>
         </label>
 
         <label>
-          <span>INSUMO</span>
+          <span>Insumo</span>
 
           <select
             value={value.insumoId ? String(value.insumoId) : ''}
@@ -728,7 +765,7 @@ function SupplyEditor({
             </option>
             {insumosInCategory.map((ins) => (
               <option key={ins.id} value={String(ins.id)}>
-                {ins.nombre}
+                {capitalizar(ins.nombre)}
               </option>
             ))}
           </select>
@@ -737,29 +774,29 @@ function SupplyEditor({
 
       <div className="form-grid form-grid-3">
         <label>
-          <span>MATERIAL</span>
+          <span>Material</span>
 
           <input
             type="text"
             readOnly
-            value={value.material || ''}
+            value={capitalizar(value.material)}
             placeholder="Material del insumo"
           />
         </label>
 
         <label>
-          <span>TAMAÑO</span>
+          <span>Tamaño</span>
 
           <input
             type="text"
             readOnly
-            value={value.size || ''}
+            value={capitalizar(value.size)}
             placeholder="Tamaño del insumo"
           />
         </label>
 
         <label>
-          <span>CANTIDAD</span>
+          <span>Cantidad</span>
 
           <input
             type="number"
@@ -781,7 +818,7 @@ function SupplyEditor({
 
       <div className="form-grid product-price-grid">
         <label>
-          <span>PRECIO UNITARIO ($)</span>
+          <span>Precio unitario ($)</span>
 
           <input
             type="number"
@@ -799,7 +836,7 @@ function SupplyEditor({
           />
           <MensajeCampo
             mensaje={
-              value.insumoId || (value.unitPrice !== 0 && value.unitPrice !== '')
+              value.insumoId || value.unitPrice !== ''
                 ? errorPrecioCompra(value.unitPrice)
                 : ''
             }
@@ -1005,7 +1042,8 @@ function PurchaseForm({
   const [form, setForm] = useState(() => ({
     ...(initialValue || {
       date: fechaHoyColombia,
-      provider: listaProveedores[0] || '',
+      // El proveedor es obligatorio y no se preselecciona
+      provider: '',
       payment: listaMetodosPago[0] || '',
       products: [],
     }),
@@ -1041,7 +1079,7 @@ function PurchaseForm({
       : [],
   }));
 
-  const providerSeleccionado = form.provider || listaProveedores[0] || '';
+  const providerSeleccionado = form.provider || '';
   const paymentSeleccionado = form.payment || listaMetodosPago[0] || '';
 
   const [purchaseType, setPurchaseType] = useState(
@@ -1059,7 +1097,7 @@ function PurchaseForm({
     color: '',
     size: '',
     quantity: 1,
-    unitPrice: 0,
+    unitPrice: '',
     productId: null,
     variantId: null,
   });
@@ -1074,7 +1112,7 @@ function PurchaseForm({
     material: '',
     size: '',
     quantity: 1,
-    unitPrice: 0,
+    unitPrice: '',
   });
 
   const [editingIndex, setEditingIndex] = useState(null);
@@ -1086,12 +1124,6 @@ function PurchaseForm({
     paginaActualElementos * ELEMENTOS_POR_PAGINA
   );
   const [intentoGuardar, setIntentoGuardar] = useState(false);
-  // Datos pendientes de confirmar cuando la edición cambia el estado
-  const [confirmacionEstado, setConfirmacionEstado] = useState(null);
-  const estadoOriginal = initialValue?.status || 'Registrada';
-  const opcionesEstadoEdicion = initialValue
-    ? [estadoOriginal, ...(TRANSICIONES_PERMITIDAS[estadoOriginal] || [])]
-    : [];
   const [alertaFormulario, setAlertaFormulario] = useState(null);
   const alertaFormIdRef = useRef(0);
   const avisarFormulario = useCallback((message) => {
@@ -1107,7 +1139,7 @@ function PurchaseForm({
       color: '',
       size: '',
       quantity: 1,
-      unitPrice: 0,
+      unitPrice: '',
       productId: null,
       variantId: null,
     });
@@ -1124,7 +1156,7 @@ function PurchaseForm({
       material: '',
       size: '',
       quantity: 1,
-      unitPrice: 0,
+      unitPrice: '',
     });
   };
 
@@ -1294,7 +1326,7 @@ function PurchaseForm({
     }
 
     if (!tieneContenido(providerSeleccionado)) {
-      avisarFormulario('Selecciona un proveedor válido.');
+      avisarFormulario(MENSAJE_PROVEEDOR_OBLIGATORIO);
       return;
     }
 
@@ -1350,12 +1382,6 @@ function PurchaseForm({
       }),
     };
 
-    // Al editar, si cambia el estado se pide confirmación antes de guardar
-    if (initialValue && form.status && form.status !== estadoOriginal) {
-      setConfirmacionEstado(datosGuardar);
-      return;
-    }
-
     onSave(datosGuardar);
   };
 
@@ -1395,12 +1421,12 @@ function PurchaseForm({
       <div className="compras-modal-body">
         <section className="form-section">
           <div className="section-divider">
-            <span>INFORMACIÓN GENERAL</span>
+            <span>Información general</span>
           </div>
 
-          <div className={`form-grid ${initialValue ? 'form-grid-2' : 'form-grid-3'}`}>
+          <div className="form-grid form-grid-3">
             <label>
-              <span>FECHA</span>
+              <span>Fecha</span>
 
               <div className="input-with-icon">
                 <input
@@ -1422,7 +1448,7 @@ function PurchaseForm({
             </label>
 
             <label>
-              <span>PROVEEDOR</span>
+              <span>Proveedor</span>
 
               <select
                 required
@@ -1435,22 +1461,24 @@ function PurchaseForm({
                   }))
                 }
               >
-                {listaProveedores.length === 0 ? (
-                  <option value="">
-                    {loadingCatalogos ? 'Cargando proveedores...' : 'No hay proveedores activos'}
+                <option value="">
+                  {listaProveedores.length === 0
+                    ? (loadingCatalogos ? 'Cargando proveedores...' : 'No hay proveedores activos')
+                    : 'Selecciona un proveedor'}
+                </option>
+                {listaProveedores.map((provider) => (
+                  <option key={provider} value={provider}>
+                    {capitalizar(provider)}
                   </option>
-                ) : (
-                  listaProveedores.map((provider) => (
-                    <option key={provider} value={provider}>
-                      {provider}
-                    </option>
-                  ))
-                )}
+                ))}
               </select>
+              {intentoGuardar && !tieneContenido(providerSeleccionado) && (
+                <MensajeCampo mensaje={MENSAJE_PROVEEDOR_OBLIGATORIO} />
+              )}
             </label>
 
             <label>
-              <span>MÉTODO DE PAGO</span>
+              <span>Método de pago</span>
 
               <select
                 required
@@ -1477,33 +1505,6 @@ function PurchaseForm({
               </select>
             </label>
 
-            {/* El estado no se elige al registrar: toda compra nueva queda en Registrada y suma stock */}
-            {initialValue && (
-              <label>
-                <span>ESTADO</span>
-
-                <select
-                  value={form.status || estadoOriginal}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      status: event.target.value,
-                    }))
-                  }
-                >
-                  {opcionesEstadoEdicion.map((status) => (
-                    <option key={status} value={status}>
-                      {status === estadoOriginal ? `${status} (actual)` : status}
-                    </option>
-                  ))}
-                </select>
-                {form.status && form.status !== estadoOriginal && (
-                  <small className="compras-estado-ayuda">
-                    {mensajeCambioEstado(form.status)}
-                  </small>
-                )}
-              </label>
-            )}
           </div>
         </section>
 
@@ -1515,12 +1516,12 @@ function PurchaseForm({
                   display: 'block',
                   fontSize: 11,
                   fontWeight: 800,
-                  letterSpacing: 2,
+                  letterSpacing: 0.3,
                   color: 'var(--muted)',
                   marginBottom: 7,
                 }}
               >
-                TIPO DE COMPRA
+                Tipo de compra
               </span>
 
               <h3
@@ -1599,8 +1600,8 @@ function PurchaseForm({
           <div className="section-divider">
             <span>
               {purchaseType === 'Productos'
-                ? 'AGREGAR PRODUCTO'
-                : 'AGREGAR INSUMO'}
+                ? 'Agregar producto'
+                : 'Agregar insumo'}
             </span>
           </div>
 
@@ -1645,12 +1646,12 @@ function PurchaseForm({
           ) : (
             <div className="products-added">
               <div className="products-added-head">
-                <span>TIPO / NOMBRE</span>
-                <span>CATEGORÍA</span>
-                <span>DETALLES</span>
-                <span>CANT.</span>
-                <span>P.UNIT.</span>
-                <span>ACCIÓN</span>
+                <span>Producto o insumo</span>
+                <span>Categoría</span>
+                <span>Detalles</span>
+                <span>Cantidad</span>
+                <span>Precio unitario</span>
+                <span>Acciones</span>
               </div>
 
               {elementosVisibles.map((item, visibleIndex) => {
@@ -1674,27 +1675,27 @@ function PurchaseForm({
                       }}
                     >
                       {item.itemType === 'Insumo'
-                        ? 'INSUMO'
-                        : 'PRODUCTO'}
+                        ? 'Insumo'
+                        : 'Producto'}
                     </small>
 
-                    {item.product}
+                    {capitalizar(item.product)}
                   </span>
 
-                  <span>{item.category}</span>
+                  <span>{capitalizar(item.category)}</span>
 
                   <span>
-                    <small>{item.color || '—'}</small>
+                    <small>{capitalizar(item.color) || '—'}</small>
                     {' · '}
 
                     {item.itemType === 'Insumo' ? (
                       <>
-                        <small>{item.material || '—'}</small>
+                        <small>{capitalizar(item.material) || '—'}</small>
                         {' · '}
-                        <small>{item.size || '—'}</small>
+                        <small>{capitalizar(item.size) || '—'}</small>
                       </>
                     ) : (
-                      <small>{item.size || '—'}</small>
+                      <small>{capitalizar(item.size) || '—'}</small>
                     )}
                   </span>
 
@@ -1747,13 +1748,13 @@ function PurchaseForm({
                 <strong>
                   {form.products.length}{' '}
                   {form.products.length === 1
-                    ? 'ELEMENTO'
-                    : 'ELEMENTOS'}
+                    ? 'elemento'
+                    : 'elementos'}
                   {hasProducts && hasSupplies
-                    ? ' (PRODUCTOS E INSUMOS)'
+                    ? ' (productos e insumos)'
                     : hasSupplies
-                      ? ' (INSUMOS)'
-                      : ' (PRODUCTOS)'}
+                      ? ' (insumos)'
+                      : ' (productos)'}
                 </strong>
 
                 <strong>{money(total)}</strong>
@@ -1784,23 +1785,6 @@ function PurchaseForm({
             : (initialValue ? 'Guardar cambios' : 'Registrar compra')}
         </button>
       </div>
-
-      {confirmacionEstado && (
-        <ConfirmModal
-          title={`¿Guardar y cambiar el estado a "${confirmacionEstado.status}"?`}
-          message={mensajeCambioEstado(confirmacionEstado.status)}
-          confirmText={confirmacionEstado.status === 'Anulada' ? 'Sí, anular' : 'Sí, guardar'}
-          cancelText="Volver"
-          confirmVariant={confirmacionEstado.status === 'Anulada' ? 'destructive' : 'primary'}
-          icon={confirmacionEstado.status === 'Anulada' ? <Icons.Ban width={22} height={22} /> : <CheckCircle2 size={24} />}
-          onClose={() => setConfirmacionEstado(null)}
-          onConfirm={() => {
-            const datos = confirmacionEstado;
-            setConfirmacionEstado(null);
-            onSave(datos);
-          }}
-        />
-      )}
     </Modal>
   );
 }
@@ -1842,6 +1826,7 @@ export default function Compras() {
   const [busquedaAplicada, setBusquedaAplicada] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('');
   const [filtroMetodoPago, setFiltroMetodoPago] = useState('');
+  const [filtroTipo, setFiltroTipo] = useState('');
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
   const [metodosPagoFiltro, setMetodosPagoFiltro] = useState([]);
@@ -1854,6 +1839,10 @@ export default function Compras() {
   const [pendingStatus, setPendingStatus] = useState('');
   const [confirmandoEstado, setConfirmandoEstado] = useState(false);
   const [alerta, setAlerta] = useState(null);
+  // Exportación: formato elegido ('pdf' | 'excel'), tipo del reporte y estado de descarga
+  const [formatoExportar, setFormatoExportar] = useState(null);
+  const [tipoExportar, setTipoExportar] = useState('ambas');
+  const [exportando, setExportando] = useState(false);
   const notificar = useCallback((type, message) => {
     alertaIdRef.current += 1;
     setAlerta({ type, message, id: alertaIdRef.current });
@@ -2027,6 +2016,7 @@ export default function Compras() {
   const claveConsulta = JSON.stringify([
     busquedaAplicada,
     filtroEstado,
+    filtroTipo,
     filtroMetodoPago,
     fechaDesde,
     fechaHasta,
@@ -2044,6 +2034,7 @@ export default function Compras() {
     obtenerComprasPaginado({
       buscar: busquedaAplicada,
       estado: filtroEstado,
+      tipo: filtroTipo,
       metodoPago: filtroMetodoPago,
       fechaDesde,
       fechaHasta,
@@ -2072,6 +2063,7 @@ export default function Compras() {
   }, [
     busquedaAplicada,
     filtroEstado,
+    filtroTipo,
     filtroMetodoPago,
     fechaDesde,
     fechaHasta,
@@ -2105,17 +2097,62 @@ export default function Compras() {
   }, []);
 
   const hayFiltrosActivos = Boolean(
-    search.trim() || filtroEstado || filtroMetodoPago || fechaDesde || fechaHasta
+    search.trim() || filtroEstado || filtroTipo || filtroMetodoPago || fechaDesde || fechaHasta
   );
 
   const limpiarFiltros = () => {
     setSearch('');
     setBusquedaAplicada('');
     setFiltroEstado('');
+    setFiltroTipo('');
     setFiltroMetodoPago('');
     setFechaDesde('');
     setFechaHasta('');
     setPage(1);
+  };
+
+  const abrirExportar = (formato) => {
+    setTipoExportar('ambas');
+    setFormatoExportar(formato);
+  };
+
+  const cerrarExportar = () => {
+    if (exportando) return;
+    setFormatoExportar(null);
+  };
+
+  // Genera el reporte con los filtros aplicados en pantalla y el tipo elegido en el modal
+  const descargarReporte = async () => {
+    if (!formatoExportar || exportando) return;
+    if (errorFechas) {
+      notificar('warning', errorFechas);
+      return;
+    }
+    const filtros = {
+      buscar: search.trim(),
+      estado: filtroEstado,
+      metodoPago: filtroMetodoPago,
+      fechaDesde,
+      fechaHasta,
+    };
+    setExportando(true);
+    try {
+      const compras = await obtenerComprasParaReporte(filtros, tipoExportar);
+      if (compras.length === 0) {
+        notificar('warning', MENSAJE_SIN_COMPRAS);
+        return;
+      }
+      const { nombreArchivo, cantidad } = formatoExportar === 'pdf'
+        ? exportarComprasPDF(compras, filtros, tipoExportar)
+        : exportarComprasExcel(compras, filtros, tipoExportar);
+      setFormatoExportar(null);
+      notificar('success', `Se exportaron ${cantidad} compra(s) en ${nombreArchivo}.`);
+    } catch (error) {
+      console.error('Error exportando compras:', error);
+      notificar('error', error.message || 'No se pudo generar el reporte.');
+    } finally {
+      setExportando(false);
+    }
   };
 
   const pageCount = Math.max(1, Math.ceil(totalRegistros / pageSize));
@@ -2242,9 +2279,12 @@ export default function Compras() {
     const porEstado = metricas?.porEstado || {};
     return {
       count: Number(metricas?.totalCompras ?? 0),
-      total: Number(metricas?.montoTotal ?? 0),
-      received: Number(porEstado.Registrada ?? 0),
       annulled: Number(porEstado.Anulada ?? 0),
+      // Por tipo: solo compras Registradas (calculado en el backend)
+      productosCount: Number(metricas?.comprasProductos ?? 0),
+      productosMonto: Number(metricas?.montoProductos ?? 0),
+      insumosCount: Number(metricas?.comprasInsumos ?? 0),
+      insumosMonto: Number(metricas?.montoInsumos ?? 0),
     };
   }, [metricas]);
 
@@ -2277,7 +2317,7 @@ export default function Compras() {
   const updatePurchase = async (data) => {
     if (!selectedPurchase || savingCompras) return;
     if (esEstadoFinal(selectedPurchase.status)) {
-      notificar('warning', `La compra está ${selectedPurchase.status} y ya no se puede editar.`);
+      notificar('warning', MENSAJE_COMPRA_ANULADA);
       return;
     }
     try {
@@ -2405,21 +2445,27 @@ export default function Compras() {
   };
 
   const kpis = useMemo(() => [
-    { icon: <Icons.Compras width={18} height={18} />, title: 'Total compras', value: stats.count, label: 'registradas' },
-    { icon: <Icons.Dollar width={18} height={18} />, title: 'Monto total', value: money(stats.total), label: 'acumulado' },
-    { icon: <Icons.Check width={18} height={18} />, title: 'Registradas', value: stats.received, label: 'confirmadas' },
+    { icon: <Icons.Compras width={18} height={18} />, title: 'Total compras', value: stats.count, label: 'en total' },
+    {
+      icon: <Shirt size={18} />,
+      title: 'Compras de productos',
+      value: money(stats.productosMonto),
+      label: `${stats.productosCount} ${stats.productosCount === 1 ? 'compra registrada' : 'compras registradas'}`,
+    },
+    {
+      icon: <Scissors size={18} />,
+      title: 'Compras de insumos',
+      value: money(stats.insumosMonto),
+      label: `${stats.insumosCount} ${stats.insumosCount === 1 ? 'compra registrada' : 'compras registradas'}`,
+    },
     { icon: <Icons.Ban width={18} height={18} />, title: 'Anuladas', value: stats.annulled, label: 'sin efecto' },
   ], [stats]);
 
   const columns = [
     {
-      header: 'Foto',
-      className: 'ru-c-col-foto',
-      render: (purchase) => (
-        <div className={`purchase-photo photo-${(purchase.number % 4) + 1}`}>
-          <Package size={17} />
-        </div>
-      ),
+      header: 'Tipo',
+      className: 'ru-c-col-tipo',
+      render: (purchase) => <TipoBadge tipo={purchase.tipoCompra} />,
     },
     {
       header: 'ID',
@@ -2436,10 +2482,15 @@ export default function Compras() {
       className: 'ru-c-col-proveedor',
       render: (purchase) => (
         <div className="provider-cell">
-          <strong title={purchase.provider}>{purchase.provider}</strong>
+          <strong title={capitalizar(purchase.provider)}>{capitalizar(purchase.provider)}</strong>
           <span>
             <span className="ru-c-inline-meta">#{purchase.number} · {purchase.status} · </span>
-            {purchase.products.length} {purchase.tipoCompra === 'Insumos' ? 'insumo(s)' : 'producto(s)'}
+            {purchase.products.length}{' '}
+            {purchase.tipoCompra === 'Insumos'
+              ? 'insumo(s)'
+              : purchase.tipoCompra === 'Mixta'
+                ? 'elemento(s)'
+                : 'producto(s)'}
           </span>
         </div>
       ),
@@ -2486,8 +2537,9 @@ export default function Compras() {
       header: 'Acciones',
       className: 'ru-c-col-acciones',
       render: (purchase) => {
-        const noEditable = purchase.status === 'Registrada' || esEstadoFinal(purchase.status);
+        // Registrada: se puede editar y anular. Anulada: ambos botones quedan deshabilitados.
         const yaAnulada = esEstadoFinal(purchase.status);
+        const noEditable = yaAnulada;
         return (
           <div className="ru-actions">
             <button
@@ -2503,18 +2555,12 @@ export default function Compras() {
             </button>
             <button
               className={`ru-icon-btn edit ${noEditable ? 'disabled' : ''}`}
-              title={
-                purchase.status === 'Registrada'
-                  ? 'Compra registrada: ya ingresó al inventario; si hubo un error, anúlala'
-                  : `Compra ${purchase.status.toLowerCase()}: no se puede editar`
-              }
+              title={noEditable ? MENSAJE_COMPRA_ANULADA : 'Editar compra'}
+              aria-label={noEditable ? MENSAJE_COMPRA_ANULADA : 'Editar compra'}
               type="button"
               disabled={noEditable}
               onClick={() => {
-                if (noEditable) {
-                  notificar('warning', `La compra está ${purchase.status} y no se puede editar.`);
-                  return;
-                }
+                if (noEditable) return;
                 setSelectedPurchase(purchase);
                 setModal('edit');
                 cargarRecursos(catalogoRecursos.categorias.length === 0);
@@ -2524,8 +2570,8 @@ export default function Compras() {
             </button>
             <button
               className={`ru-icon-btn cancel ${yaAnulada ? 'disabled' : ''}`}
-              title={yaAnulada ? `Compra ${purchase.status.toLowerCase()}: no se puede anular` : 'Anular compra'}
-              aria-label={yaAnulada ? `Compra ${purchase.status.toLowerCase()}: no se puede anular` : 'Anular compra'}
+              title={yaAnulada ? MENSAJE_COMPRA_ANULADA : 'Anular compra'}
+              aria-label={yaAnulada ? MENSAJE_COMPRA_ANULADA : 'Anular compra'}
               type="button"
               disabled={yaAnulada || savingCompras}
               onClick={() => openAnnulModal(purchase)}
@@ -2582,6 +2628,25 @@ export default function Compras() {
                       {status}
                     </option>
                   ))}
+                </select>
+              </div>
+
+              <div className="ru-filter-group">
+                <label htmlFor="compras-filtro-tipo" className="ru-filter-label">
+                  Tipo:
+                </label>
+                <select
+                  id="compras-filtro-tipo"
+                  className="ru-filter-select"
+                  value={filtroTipo}
+                  onChange={(event) => {
+                    setFiltroTipo(event.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">Todos</option>
+                  <option value="Productos">Productos</option>
+                  <option value="Insumos">Insumos</option>
                 </select>
               </div>
 
@@ -2666,16 +2731,40 @@ export default function Compras() {
               disabled={savingCompras}
             >
               <Icons.Plus width={16} height={16} />
-              <span>REGISTRAR COMPRA</span>
+              <span>Registrar compra</span>
             </button>
           }
         />
 
         <div className="ru-v-table-slot" ref={tableSlotRef}>
           <TableGlobal
-            title="Listado de Compras"
+            title="Listado de compras"
             totalCount={totalMostrado}
             pageInfoTop={`Página ${safePage} de ${pageCount}`}
+            headerActions={
+              <div className="ru-v-export-group">
+                <button
+                  type="button"
+                  className="ru-v-export-btn ru-v-export-btn--pdf"
+                  onClick={() => abrirExportar('pdf')}
+                  disabled={exportando}
+                  title="Descargar reporte de compras en PDF"
+                >
+                  <Icons.Pdf width={14} height={14} className="ru-v-export-icon--pdf" />
+                  <span>Descargar PDF</span>
+                </button>
+                <button
+                  type="button"
+                  className="ru-v-export-btn ru-v-export-btn--excel"
+                  onClick={() => abrirExportar('excel')}
+                  disabled={exportando}
+                  title="Descargar reporte de compras en Excel (.xlsx)"
+                >
+                  <Icons.Excel width={14} height={14} className="ru-v-export-icon--excel" />
+                  <span>Descargar Excel</span>
+                </button>
+              </div>
+            }
             columns={columns}
             data={visible}
             paginationText={`Mostrando ${showingFrom}–${showingTo} de ${totalMostrado} registros`}
@@ -2697,9 +2786,67 @@ export default function Compras() {
         />
       )}
 
+      {formatoExportar && (
+        <Modal
+          title={formatoExportar === 'pdf' ? 'Descargar PDF' : 'Descargar Excel'}
+          eyebrow="REPORTE DE COMPRAS"
+          onClose={cerrarExportar}
+          disabledClose={exportando}
+          className="ru-c-export-modal"
+        >
+          <div className="compras-modal-body">
+            <p className="ru-c-export-texto">
+              ¿Qué compras quieres incluir? Se aplican los filtros activos de la pantalla.
+            </p>
+            <div className="ru-c-export-opciones" role="radiogroup" aria-label="Compras a incluir">
+              {[
+                ['productos', 'Compras de productos'],
+                ['insumos', 'Compras de insumos'],
+                ['ambas', TIPOS_REPORTE.ambas.etiqueta],
+              ].map(([valor, texto]) => (
+                <label
+                  key={valor}
+                  className={`ru-c-export-opcion ${tipoExportar === valor ? 'is-selected' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name="tipo-reporte-compras"
+                    value={valor}
+                    checked={tipoExportar === valor}
+                    disabled={exportando}
+                    onChange={() => setTipoExportar(valor)}
+                  />
+                  <span>{texto}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="compras-modal-footer">
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={cerrarExportar}
+              disabled={exportando}
+            >
+              Cancelar
+            </button>
+            <button
+              className="primary-button"
+              type="button"
+              onClick={descargarReporte}
+              disabled={exportando}
+            >
+              <Icons.Download width={16} height={16} />
+              {exportando ? 'Generando...' : 'Descargar'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
       {modal === 'register' && (
         <PurchaseForm
-          title="Registrar Compra"
+          title="Registrar compra"
           eyebrow="NUEVA ORDEN"
           catalogoRecursos={catalogoRecursos}
           loadingCatalogos={loadingCatalogos}
@@ -2711,7 +2858,7 @@ export default function Compras() {
 
       {modal === 'edit' && selectedPurchase && (
         <PurchaseForm
-          title="Editar Compra"
+          title="Editar compra"
           eyebrow={`EDITANDO COMPRA #${selectedPurchase.number}`}
           initialValue={selectedPurchase}
           catalogoRecursos={catalogoRecursos}
@@ -2728,7 +2875,7 @@ export default function Compras() {
 
       {modal === 'detail' && selectedPurchase && (
         <Modal
-          title="Detalle de Compra"
+          title="Detalle de compra"
           eyebrow={`COMPRA #${selectedPurchase.number}`}
           onClose={() => {
             setSelectedPurchase(null);
@@ -2739,7 +2886,7 @@ export default function Compras() {
           <div className="compras-modal-body">
             <section className="detail-section">
               <div className="section-divider">
-                <span>INFORMACIÓN GENERAL</span>
+                <span>Información general</span>
               </div>
 
               <div className="detail-list">
@@ -2749,8 +2896,15 @@ export default function Compras() {
                 </div>
 
                 <div>
+                  <span>Tipo</span>
+                  <strong>
+                    <TipoBadge tipo={selectedPurchase.tipoCompra} />
+                  </strong>
+                </div>
+
+                <div>
                   <span>Proveedor</span>
-                  <strong>{selectedPurchase.provider}</strong>
+                  <strong>{capitalizar(selectedPurchase.provider)}</strong>
                 </div>
 
                 <div>
@@ -2784,15 +2938,21 @@ export default function Compras() {
 
             <section className="detail-section">
               <div className="section-divider">
-                <span>{selectedPurchase.tipoCompra === 'Insumos' ? 'INSUMOS COMPRADOS' : 'PRODUCTOS COMPRADOS'}</span>
+                <span>
+                  {selectedPurchase.tipoCompra === 'Insumos'
+                    ? 'Insumos comprados'
+                    : selectedPurchase.tipoCompra === 'Mixta'
+                      ? 'Productos e insumos comprados'
+                      : 'Productos comprados'}
+                </span>
               </div>
 
               <div className="detail-products">
                 <div className="detail-products-head">
-                  <span>PRODUCTO</span>
-                  <span>VARIANTE</span>
-                  <span>CANT.</span>
-                  <span>P.UNIT.</span>
+                  <span>Producto o insumo</span>
+                  <span>Detalles</span>
+                  <span>Cantidad</span>
+                  <span>Precio unitario</span>
                 </div>
 
                 {selectedPurchase.products.map((product, index) => {
@@ -2826,16 +2986,16 @@ export default function Compras() {
                       key={`${product.product}-${index}`}
                     >
                       <div>
-                        <strong>{product.product}</strong>
-                        {category ? <small>{category}</small> : null}
+                        <strong>{capitalizar(product.product)}</strong>
+                        {category ? <small>{capitalizar(category)}</small> : null}
                       </div>
 
                       <span>
-                        <small>{color || '—'}</small>{' '}
+                        <small>{capitalizar(color) || '—'}</small>{' '}
                         <small>
                           {product.itemType === 'Insumo'
-                            ? (material || size ? `${material || '—'} · ${size || '—'}` : '—')
-                            : (size || '—')}
+                            ? (material || size ? `${capitalizar(material) || '—'} · ${capitalizar(size) || '—'}` : '—')
+                            : (capitalizar(size) || '—')}
                         </small>
                       </span>
 
@@ -2872,8 +3032,8 @@ export default function Compras() {
 
       {modal === 'status' && selectedPurchase && (
         <Modal
-          title="Cambiar Estado"
-          eyebrow={`Compra #${selectedPurchase.number} · ${selectedPurchase.provider}`}
+          title="Cambiar estado"
+          eyebrow={`Compra #${selectedPurchase.number} · ${capitalizar(selectedPurchase.provider)}`}
           onClose={cancelStatusChange}
           disabledClose={savingCompras}
           className="status-modal"
@@ -2973,8 +3133,8 @@ export default function Compras() {
 
       {modal === 'annul' && selectedPurchase && (
         <Modal
-          title="Anular Compra"
-          eyebrow={`COMPRA #${selectedPurchase.number} · ${selectedPurchase.provider}`}
+          title="Anular compra"
+          eyebrow={`COMPRA #${selectedPurchase.number} · ${capitalizar(selectedPurchase.provider)}`}
           onClose={() => {
             if (savingCompras) return;
             setSelectedPurchase(null);
@@ -2989,7 +3149,7 @@ export default function Compras() {
             </div>
             <p>
               ¿Estás seguro de que deseas anular la compra <strong>#{selectedPurchase.number}</strong> de{' '}
-              <strong>{selectedPurchase.provider}</strong> por{' '}
+              <strong>{capitalizar(selectedPurchase.provider)}</strong> por{' '}
               <strong>{money(totalPurchase(selectedPurchase))}</strong>?
             </p>
             <p style={{ marginTop: '10px', fontSize: '13px', color: 'var(--muted)' }}>

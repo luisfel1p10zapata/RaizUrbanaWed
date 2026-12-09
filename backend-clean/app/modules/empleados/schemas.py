@@ -49,7 +49,9 @@ class _EmpleadoBase(BaseModel):
 
 
 class EmpleadoCreate(_EmpleadoBase):
-    """Datos para registrar un empleado y su cuenta de acceso."""
+    """Datos para registrar un empleado y su cuenta de acceso (o vincular un cliente con cuenta)."""
+
+    id_cliente_origen: int | None = Field(default=None, gt=0)
 
 
 class EmpleadoUpdate(_EmpleadoBase):

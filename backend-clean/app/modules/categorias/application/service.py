@@ -7,6 +7,7 @@ from app.modules.categorias.domain.schemas import (
     CategoriaConteoResponse,
 )
 from app.modules.categorias.domain.exceptions import (
+    CategoriaAsociadaError,
     CategoriaNoEncontradaError,
 )
 from app.modules.categorias.infrastructure.repository import (
@@ -91,6 +92,14 @@ class CategoriaService:
         return CategoriaResponse.model_validate(actualizado)
 
     def eliminar_categoria(self, categoria_id: int) -> None:
+        # Regla de negocio: no se elimina una categoría con productos asociados
+        if hasattr(self.repositorio, "contar_productos"):
+            if self.repositorio.obtener_por_id(categoria_id) is None:
+                raise CategoriaNoEncontradaError(categoria_id)
+            if self.repositorio.contar_productos(categoria_id) > 0:
+                raise CategoriaAsociadaError(
+                    "No se puede eliminar: tiene productos asociados."
+                )
         self.repositorio.eliminar(categoria_id)
 
     def obtener_conteos(self) -> CategoriaConteoResponse:

@@ -129,9 +129,11 @@ function DetalleEmpleadoModal({ empleado, numero, onClose, onEditar }) {
    MODAL: REGISTRO EXITOSO (mismo diseño que Usuario Registrado)
    ============================================================ */
 function RegistroExitosoModal({ registro, onClose }) {
+  const vinculado = Boolean(registro.vinculadoDesdeCliente);
+  const cuentaActiva = String(registro.estadoCuenta || "").toLowerCase() === "activo";
   return (
     <ModalShell
-      eyebrow="REGISTRO EXITOSO · SEGURIDAD"
+      eyebrow={vinculado ? "CUENTA VINCULADA · EMPLEADO" : "REGISTRO EXITOSO · SEGURIDAD"}
       title="Empleado Registrado"
       onClose={onClose}
       footer={
@@ -147,28 +149,53 @@ function RegistroExitosoModal({ registro, onClose }) {
         <h3 style={{ fontSize: "18px", color: "var(--primary)", margin: "0 0 6px" }}>
           {registro.nombres} {registro.apellidos}
         </h3>
-        <p style={{ fontSize: "13px", color: "var(--muted-text)", margin: 0 }}>
-          Su cuenta quedó en estado <strong style={{ color: "var(--warn-amber)" }}>Pendiente</strong>.
-        </p>
+        {vinculado ? (
+          <p style={{ fontSize: "13px", color: "var(--muted-text)", margin: 0 }}>
+            Se vinculó a su cuenta existente ({cuentaActiva ? "Activa" : registro.estadoCuenta || "Pendiente"}) con rol{" "}
+            <strong style={{ color: "var(--primary)" }}>{registro.rol}</strong>.
+          </p>
+        ) : (
+          <p style={{ fontSize: "13px", color: "var(--muted-text)", margin: 0 }}>
+            Su cuenta quedó en estado <strong style={{ color: "var(--warn-amber)" }}>Pendiente</strong>.
+          </p>
+        )}
       </div>
 
       <div className="ru-activation-banner">
-        <div style={{ fontSize: "13px", color: "var(--primary)", marginBottom: "6px" }}>
-          {registro.correoEnviado ? (
-            <>
-              <strong>Correo de activación enviado:</strong> Se envió un mensaje a <strong>{registro.correo}</strong> con
-              el enlace seguro para configurar su contraseña (vigente por 48 horas).
-            </>
-          ) : (
-            <>
-              <strong>No se pudo enviar el correo de activación</strong> a <strong>{registro.correo}</strong>.
-              Puedes reenviarlo desde la tabla con el botón de enviar activación.
-            </>
-          )}
-        </div>
-        <div style={{ fontSize: "12px", color: "var(--secondary)" }}>
-          Por seguridad, el enlace de activación solo se entrega al correo registrado del empleado.
-        </div>
+        {vinculado ? (
+          <div style={{ fontSize: "13px", color: "var(--primary)" }}>
+            {cuentaActiva ? (
+              <>
+                <strong>Acceso inmediato habilitado:</strong> El empleado puede iniciar sesión con su correo{" "}
+                <strong>{registro.correo}</strong> y su contraseña actual. También conserva su ficha de cliente.
+              </>
+            ) : (
+              <>
+                <strong>Cuenta vinculada (pendiente de activación):</strong> La cuenta{" "}
+                <strong>{registro.correo}</strong> aún no ha configurado contraseña; puedes reenviarle el enlace de activación desde la tabla.
+              </>
+            )}
+          </div>
+        ) : (
+          <>
+            <div style={{ fontSize: "13px", color: "var(--primary)", marginBottom: "6px" }}>
+              {registro.correoEnviado ? (
+                <>
+                  <strong>Correo de activación enviado:</strong> Se envió un mensaje a <strong>{registro.correo}</strong> con
+                  el enlace seguro para configurar su contraseña (vigente por 48 horas).
+                </>
+              ) : (
+                <>
+                  <strong>No se pudo enviar el correo de activación</strong> a <strong>{registro.correo}</strong>.
+                  Puedes reenviarlo desde la tabla con el botón de enviar activación.
+                </>
+              )}
+            </div>
+            <div style={{ fontSize: "12px", color: "var(--secondary)" }}>
+              Por seguridad, el enlace de activación solo se entrega al correo registrado del empleado.
+            </div>
+          </>
+        )}
       </div>
     </ModalShell>
   );
@@ -279,6 +306,9 @@ export default function Empleados() {
           nombres: payload.nombres,
           apellidos: payload.apellidos,
           correo: payload.correo,
+          rol: creado?.rol || payload.rol,
+          estadoCuenta: creado?.estado_cuenta || "Pendiente",
+          vinculadoDesdeCliente: Boolean(creado?.vinculado_desde_cliente),
           correoEnviado: Boolean(creado?.correo_activacion_enviado),
         });
       } else {
