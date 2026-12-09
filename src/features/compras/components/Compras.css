@@ -380,6 +380,20 @@
 
 .status-badge.annulled  { background: var(--red-bg);   color: var(--red-fg);   border-color: var(--red-bd); }
 
+/* ---------------- Distintivo del tipo de compra ---------------- */
+
+.ru-c-tipo-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; line-height: 1.2; }
+
+.ru-c-tipo-badge svg { flex-shrink: 0; }
+
+.ru-c-tipo-badge.productos { background: var(--blue-bg);  color: var(--blue-fg);  border-color: var(--blue-bd); }
+
+.ru-c-tipo-badge.insumos   { background: var(--amber-bg); color: var(--amber-fg); border-color: var(--amber-bd); }
+
+.ru-c-tipo-badge.mixta     { background: rgba(139, 92, 246, 0.12); color: #7c3aed; border-color: rgba(139, 92, 246, 0.32); }
+
+:is([data-theme="dark"], .dark) .ru-c-tipo-badge.mixta { color: #a78bfa; border-color: rgba(139, 92, 246, 0.4); }
+
 .status-dot.registered { color: #64748b; }
 
 .status-dot.pending   { color: #f5b800; }
@@ -470,7 +484,7 @@
 
 /* ---------------- Secciones y formularios ---------------- */
 
-.section-divider { display: flex; align-items: center; gap: 12px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 20px 0 13px; }
+.section-divider { display: flex; align-items: center; gap: 12px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.01em; text-transform: none; color: var(--muted); margin: 20px 0 13px; }
 
 .compras-modal .section-divider:first-child { margin-top: 0; }
 
@@ -491,7 +505,7 @@
 .product-editor label { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 
 .compras-modal .form-grid label > span,
-.product-editor label > span { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.product-editor label > span { font-size: 12px; font-weight: 700; letter-spacing: 0.01em; text-transform: none; color: var(--ink-soft); }
 
 
 .compras-modal .form-grid input,
@@ -1481,7 +1495,7 @@
   text-overflow: ellipsis;
 }
 
-.ru-compras-root .produccion-table-card .produccion-table tbody td.ru-c-col-foto,
+.ru-compras-root .produccion-table-card .produccion-table tbody td.ru-c-col-tipo,
 .ru-compras-root .produccion-table-card .produccion-table tbody td.ru-c-col-id,
 .ru-compras-root .produccion-table-card .produccion-table tbody td.ru-c-col-fecha,
 .ru-compras-root .produccion-table-card .produccion-table tbody td.ru-c-col-estado,
@@ -1532,7 +1546,7 @@
 }
 
 /* Proporciones de columnas en escritorio (> 1340px) — textos completos sin truncamiento */
-.ru-compras-root .ru-c-col-foto      { width: 66px; }
+.ru-compras-root .ru-c-col-tipo      { width: 124px; }
 .ru-compras-root .ru-c-col-id        { width: 72px; }
 .ru-compras-root .ru-c-col-fecha     { width: 110px; font-variant-numeric: tabular-nums; }
 .ru-compras-root .ru-c-col-proveedor { width: auto; }
@@ -1766,7 +1780,7 @@
    En tablet y móvil la tabla pasa a tarjetas (src/styles/listview.css)
    y se muestran todas las columnas. */
 @media (max-width: 1340px) and (min-width: 769px) {
-  .ru-compras-root .ru-c-col-foto { display: none !important; }
+  .ru-compras-root .ru-c-col-tipo { display: none !important; }
   .ru-compras-root .ru-c-col-id { padding-left: 18px !important; width: 76px; }
   .ru-compras-root .ru-c-col-pago { width: 194px; }
   .ru-compras-root .ru-c-col-estado { width: 138px; }
@@ -2051,4 +2065,52 @@
 
 .compras-modal-backdrop .compras-estado-ayuda--modal {
   margin: 4px 24px 14px;
+}
+
+/* ---------------- Exportar reporte (PDF / Excel) ---------------- */
+
+.ru-c-export-modal { max-width: 420px; }
+
+.ru-c-export-texto { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+
+.ru-c-export-opciones { display: flex; flex-direction: column; gap: 8px; }
+
+.ru-c-export-opcion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line, #EAD9CF);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.ru-c-export-opcion input { accent-color: var(--dark); margin: 0; cursor: pointer; }
+
+.ru-c-export-opcion.is-selected { border-color: var(--dark); background: rgba(74, 78, 105, 0.06); }
+
+/* Barra de filtros en escritorio mediano (1025px - 1680px): los filtros no caben en
+   una sola fila con el buscador y el botón; se ubican buscador + "Registrar compra"
+   arriba y los filtros debajo (igual que en 1024px), sin dejar el botón solo en una fila. */
+@media (max-width: 1680px) and (min-width: 1025px) {
+  .ru-compras-root .ru-toolbar-row--con-filtros .ru-toolbar-search {
+    order: 1;
+    flex: 1 1 220px;
+    max-width: none;
+  }
+
+  .ru-compras-root .ru-toolbar-row--con-filtros .ru-toolbar-action {
+    order: 2;
+    margin-left: auto;
+  }
+
+  .ru-compras-root .ru-toolbar-row--con-filtros .ru-toolbar-filters {
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
+  }
 }

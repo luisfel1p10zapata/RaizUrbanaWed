@@ -163,6 +163,7 @@ export function compraParaBackend(compra) {
  * al formato de Compras.jsx.
  */
 export function compraDesdeBackend(compra) {
+  // Productos, Insumos o Mixta (si tiene ambos); el backend lo deduce de los detalles
   const tipoCompra = compra.tipoCompra || 'Productos';
   const esInsumo = tipoCompra === 'Insumos';
 
@@ -192,7 +193,7 @@ export function compraDesdeBackend(compra) {
       material: detalle.material || '',
       quantity: Number(detalle.cantidad),
       unitPrice: Number(detalle.precioUnitario),
-      itemType: esInsumo ? 'Insumo' : 'Producto',
+      itemType: detalle.tipoItem || (esInsumo ? 'Insumo' : 'Producto'),
     })),
   };
 }

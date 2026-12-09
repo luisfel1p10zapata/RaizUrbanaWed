@@ -91,6 +91,11 @@ function ModalShell({ children, className = '' }) {
   );
 }
 
+const MENSAJE_CATEGORIA_CON_PRODUCTOS = 'No se puede eliminar: tiene productos asociados';
+
+// El backend envía cantidadProductos en el listado
+const tieneProductosAsociados = (categoria) => Number(categoria?.cantidadProductos) > 0;
+
 const normalizarCategoriaUI = (item) => {
   const idNumerico = item.id_categoria ?? (typeof item.id === 'number' ? item.id : String(item.id || '').replace('#', ''));
   return {
@@ -400,6 +405,7 @@ export default function Categorias() {
   };
 
   const abrirEliminar = (categoria) => {
+    if (tieneProductosAsociados(categoria)) return;
     setSelected(categoria);
     setModal('eliminar');
   };
@@ -472,7 +478,7 @@ export default function Categorias() {
       setCategorias((prev) =>
         prev.map((c) =>
           String(c.id_categoria ?? c.id).replace('#', '') === String(idReal)
-            ? { ...c, ...normalizada }
+            ? { ...c, ...normalizada, cantidadProductos: c.cantidadProductos }
             : c
         )
       );
@@ -500,7 +506,7 @@ export default function Categorias() {
       setCategorias((prev) =>
         prev.map((c) =>
           String(c.id_categoria ?? c.id).replace('#', '') === idReal
-            ? { ...c, ...normalizada, estado: normalizada.estado }
+            ? { ...c, ...normalizada, estado: normalizada.estado, cantidadProductos: c.cantidadProductos }
             : c
         )
       );
@@ -604,14 +610,23 @@ export default function Categorias() {
           >
             <Icons.Pencil width={15} height={15} />
           </button>
-          <button
-            type="button"
-            className="ru-icon-btn delete"
-            title="Eliminar categoría"
-            onClick={() => abrirEliminar(categoria)}
-          >
-            <Icons.Trash width={15} height={15} />
-          </button>
+          {(() => {
+            // Con productos asociados el botón queda deshabilitado (también se valida en el backend)
+            const bloqueada = tieneProductosAsociados(categoria);
+            const texto = bloqueada ? MENSAJE_CATEGORIA_CON_PRODUCTOS : 'Eliminar categoría';
+            return (
+              <button
+                type="button"
+                className={`ru-icon-btn delete ${bloqueada ? 'disabled' : ''}`}
+                title={texto}
+                aria-label={texto}
+                disabled={bloqueada}
+                onClick={() => abrirEliminar(categoria)}
+              >
+                <Icons.Trash width={15} height={15} />
+              </button>
+            );
+          })()}
         </div>
       ),
     },

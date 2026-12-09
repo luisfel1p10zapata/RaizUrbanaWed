@@ -159,6 +159,7 @@ def listar_compras_paginado(
     metodo_pago: str | None = None,
     fecha_desde: date | None = None,
     fecha_hasta: date | None = None,
+    tipo: str | None = Query(default=None, description="Productos o Insumos"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
     _usuario: dict[str, Any] = Depends(permiso_compras),
@@ -171,6 +172,7 @@ def listar_compras_paginado(
             metodo_pago=metodo_pago,
             fecha_desde=fecha_desde,
             fecha_hasta=fecha_hasta,
+            tipo=tipo,
             page=page,
             page_size=page_size,
         )

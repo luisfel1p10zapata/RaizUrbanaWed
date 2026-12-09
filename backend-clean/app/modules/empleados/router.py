@@ -65,6 +65,18 @@ def obtener_auxiliares_empleados(
         _manejar_error(err)
 
 
+@router.get("/clientes-con-cuenta")
+def listar_clientes_con_cuenta_para_empleado(
+    search: str | None = Query(default=None),
+    _usuario: dict[str, Any] = Depends(permiso_empleados),
+):
+    """Devuelve clientes activos que ya tienen cuenta en tb_usuario y aún no son empleados."""
+    try:
+        return EmpleadoRepository().listar_clientes_con_cuenta(search=search)
+    except Exception as err:
+        _manejar_error(err)
+
+
 @router.get("")
 def listar_empleados(
     search: str | None = Query(default=None),

@@ -15,7 +15,11 @@ from app.modules.compras.domain.exceptions import (
     ProductoNoEncontradoError,
     CompraNoEncontradaError,
 )
-from app.modules.compras.domain.schemas import fecha_hoy_colombia
+from app.modules.compras.domain.schemas import (
+    TIPO_COMPRA_MIXTA,
+    TIPOS_FILTRO,
+    fecha_hoy_colombia,
+)
 
 
 class CompraInMemoryRepository:
@@ -437,9 +441,10 @@ class CompraInMemoryRepository:
         limite: int = 500,
         offset: int = 0,
         metodo_pago: str | None = None,
+        tipo: str | None = None,
     ) -> list[dict[str, Any]]:
         ordenado = self._filtrar(
-            buscar, proveedor_id, estado, fecha_desde, fecha_hasta, metodo_pago
+            buscar, proveedor_id, estado, fecha_desde, fecha_hasta, metodo_pago, tipo
         )
         return ordenado[offset : offset + limite]
 
@@ -451,10 +456,11 @@ class CompraInMemoryRepository:
         fecha_desde: date | None = None,
         fecha_hasta: date | None = None,
         metodo_pago: str | None = None,
+        tipo: str | None = None,
     ) -> int:
         """Cuenta las compras que cumplen los filtros (para la paginación)."""
         return len(
-            self._filtrar(buscar, proveedor_id, estado, fecha_desde, fecha_hasta, metodo_pago)
+            self._filtrar(buscar, proveedor_id, estado, fecha_desde, fecha_hasta, metodo_pago, tipo)
         )
 
     def listar_metodos_pago(self) -> list[str]:
@@ -470,9 +476,16 @@ class CompraInMemoryRepository:
         fecha_desde: date | None,
         fecha_hasta: date | None,
         metodo_pago: str | None,
+        tipo: str | None = None,
     ) -> list[dict[str, Any]]:
         db_source = self.__dict__.get("_db", type(self)._db)
         resultado = copy.deepcopy(db_source)
+        if tipo and str(tipo).strip().lower() != "todos":
+            tipo_plural = "Insumos" if "insumo" in str(tipo).lower() else "Productos"
+            resultado = [
+                c for c in resultado
+                if c.get("tipo_compra") in (tipo_plural, TIPO_COMPRA_MIXTA)
+            ]
         if proveedor_id:
             resultado = [c for c in resultado if c.get("proveedor_id") == proveedor_id]
         if estado:
@@ -1023,9 +1036,17 @@ class CompraPostgresRepository:
 
     def _formatear_compra(self, raw: dict[str, Any]) -> dict[str, Any]:
         detalles = raw.get("detalles") or []
-        tipo_compra = "Productos"
-        if detalles and detalles[0].get("tipo_compra") == "Insumo":
+        # El tipo se deduce de los detalles: Productos, Insumos o Mixta si tiene ambos
+        tipos_detalle = {
+            "Insumo" if d.get("tipo_compra") == "Insumo" else "Producto"
+            for d in detalles
+        }
+        if len(tipos_detalle) > 1:
+            tipo_compra = TIPO_COMPRA_MIXTA
+        elif tipos_detalle == {"Insumo"}:
             tipo_compra = "Insumos"
+        else:
+            tipo_compra = "Productos"
 
         detalles_resp = [
             {
@@ -1039,6 +1060,7 @@ class CompraPostgresRepository:
                 "talla": d.get("talla"),
                 "categoria": d.get("categoria"),
                 "material": d.get("material"),
+                "tipo_item": "Insumo" if d.get("tipo_compra") == "Insumo" else "Producto",
             }
             for d in detalles
         ]
@@ -1202,6 +1224,15 @@ class CompraPostgresRepository:
             AND (%(fecha_desde)s::date IS NULL OR c.fecha >= %(fecha_desde)s::date)
             AND (%(fecha_hasta)s::date IS NULL OR c.fecha <= %(fecha_hasta)s::date)
             AND (
+                %(tipo)s::text IS NULL
+                OR EXISTS (
+                    SELECT 1
+                    FROM tb_det_compras dct
+                    WHERE dct.id_compra = c.id_compra
+                      AND dct.tipo_compra = %(tipo)s::text
+                )
+            )
+            AND (
                 %(buscar)s::text IS NULL
                 OR c.id_compra::text ILIKE '%%' || %(buscar)s::text || '%%'
                 OR prov.nombre ILIKE '%%' || %(buscar)s::text || '%%'
@@ -1222,6 +1253,18 @@ class CompraPostgresRepository:
             )
     """
 
+    @staticmethod
+    def _normalizar_tipo_filtro(tipo: str | None) -> str | None:
+        """Convierte el filtro Productos/Insumos al valor de tb_det_compras.tipo_compra."""
+        valor = str(tipo or "").strip().lower()
+        if not valor or valor == "todos":
+            return None
+        if valor not in TIPOS_FILTRO:
+            raise CompraInvalidaError(
+                "El tipo de compra para filtrar debe ser Productos o Insumos."
+            )
+        return TIPOS_FILTRO[valor]
+
     def _parametros_filtro(
         self,
         cursor,
@@ -1231,6 +1274,7 @@ class CompraPostgresRepository:
         fecha_desde: date | None,
         fecha_hasta: date | None,
         metodo_pago: str | None,
+        tipo: str | None = None,
     ) -> dict[str, Any] | None:
         """Prepara los parámetros de filtro. Retorna None si el estado pedido no existe."""
         id_estado = None
@@ -1239,6 +1283,7 @@ class CompraPostgresRepository:
             if id_estado is None:
                 return None
         return {
+            "tipo": self._normalizar_tipo_filtro(tipo),
             "buscar": buscar.strip() if buscar and buscar.strip() else None,
             "proveedor_id": proveedor_id,
             "id_estado": id_estado,
@@ -1257,13 +1302,14 @@ class CompraPostgresRepository:
         limite: int = 500,
         offset: int = 0,
         metodo_pago: str | None = None,
+        tipo: str | None = None,
     ) -> list[dict[str, Any]]:
         """Lista compras en una sola consulta plana con JOINs y agrupación JSON (sin N+1)."""
         try:
             with get_connection() as conn:
                 with conn.cursor() as cursor:
                     params = self._parametros_filtro(
-                        cursor, buscar, proveedor_id, estado, fecha_desde, fecha_hasta, metodo_pago
+                        cursor, buscar, proveedor_id, estado, fecha_desde, fecha_hasta, metodo_pago, tipo
                     )
                     if params is None:
                         return []
@@ -1339,8 +1385,8 @@ class CompraPostgresRepository:
                         return [self._formatear_compra(f[0]) for f in filas if f and f[0]]
                     except psycopg.Error:
                         conn.rollback()
-                        if metodo_pago:
-                            # El procedimiento antiguo no filtra por método de pago.
+                        if metodo_pago or params["tipo"]:
+                            # El procedimiento antiguo no filtra por método de pago ni por tipo.
                             raise
                         p_buscar = params["buscar"]
                         id_estado = params["id_estado"]
@@ -1382,13 +1428,14 @@ class CompraPostgresRepository:
         fecha_desde: date | None = None,
         fecha_hasta: date | None = None,
         metodo_pago: str | None = None,
+        tipo: str | None = None,
     ) -> int:
         """Cuenta las compras que cumplen los filtros (para la paginación)."""
         try:
             with get_connection() as conn:
                 with conn.cursor() as cursor:
                     params = self._parametros_filtro(
-                        cursor, buscar, proveedor_id, estado, fecha_desde, fecha_hasta, metodo_pago
+                        cursor, buscar, proveedor_id, estado, fecha_desde, fecha_hasta, metodo_pago, tipo
                     )
                     if params is None:
                         return 0
@@ -1422,24 +1469,26 @@ class CompraPostgresRepository:
         try:
             with get_connection() as conn:
                 with conn.cursor() as cursor:
-                    cursor.execute("SELECT sp_metricas_compras();")
-                    row = cursor.fetchone()
-                    if row and row[0]:
-                        m = row[0]
-                        return {
-                            "total_compras": int(m.get("total_compras", 0)),
-                            "compras_mes": int(m.get("compras_mes", 0)),
-                            "monto_total": float(m.get("monto_total", 0.0)),
-                            "promedio": float(m.get("promedio", 0.0)),
-                            "por_estado": m.get("por_estado") or {},
-                        }
-                    return {
+                    metricas = {
                         "total_compras": 0,
                         "compras_mes": 0,
                         "monto_total": 0.0,
                         "promedio": 0.0,
                         "por_estado": {},
                     }
+                    cursor.execute("SELECT sp_metricas_compras();")
+                    row = cursor.fetchone()
+                    if row and row[0]:
+                        m = row[0]
+                        metricas = {
+                            "total_compras": int(m.get("total_compras", 0)),
+                            "compras_mes": int(m.get("compras_mes", 0)),
+                            "monto_total": float(m.get("monto_total", 0.0)),
+                            "promedio": float(m.get("promedio", 0.0)),
+                            "por_estado": m.get("por_estado") or {},
+                        }
+                    metricas.update(self._metricas_por_tipo(cursor))
+                    return metricas
         except Exception:
             return {
                 "total_compras": 0,
@@ -1448,6 +1497,34 @@ class CompraPostgresRepository:
                 "promedio": 0.0,
                 "por_estado": {},
             }
+
+    @staticmethod
+    def _metricas_por_tipo(cursor) -> dict[str, Any]:
+        """Cantidad y monto de compras Registradas por tipo (según sus detalles).
+
+        Una compra mixta cuenta en ambos tipos, y su monto se reparte según
+        el subtotal de los detalles de cada tipo.
+        """
+        cursor.execute(
+            """
+            SELECT
+                COUNT(DISTINCT c.id_compra) FILTER (WHERE dc.tipo_compra = 'Producto'),
+                COALESCE(SUM(dc.cantidad * dc.precio_unitario) FILTER (WHERE dc.tipo_compra = 'Producto'), 0),
+                COUNT(DISTINCT c.id_compra) FILTER (WHERE dc.tipo_compra = 'Insumo'),
+                COALESCE(SUM(dc.cantidad * dc.precio_unitario) FILTER (WHERE dc.tipo_compra = 'Insumo'), 0)
+            FROM tb_compras c
+            JOIN tb_estado_comp ec ON ec.id_estado_comp = c.id_estado_comp
+            JOIN tb_det_compras dc ON dc.id_compra = c.id_compra
+            WHERE LOWER(BTRIM(ec.nombre)) = 'registrada';
+            """
+        )
+        fila = cursor.fetchone() or (0, 0, 0, 0)
+        return {
+            "compras_productos": int(fila[0] or 0),
+            "monto_productos": float(fila[1] or 0),
+            "compras_insumos": int(fila[2] or 0),
+            "monto_insumos": float(fila[3] or 0),
+        }
 
     def obtener_por_id(self, compra_id: int) -> dict[str, Any] | None:
         try:
@@ -1482,19 +1559,15 @@ class CompraPostgresRepository:
 
                     estado_actual = compra_actual.get("estado")
                     if estado_actual in {"Anulada", "Cancelada"}:
-                        raise CompraInvalidaError("No se puede editar una compra anulada.")
+                        raise CompraInvalidaError("Compra anulada, no se puede modificar.")
 
                     if cabecera.get("fecha") is not None and cabecera["fecha"] > fecha_hoy_colombia():
                         raise CompraInvalidaError("No se permiten fechas futuras para la compra.")
 
-                    if estado_actual in {"Registrada", "Completada"}:
-                        if cabecera.get("estado") == "Anulada":
-                            return self.anular_compra(
-                                compra_id,
-                                id_empleado=cabecera.get("id_empleado"),
-                            )
-                        raise CompraInvalidaError(
-                            "No se pueden modificar los ítems ni valores de una compra registrada. Si requiere anularla, utilice la opción Anular para revertir el inventario."
+                    if estado_actual in {"Registrada", "Completada"} and cabecera.get("estado") == "Anulada":
+                        return self.anular_compra(
+                            compra_id,
+                            id_empleado=cabecera.get("id_empleado"),
                         )
 
                     # 1. Comprobar (con caché en memoria) si sp_actualizar_compra está disponible en Supabase
@@ -1505,6 +1578,13 @@ class CompraPostgresRepository:
                         )
                         CompraPostgresRepository._tiene_sp_actualizar_cache = cursor.fetchone() is not None
                     tiene_sp_actualizar = CompraPostgresRepository._tiene_sp_actualizar_cache
+
+                    # Una compra Registrada ya impactó el inventario: solo se edita con el
+                    # procedimiento (script 020), que ajusta stock y movimientos por la diferencia.
+                    if estado_actual in {"Registrada", "Completada"} and not tiene_sp_actualizar:
+                        raise CompraInvalidaError(
+                            "No se puede editar la compra: falta instalar el procedimiento sp_actualizar_compra en la base de datos."
+                        )
 
                     # 2. Resolver llaves foráneas opcionales
                     id_prov = (

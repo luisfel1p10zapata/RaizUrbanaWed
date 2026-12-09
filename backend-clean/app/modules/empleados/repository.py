@@ -92,6 +92,71 @@ class EmpleadoRepository:
             "cargos": list(CARGOS_EMPLEADO),
         }
 
+    def listar_clientes_con_cuenta(self, search: str | None = None) -> list[dict[str, Any]]:
+        """Lista clientes activos que YA tienen cuenta en tb_usuario y aún no son empleados."""
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    SELECT
+                        c.id_cliente,
+                        c.id_usuario,
+                        c.nombres,
+                        c.apellidos,
+                        COALESCE(td.sigla, 'CC') AS tipo_doc,
+                        COALESCE(c.documento, '') AS documento,
+                        COALESCE(c.telefono, '') AS telefono,
+                        COALESCE(c.direccion, '') AS direccion,
+                        u.correo,
+                        u.estado AS estado_cuenta
+                    FROM public.tb_cliente c
+                    JOIN public.tb_usuario u ON u.id_usuario = c.id_usuario
+                    LEFT JOIN public.tb_tipodoc td ON td.id_tipodoc = c.id_tipodoc
+                    WHERE c.id_usuario IS NOT NULL
+                      AND COALESCE(c.es_cliente_general, FALSE) = FALSE
+                      AND LOWER(BTRIM(COALESCE(c.estado, ''))) = 'activo'
+                      AND LOWER(BTRIM(COALESCE(u.estado, ''))) IN ('activo', 'pendiente')
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM public.tb_empleado e
+                          WHERE e.id_usuario = c.id_usuario
+                      )
+                    ORDER BY c.nombres ASC, c.apellidos ASC, c.id_cliente ASC;
+                    """
+                )
+                filas = [
+                    {
+                        "id_cliente": r["id_cliente"],
+                        "id_usuario": r["id_usuario"],
+                        "nombres": r["nombres"] or "",
+                        "apellidos": r["apellidos"] or "",
+                        "nombre_completo": f"{r['nombres'] or ''} {r['apellidos'] or ''}".strip(),
+                        "tipo_doc": r["tipo_doc"] or "CC",
+                        "documento": r["documento"] or "",
+                        "telefono": r["telefono"] or "",
+                        "direccion": r["direccion"] or "",
+                        "correo": r["correo"] or "",
+                        "estado_cuenta": r["estado_cuenta"] or "Activo",
+                    }
+                    for r in cursor.fetchall()
+                ]
+
+        if search and search.strip():
+            tokens = [t for t in _norm(search).split() if t]
+            filas = [
+                f
+                for f in filas
+                if all(
+                    tok
+                    in _norm(
+                        f"{f['nombre_completo']} {f['correo']} {f['documento']} {f['telefono']}"
+                    )
+                    for tok in tokens
+                )
+            ]
+
+        return filas
+
     def _select_base_sql(self) -> str:
         return """
             SELECT
@@ -207,6 +272,43 @@ class EmpleadoRepository:
         return self._serializar(dict(fila)) if fila else None
 
     def crear(self, datos: dict[str, Any]) -> dict[str, Any]:
+        id_cliente_origen = datos.get("id_cliente_origen")
+
+        if id_cliente_origen is not None:
+            with get_connection() as conn:
+                with conn.cursor(row_factory=dict_row) as cursor:
+                    id_tipodoc = self._resolver_id_tipodoc(cursor, datos["tipo_doc"])
+                    id_rol = self._resolver_id_rol(cursor, datos["rol"])
+
+                    cursor.execute(
+                        """
+                        SELECT *
+                        FROM public.sp_crear_empleado_desde_cliente(
+                            %s, %s, %s, %s, %s, %s, %s, %s, %s
+                        );
+                        """,
+                        (
+                            int(id_cliente_origen),
+                            datos["nombres"],
+                            datos["apellidos"],
+                            id_tipodoc,
+                            datos["documento"],
+                            datos["telefono"],
+                            datos.get("direccion"),
+                            datos["cargo"],
+                            id_rol,
+                        ),
+                    )
+                    creado = cursor.fetchone()
+                    id_empleado = int(creado["id_empleado"])
+
+            empleado = self.obtener_por_id(id_empleado)
+            return {
+                **empleado,
+                "correo_activacion_enviado": False,
+                "vinculado_desde_cliente": True,
+            }
+
         token = secrets.token_urlsafe(32)
         token_hash = self._hash_token(token)
 
@@ -256,6 +358,7 @@ class EmpleadoRepository:
         return {
             **empleado,
             "correo_activacion_enviado": correo_enviado,
+            "vinculado_desde_cliente": False,
         }
 
     def reenviar_activacion(self, id_empleado: int) -> dict[str, Any]:

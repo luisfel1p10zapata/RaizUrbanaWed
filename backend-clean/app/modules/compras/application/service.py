@@ -138,6 +138,7 @@ class CompraService:
         metodo_pago: str | None = None,
         fecha_desde: date | None = None,
         fecha_hasta: date | None = None,
+        tipo: str | None = None,
         page: int = 1,
         page_size: int = 10,
     ) -> CompraPagina:
@@ -157,6 +158,7 @@ class CompraService:
             "metodo_pago": metodo_pago,
             "fecha_desde": fecha_desde,
             "fecha_hasta": fecha_hasta,
+            "tipo": tipo,
         }
 
         total = self.repositorio.contar(**filtros)
@@ -208,9 +210,7 @@ class CompraService:
 
         estado = compra.get("estado")
         if estado in ESTADOS_FINALES:
-            raise CompraInvalidaError(
-                f"La compra #{compra_id} está {estado} y ya no se puede editar ni cambiar de estado."
-            )
+            raise CompraInvalidaError("Compra anulada, no se puede modificar.")
         return compra
 
     def actualizar_compra(
@@ -219,14 +219,14 @@ class CompraService:
         datos: CompraUpdate,
         id_empleado: int | None = None,
     ) -> CompraResponse:
-        """Las compras registradas no editan ítems; si hubo un error, deben anularse."""
+        """Edita una compra Registrada.
 
-        compra_actual = self._validar_compra_modificable(compra_id)
-        if compra_actual.get("estado") == "Registrada":
-            raise CompraInvalidaError(
-                f"La compra #{compra_id} está Registrada y ya impactó el inventario. "
-                "No se puede editar; si hubo un error, anúlala."
-            )
+        Si cambian productos, insumos o cantidades, el repositorio ajusta el stock y
+        los movimientos de insumo por la diferencia en una sola transacción, y rechaza
+        el cambio si el stock quedaría negativo. Una compra Anulada no se modifica.
+        """
+
+        self._validar_compra_modificable(compra_id)
 
         cabecera, detalles = self._preparar_datos(datos, es_creacion=False)
         cabecera["id_empleado"] = id_empleado

@@ -1533,50 +1533,205 @@
 }
 
 /* ============ RESPONSIVE (1366×768, 1920×1080, TABLET, MÓVIL) ============ */
-@media (max-height: 820px) and (min-width: 769px) {
+/* Portátiles estándar (1366×768, 1280×720, 1440×900):
+   mantiene las mismas 5 filas, 4 KPIs, 2 gráficas lado a lado y 4 tarjetas de área sin recortes */
+@media (max-width: 1440px) and (min-width: 769px), (max-height: 820px) and (min-width: 769px) {
   .admin-content:has(.ru-dashboard-root) {
-    padding: 8px 22px 16px !important;
+    padding: 8px 18px 16px !important;
   }
 
   .ru-dash-container {
-    gap: 11px;
+    gap: 10px;
   }
 
   .ru-dash-title {
-    font-size: 1.34rem;
+    font-size: 1.32rem;
+  }
+
+  .ru-dash-subtitle {
+    font-size: 0.74rem;
+  }
+
+  .ru-dash-date-pill {
+    padding: 5px 10px;
+    font-size: 0.71rem;
   }
 
   .ru-filters-card {
-    padding: 7px 12px;
+    padding: 7px 11px;
+  }
+
+  .ru-filters-single-row {
+    gap: 8px;
+  }
+
+  .ru-preset-btn {
+    font-size: 0.71rem;
+    padding: 4px 9px;
+  }
+
+  .ru-filters-controls {
+    gap: 6px;
+  }
+
+  .ru-filter-inline {
+    gap: 4px;
+    font-size: 0.7rem;
+  }
+
+  .ru-filters-controls input {
+    height: 30px;
+    padding: 0 7px;
+    font-size: 0.72rem;
+    width: 122px;
+  }
+
+  .ru-more-filters-btn {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 0.72rem;
+  }
+
+  .ru-reset-btn {
+    height: 30px;
+    width: 30px;
   }
 
   .ru-dashboard-root .ru-kpi-grid,
   .ru-charts-grid,
   .ru-areas-grid {
-    gap: 12px;
+    gap: 10px;
   }
 
   .ru-dashboard-root .ru-kpi-card {
-    padding: 11px 14px;
-    gap: 6px;
+    padding: 11px 13px;
+    gap: 5px;
+  }
+
+  .ru-kpi-label {
+    font-size: 0.72rem;
+  }
+
+  .ru-dashboard-root .ru-kpi-icon {
+    width: 25px;
+    height: 25px;
   }
 
   .ru-dashboard-root .ru-kpi-value {
-    font-size: 1.4rem;
+    font-size: clamp(1.12rem, 1.32vw, 1.36rem);
+  }
+
+  .ru-dashboard-root .ru-kpi-unit {
+    font-size: 0.68rem;
+  }
+
+  .ru-kpi-delta {
+    font-size: 0.65rem;
+    padding: 2px 6px;
+  }
+
+  .ru-dashboard-root .ru-kpi-subtext {
+    font-size: 0.68rem;
   }
 
   .ru-panel-card {
-    padding: 13px 16px;
+    padding: 12px 14px;
+    gap: 9px;
+  }
+
+  .ru-panel-header {
+    gap: 8px;
+  }
+
+  .ru-panel-title {
+    font-size: 0.93rem;
+  }
+
+  .ru-panel-subtitle {
+    font-size: 0.7rem;
+  }
+
+  .ru-panel-actions {
+    gap: 6px;
+  }
+
+  .ru-seg-btn {
+    font-size: 0.67rem;
+    padding: 3.5px 8px;
+  }
+
+  .ru-detail-btn {
+    padding: 4.5px 9px;
+    font-size: 0.69rem;
+  }
+
+  .ru-data-table {
+    font-size: 0.74rem;
+  }
+
+  .ru-data-table th {
+    padding: 6px 8px;
+    font-size: 0.65rem;
+  }
+
+  .ru-data-table td {
+    padding: 6px 8px;
+  }
+
+  .ru-cell-secondary {
+    font-size: 0.67rem;
+  }
+
+  .ru-priority-alerts-list {
+    gap: 8px;
+  }
+
+  .ru-alert-row-card {
+    padding: 9px 12px;
     gap: 10px;
+  }
+
+  .ru-alert-title {
+    font-size: 0.78rem;
+  }
+
+  .ru-alert-impact {
+    font-size: 0.77rem;
   }
 
   .ru-area-card {
-    padding: 12px 14px;
-    gap: 10px;
+    padding: 11px 13px;
+    gap: 9px;
+  }
+
+  .ru-area-card-icon {
+    width: 25px;
+    height: 25px;
+  }
+
+  .ru-area-card-title {
+    font-size: 0.9rem;
+  }
+
+  .ru-area-metrics {
+    gap: 8px;
+    padding-top: 8px;
+  }
+
+  .ru-area-metric-label {
+    font-size: 0.65rem;
+  }
+
+  .ru-area-metric-val {
+    font-size: clamp(0.84rem, 0.98vw, 0.95rem);
+  }
+
+  .ru-area-metric-meta {
+    font-size: 0.64rem;
   }
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1140px) {
   .ru-areas-grid.cols-4,
   .ru-areas-grid.cols-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));

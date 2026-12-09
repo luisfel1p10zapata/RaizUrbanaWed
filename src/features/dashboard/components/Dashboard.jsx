@@ -310,6 +310,20 @@ export default function Dashboard() {
   const [cargandoAreas, setCargandoAreas] = useState(true);
   const [error, setError] = useState("");
   const [recargaSeq, setRecargaSeq] = useState(0);
+  const [alturaGrafica, setAlturaGrafica] = useState(() =>
+    typeof window !== "undefined" && (window.innerHeight <= 820 || window.innerWidth <= 1440)
+      ? 198
+      : 230
+  );
+
+  useEffect(() => {
+    const actualizarAltura = () => {
+      const compacta = window.innerHeight <= 820 || window.innerWidth <= 1440;
+      setAlturaGrafica(compacta ? 198 : 230);
+    };
+    window.addEventListener("resize", actualizarAltura);
+    return () => window.removeEventListener("resize", actualizarAltura);
+  }, []);
 
   const [modalConfig, setModalConfig] = useState({
     abierto: false,
@@ -1022,8 +1036,8 @@ export default function Dashboard() {
               <div className="ru-dash-empty-state">No hay datos en este periodo</div>
             ) : flujoCaja.length === 1 ? (
               <DashboardChartFrame
-                height={230}
-                chartKey={`flujo-bar-1m-${puedeVerRentabilidad}`}
+                height={alturaGrafica}
+                chartKey={`flujo-bar-1m-${puedeVerRentabilidad}-${alturaGrafica}`}
               >
                 <BarChart
                   data={flujoCaja}
@@ -1116,8 +1130,8 @@ export default function Dashboard() {
               </DashboardChartFrame>
             ) : (
               <DashboardChartFrame
-                height={230}
-                chartKey={`flujo-area-${puedeVerRentabilidad}-${flujoCaja.length}`}
+                height={alturaGrafica}
+                chartKey={`flujo-area-${puedeVerRentabilidad}-${flujoCaja.length}-${alturaGrafica}`}
               >
                 <AreaChart
                   data={flujoCaja}
@@ -1279,7 +1293,7 @@ export default function Dashboard() {
             ) : !hayDatosRentabilidad ? (
               <div className="ru-dash-empty-state">No hay datos en este periodo</div>
             ) : puedeVerRentabilidad && modoRentabilidad === "margen" ? (
-              <DashboardChartFrame height={230} chartKey="rent-margen-horizontal">
+              <DashboardChartFrame height={alturaGrafica} chartKey={`rent-margen-horizontal-${alturaGrafica}`}>
                 <BarChart
                   data={rentabilidadGrafica}
                   layout="vertical"
@@ -1350,8 +1364,8 @@ export default function Dashboard() {
               </DashboardChartFrame>
             ) : (
               <DashboardChartFrame
-                height={230}
-                chartKey={`rent-monto-vertical-${puedeVerRentabilidad}`}
+                height={alturaGrafica}
+                chartKey={`rent-monto-vertical-${puedeVerRentabilidad}-${alturaGrafica}`}
               >
                 <BarChart
                   data={rentabilidadGrafica}

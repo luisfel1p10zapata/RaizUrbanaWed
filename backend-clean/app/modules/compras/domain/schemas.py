@@ -46,6 +46,17 @@ def normalizar_estado(valor: str) -> str:
 
 TIPOS_COMPRA = {"Productos", "Insumos"}
 
+# Tipos que se muestran en el listado: se deducen de los detalles de la compra.
+TIPO_COMPRA_MIXTA = "Mixta"
+
+# Valores aceptados por el filtro "Tipo" del listado.
+TIPOS_FILTRO = {
+    "productos": "Producto",
+    "producto": "Producto",
+    "insumos": "Insumo",
+    "insumo": "Insumo",
+}
+
 
 class CompraDetalleCreate(CamelModel):
     """Información de un producto o insumo incluido en una compra."""
@@ -146,6 +157,8 @@ class CompraDetalleResponse(CamelModel):
     talla: str | None = None
     categoria: str | None = None
     material: str | None = None
+    # Tipo del ítem: "Producto" o "Insumo"
+    tipo_item: str | None = None
 
 
 class CompraResponse(CamelModel):
@@ -173,6 +186,11 @@ class CompraMetricasResponse(CamelModel):
     monto_total: float = 0.0
     promedio: float = 0.0
     por_estado: dict[str, int] = Field(default_factory=dict)
+    # Por tipo, solo compras Registradas (una compra mixta cuenta en ambos)
+    compras_productos: int = 0
+    monto_productos: float = 0.0
+    compras_insumos: int = 0
+    monto_insumos: float = 0.0
 
 
 CompraPagina = Pagina[CompraResponse]

@@ -145,7 +145,7 @@
     box-shadow: 0 12px 30px -16px rgba(0, 0, 0, 0.45);
 }
 
-@media (max-height: 780px) and (min-width: 769px) {
+@media (max-height: 820px) and (min-width: 769px), (max-width: 1440px) and (min-width: 769px) {
     .ru-barra-admin {
         min-height: 44px;
         margin-bottom: 6px;

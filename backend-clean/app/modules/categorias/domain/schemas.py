@@ -52,6 +52,8 @@ class CategoriaResponse(CamelModel):
     estado: bool
     tipo_categoria: str | None = "Producto"
     foto_categoria: str | None = None
+    # Productos asociados (solo se calcula en el listado); sirve para bloquear la eliminación
+    cantidad_productos: int | None = None
 
 
 class CategoriaConteoResponse(CamelModel):

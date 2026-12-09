@@ -106,16 +106,26 @@
 
 
 /* ==========================================================================
-   2. SINCRONIZACIÓN CON LA BARRA LATERAL (AdminSidebar: 226px / 72px en <= 1200px)
+   2. SINCRONIZACIÓN CON LA BARRA LATERAL (AdminSidebar: 224px en <=1440, 214px en <=1200)
    ========================================================================== */
+@media (max-width: 1440px) and (min-width: 769px), (max-height: 820px) and (min-width: 769px) {
+  .admin-content:has(.ru-list-view) {
+    margin-left: 224px !important;
+  }
+
+  .admin-layout.sidebar-collapsed .admin-content:has(.ru-list-view) {
+    margin-left: 70px !important;
+  }
+}
+
 @media (max-width: 1200px) and (min-width: 769px) {
   .admin-content:has(.ru-list-view) {
-    margin-left: 226px !important;
+    margin-left: 214px !important;
     padding: 14px 16px 18px;
   }
 
   .admin-layout.sidebar-collapsed .admin-content:has(.ru-list-view) {
-    margin-left: 72px !important;
+    margin-left: 68px !important;
   }
 }
 
