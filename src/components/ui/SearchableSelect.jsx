@@ -1,13 +1,61 @@
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback, useId } from 'react';
 import { ChevronDown, X } from 'lucide-react';
+
+const ALTO_MAXIMO_LISTA = 220;
+const ALTO_MINIMO_LISTA = 120;
 
 const normalizar = (texto) => {
   if (!texto) return '';
   return String(texto)
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
+    .replace(/[̀-ͯ]/g, '');
 };
+
+/** Contenedor con scroll más cercano (p. ej. el cuerpo de un modal). */
+function buscarContenedorConScroll(elemento) {
+  let actual = elemento?.parentElement;
+
+  while (actual && actual !== document.body) {
+    const { overflowY } = window.getComputedStyle(actual);
+
+    if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'hidden') {
+      return actual;
+    }
+
+    actual = actual.parentElement;
+  }
+
+  return null;
+}
+
+/**
+ * Calcula si la lista cabe debajo del campo; si no, la abre hacia arriba
+ * para que no quede recortada por el modal ni obligue a hacer scroll.
+ */
+function calcularPosicionLista(campo) {
+  if (!campo) return { arriba: false, alto: ALTO_MAXIMO_LISTA };
+
+  const rect = campo.getBoundingClientRect();
+  const contenedor = buscarContenedorConScroll(campo);
+  const limites = contenedor
+    ? contenedor.getBoundingClientRect()
+    : { top: 0, bottom: window.innerHeight };
+
+  const limiteSuperior = Math.max(limites.top, 0);
+  const limiteInferior = Math.min(limites.bottom, window.innerHeight);
+
+  const espacioAbajo = limiteInferior - rect.bottom - 8;
+  const espacioArriba = rect.top - limiteSuperior - 8;
+
+  const arriba = espacioAbajo < ALTO_MAXIMO_LISTA && espacioArriba > espacioAbajo;
+  const disponible = arriba ? espacioArriba : espacioAbajo;
+
+  return {
+    arriba,
+    alto: Math.max(ALTO_MINIMO_LISTA, Math.min(ALTO_MAXIMO_LISTA, disponible)),
+  };
+}
 
 export default function SearchableSelect({
   id,
@@ -25,10 +73,18 @@ export default function SearchableSelect({
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const [posicion, setPosicion] = useState({ arriba: false, alto: ALTO_MAXIMO_LISTA });
 
   const containerRef = useRef(null);
   const inputRef = useRef(null);
   const listRef = useRef(null);
+
+  // Evita que el foco devuelto al campo (tras limpiar) vuelva a abrir la lista.
+  const omitirAperturaRef = useRef(false);
+
+  const idBase = useId();
+  const idLista = `${id || idBase}-lista`;
+  const idOpcion = (indice) => `${id || idBase}-opcion-${indice}`;
 
   // Normalizar opciones a { value, label, disabled }
   const normalizedOptions = useMemo(() => {
@@ -63,21 +119,40 @@ export default function SearchableSelect({
     }
   }, [selectedOption, isOpen]);
 
-  // Click outside para cerrar
+  const abrir = useCallback(() => {
+    if (disabled) return;
+    setPosicion(calcularPosicionLista(inputRef.current));
+    setIsOpen(true);
+  }, [disabled]);
+
+  /** Cierra la lista y restaura el texto de la opción seleccionada. */
+  const cerrar = useCallback(() => {
+    setIsOpen(false);
+    setHighlightedIndex(-1);
+    setSearchTerm(selectedOption ? selectedOption.label : '');
+  }, [selectedOption]);
+
+  // Clic o toque fuera del selector: se escucha en fase de captura para que
+  // funcione aunque un modal detenga la propagación de sus eventos.
   useEffect(() => {
-    const handleClickOutside = (e) => {
+    if (!isOpen) return undefined;
+
+    const handlePointerOutside = (e) => {
       if (containerRef.current && !containerRef.current.contains(e.target)) {
-        if (isOpen) {
-          setIsOpen(false);
-          // Restaurar label original si el usuario escribió algo que no seleccionó
-          setSearchTerm(selectedOption ? selectedOption.label : '');
-          if (onBlur) onBlur({ target: { id, name, value } });
-        }
+        cerrar();
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isOpen, selectedOption, onBlur, id, name, value]);
+
+    document.addEventListener('pointerdown', handlePointerOutside, true);
+    return () => document.removeEventListener('pointerdown', handlePointerOutside, true);
+  }, [isOpen, cerrar]);
+
+  // Mantener visible la opción resaltada al navegar con el teclado.
+  useEffect(() => {
+    if (!isOpen || highlightedIndex < 0) return;
+    const opcion = listRef.current?.children[highlightedIndex];
+    opcion?.scrollIntoView?.({ block: 'nearest' });
+  }, [highlightedIndex, isOpen]);
 
   const selectOption = useCallback(
     (opt) => {
@@ -97,7 +172,7 @@ export default function SearchableSelect({
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!isOpen) {
-        setIsOpen(true);
+        abrir();
         setHighlightedIndex(0);
       } else {
         setHighlightedIndex((prev) => {
@@ -108,7 +183,7 @@ export default function SearchableSelect({
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (!isOpen) {
-        setIsOpen(true);
+        abrir();
         setHighlightedIndex(filteredOptions.length - 1);
       } else {
         setHighlightedIndex((prev) => {
@@ -122,27 +197,63 @@ export default function SearchableSelect({
         selectOption(filteredOptions[highlightedIndex]);
       }
     } else if (e.key === 'Escape') {
-      e.preventDefault();
-      setIsOpen(false);
-      setSearchTerm(selectedOption ? selectedOption.label : '');
-    } else if (e.key === 'Tab') {
+      // Con la lista abierta, Escape solo cierra la lista (no el modal).
       if (isOpen) {
-        setIsOpen(false);
-        setSearchTerm(selectedOption ? selectedOption.label : '');
-        if (onBlur) onBlur({ target: { id, name, value } });
+        e.preventDefault();
+        e.stopPropagation();
+        e.nativeEvent?.stopImmediatePropagation?.();
+        cerrar();
       }
+    } else if (e.key === 'Tab') {
+      if (isOpen) cerrar();
     }
+  };
+
+  // Al salir del selector (Tab, clic en otro campo...) se cierra la lista y
+  // se avisa al formulario para que muestre la validación del campo.
+  const handleContainerBlur = (e) => {
+    if (containerRef.current?.contains(e.relatedTarget)) return;
+    if (isOpen) cerrar();
+    if (onBlur) onBlur({ target: { id, name, value } });
   };
 
   const handleInputChange = (e) => {
     setSearchTerm(e.target.value);
-    if (!isOpen) setIsOpen(true);
+    if (!isOpen) abrir();
     setHighlightedIndex(0);
   };
 
   const handleInputFocus = () => {
+    if (omitirAperturaRef.current) {
+      omitirAperturaRef.current = false;
+      return;
+    }
+
     if (!disabled && !isOpen) {
-      setIsOpen(true);
+      abrir();
+      setSearchTerm('');
+    }
+  };
+
+  const handleInputClick = () => {
+    if (!disabled && !isOpen) {
+      abrir();
+      setSearchTerm('');
+    }
+  };
+
+  // Clic en la flecha o el borde del campo: alterna la lista sin perder el foco.
+  const handleWrapMouseDown = (e) => {
+    if (disabled || e.target === inputRef.current || e.target.closest('button')) return;
+
+    e.preventDefault();
+
+    if (document.activeElement !== inputRef.current) {
+      inputRef.current?.focus();
+    } else if (isOpen) {
+      cerrar();
+    } else {
+      abrir();
       setSearchTerm('');
     }
   };
@@ -152,6 +263,12 @@ export default function SearchableSelect({
     onChange && onChange('');
     setSearchTerm('');
     setIsOpen(false);
+    setHighlightedIndex(-1);
+
+    if (document.activeElement !== inputRef.current) {
+      omitirAperturaRef.current = true;
+    }
+
     inputRef.current?.focus();
   };
 
@@ -159,7 +276,10 @@ export default function SearchableSelect({
     <div
       ref={containerRef}
       style={{ position: 'relative', width: '100%' }}
-      className={`ru-searchable-select-container ${disabled ? 'is-disabled' : ''}`}
+      className={`ru-searchable-select-container ${disabled ? 'is-disabled' : ''} ${
+        isOpen ? 'is-open' : ''
+      }`}
+      onBlur={handleContainerBlur}
     >
       <div
         className="ru-form-input-wrap"
@@ -168,12 +288,7 @@ export default function SearchableSelect({
           alignItems: 'center',
           position: 'relative',
         }}
-        onClick={() => {
-          if (!disabled) {
-            inputRef.current?.focus();
-            if (!isOpen) setIsOpen(true);
-          }
-        }}
+        onMouseDown={handleWrapMouseDown}
       >
         <input
           ref={inputRef}
@@ -182,7 +297,13 @@ export default function SearchableSelect({
           type="text"
           role="combobox"
           aria-expanded={isOpen}
+          aria-controls={idLista}
           aria-autocomplete="list"
+          aria-activedescendant={
+            isOpen && highlightedIndex >= 0 && highlightedIndex < filteredOptions.length
+              ? idOpcion(highlightedIndex)
+              : undefined
+          }
           aria-invalid={hasError}
           aria-describedby={errorId}
           autoComplete="off"
@@ -191,6 +312,7 @@ export default function SearchableSelect({
           value={searchTerm}
           onChange={handleInputChange}
           onFocus={handleInputFocus}
+          onClick={handleInputClick}
           onKeyDown={handleKeyDown}
           className={`ru-form-input ${hasError ? 'is-invalid' : ''} ${className}`}
           style={{
@@ -233,8 +355,9 @@ export default function SearchableSelect({
               color: '#64748b',
               transform: isOpen ? 'rotate(180deg)' : 'none',
               transition: 'transform 0.15s ease',
-              pointerEvents: 'none',
+              cursor: disabled ? 'not-allowed' : 'pointer',
             }}
+            aria-hidden="true"
           />
         </div>
       </div>
@@ -243,14 +366,20 @@ export default function SearchableSelect({
       {isOpen && (
         <ul
           ref={listRef}
+          id={idLista}
           role="listbox"
+          // Evita que el campo pierda el foco al usar la barra de la lista.
+          onMouseDown={(e) => e.preventDefault()}
           style={{
             position: 'absolute',
-            top: 'calc(100% + 4px)',
+            ...(posicion.arriba
+              ? { bottom: 'calc(100% + 4px)' }
+              : { top: 'calc(100% + 4px)' }),
             left: 0,
             right: 0,
-            maxHeight: '220px',
+            maxHeight: `${posicion.alto}px`,
             overflowY: 'auto',
+            overscrollBehavior: 'contain',
             background: 'var(--bg-card, #ffffff)',
             border: '1px solid var(--border-color, #cbd5e1)',
             borderRadius: '6px',
@@ -281,6 +410,7 @@ export default function SearchableSelect({
               return (
                 <li
                   key={opt.value}
+                  id={idOpcion(idx)}
                   role="option"
                   aria-selected={isSelected}
                   aria-disabled={opt.disabled}
@@ -308,9 +438,10 @@ export default function SearchableSelect({
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
+                    gap: '8px',
                   }}
                 >
-                  <span>{opt.label}</span>
+                  <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{opt.label}</span>
                   {isSelected && (
                     <span style={{ fontSize: '11px', color: '#2563eb' }}>✓</span>
                   )}

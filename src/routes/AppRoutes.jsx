@@ -240,11 +240,6 @@ const AppRoutes = () => {
                 path="/categorias"
                 element={<Categorias />}
               />
-
-              <Route
-                path="/inventario/categoria-insumos"
-                element={<CategoriaInsumos />}
-              />
             </Route>
 
 
@@ -333,6 +328,11 @@ const AppRoutes = () => {
               <Route
                 path="/inventario/insumos"
                 element={<Insumos />}
+              />
+
+              <Route
+                path="/inventario/categoria-insumos"
+                element={<CategoriaInsumos />}
               />
             </Route>
 

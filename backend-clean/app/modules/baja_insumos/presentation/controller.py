@@ -139,11 +139,17 @@ def registrar_baja(
 ):
     """Registra una baja para el empleado autenticado."""
 
+    # id_empleado viene de tb_empleado.id_usuario (ver accesos):
+    # nunca se usa el id del usuario como si fuera el del empleado.
     id_empleado = usuario.get("id_empleado")
     if not id_empleado:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="La cuenta autenticada no tiene una ficha de empleado asociada.",
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Tu cuenta no tiene un empleado activo asociado, "
+                "así que no se registró la baja. Pide al "
+                "administrador que vincule tu usuario a un empleado."
+            ),
         )
 
     try:
@@ -154,7 +160,7 @@ def registrar_baja(
 
     except psycopg.Error as error:
         # La función SQL usa 22023 para errores de validación.
-        if error.sqlstate == "22023":
+        if error.sqlstate in ("22023", "23514"):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=(

@@ -28,6 +28,7 @@ from app.modules.insumos.domain.exceptions import (
 )
 
 from app.modules.insumos.domain.schemas import (
+    InsumoCategoriaAsignar,
     InsumoCreate,
     InsumoEstadoUpdate,
     InsumoResponse,
@@ -318,10 +319,41 @@ def actualizar_insumo(
         verificar_gestion_insumos
     ),
 ):
-    """Actualiza los datos editables de un insumo."""
+    """Actualiza solo el stock mínimo y la imagen del insumo.
+
+    Si la solicitud incluye otros campos (nombre, costo, stock,
+    categoría, material, tamaño...), se responde 422.
+    """
 
     try:
         return InsumoService().actualizar_insumo(
+            insumo_id,
+            datos,
+        )
+
+    except Exception as error:
+        manejar_error(error)
+
+
+@router.patch(
+    "/{insumo_id}/categoria-insumo",
+    response_model=InsumoResponse,
+)
+def asignar_categoria_insumo(
+    datos: InsumoCategoriaAsignar,
+    insumo_id: int = Path(..., gt=0),
+    usuario: dict[str, Any] = Depends(
+        verificar_gestion_insumos
+    ),
+):
+    """Transición: asigna la categoría a un insumo que no la tiene.
+
+    Solo funciona una vez por insumo (id_categoria_insumo NULL).
+    No permite cambiar una categoría ya asignada ni otros datos.
+    """
+
+    try:
+        return InsumoService().asignar_categoria_insumo(
             insumo_id,
             datos,
         )

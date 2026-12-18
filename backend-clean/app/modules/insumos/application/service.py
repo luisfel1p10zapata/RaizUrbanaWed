@@ -4,6 +4,7 @@ from app.modules.insumos.domain.exceptions import (
     InsumoNoEncontradoError,
 )
 from app.modules.insumos.domain.schemas import (
+    InsumoCategoriaAsignar,
     InsumoCreate,
     InsumoResponse,
     InsumoUpdate,
@@ -69,11 +70,25 @@ class InsumoService:
         insumo_id: int,
         datos: InsumoUpdate,
     ) -> InsumoResponse:
-        """Actualiza los datos editables de un insumo."""
+        """Actualiza solo el stock mínimo y la imagen."""
 
         actualizado = self.repositorio.actualizar(
             insumo_id,
             datos.model_dump(),
+        )
+
+        return InsumoResponse.model_validate(actualizado)
+
+    def asignar_categoria_insumo(
+        self,
+        insumo_id: int,
+        datos: InsumoCategoriaAsignar,
+    ) -> InsumoResponse:
+        """Asigna la categoría a un insumo antiguo sin categoría."""
+
+        actualizado = self.repositorio.asignar_categoria_insumo(
+            insumo_id,
+            datos.id_categoria_insumo,
         )
 
         return InsumoResponse.model_validate(actualizado)

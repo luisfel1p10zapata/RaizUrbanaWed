@@ -15,9 +15,16 @@ class BajaInsumoRepository:
         id_insumo: int,
         id_empleado: int,
         cantidad: int,
-        motivo: str,
+        tipo_motivo: str,
+        descripcion: str | None,
     ) -> dict[str, Any]:
-        """Registra una baja mediante la función de PostgreSQL."""
+        """Registra una baja mediante la función de PostgreSQL.
+
+        La función guarda la baja, descuenta el stock y crea el
+        movimiento de salida en una sola transacción, con la fila del
+        insumo bloqueada (FOR UPDATE). Por eso el stock se descuenta
+        una sola vez, aunque la baja se registre desde Insumos.
+        """
 
         with get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
@@ -26,15 +33,16 @@ class BajaInsumoRepository:
                     SELECT
                         id_baja,
                         stock_resultante
-                    FROM public.sp_bajas_insumos_registrar(
-                        %s, %s, %s, %s
+                    FROM public.sp_bajas_insumos_registrar_normalizado(
+                        %s, %s, %s, %s, %s
                     )
                     """,
                     (
                         id_insumo,
                         id_empleado,
                         cantidad,
-                        motivo,
+                        tipo_motivo,
+                        descripcion,
                     ),
                 )
 
@@ -73,6 +81,8 @@ class BajaInsumoRepository:
                         )) AS nombre_usuario,
                         b.cantidad,
                         b.motivo,
+                        b.tipo_motivo,
+                        b.descripcion,
                         b.fecha_baja
                     FROM public.tb_bajas_insumo AS b
                     JOIN public.tb_insumos AS i
@@ -115,6 +125,8 @@ class BajaInsumoRepository:
                         )) AS nombre_usuario,
                         b.cantidad,
                         b.motivo,
+                        b.tipo_motivo,
+                        b.descripcion,
                         b.fecha_baja
                     FROM public.tb_bajas_insumo AS b
                     JOIN public.tb_insumos AS i

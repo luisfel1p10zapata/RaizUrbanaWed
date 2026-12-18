@@ -41,7 +41,10 @@ async function solicitar(ruta = '', opciones = {}) {
             mensaje = datos.detail;
         } else if (Array.isArray(datos?.detail)) {
             mensaje = datos.detail
-                .map((detalle) => detalle.msg || 'Dato inválido')
+                .map((detalle) =>
+                    String(detalle.msg || 'Dato inválido')
+                        .replace(/^Value error,s*/i, '')
+                )
                 .join('. ');
         }
 

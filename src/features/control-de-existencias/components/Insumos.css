@@ -1501,3 +1501,706 @@ html[data-theme="dark"] .insumos-page,
 @media (max-width: 480px) {
   .insumos-page .ru-v-title { font-size: 25px; }
 }
+
+/* ==================================================================
+   CATEGORÍAS DE INSUMO, CONSULTA DE SOLO LECTURA, EDICIÓN
+   RESTRINGIDA, SELECTORES BUSCABLES Y DAR DE BAJA
+   ================================================================== */
+
+/* Selector buscable (SearchableSelect) con los colores del módulo:
+   sus estilos en línea leen estas variables (claro y oscuro). */
+.insumos-page .ru-searchable-select-container {
+  --bg-card: var(--ins-panel);
+  --border-color: var(--ins-border);
+  --hover-bg: var(--ins-hover);
+  --selected-bg: var(--ins-soft-bg);
+  --text-primary: var(--ins-text);
+}
+
+.insumos-page .ins-select-create .ru-searchable-select-container {
+  flex: 1;
+  min-width: 0;
+}
+
+.insumos-page .ru-searchable-select-container input[aria-invalid="true"] {
+  border-color: var(--ins-red-text);
+}
+
+/* Insumos anteriores sin categoría de insumo. */
+.insumos-page .ins-cat-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.insumos-page .ins-chip-cat--sin {
+  color: var(--ins-muted);
+  background-color: transparent;
+  border-style: dashed;
+  font-style: italic;
+  font-weight: 500;
+}
+
+.insumos-page .ins-asignar-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  color: var(--ins-blue);
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.insumos-page .ins-asignar-cat:hover:not(:disabled) {
+  background-color: var(--ins-hover);
+}
+
+/* Acción «Dar de baja» en la tabla. */
+.insumos-page .ins-ref-actions .btn-icon.baja {
+  color: var(--ins-text-secondary);
+}
+
+/* Aviso de campos de solo lectura. */
+.insumos-page .ins-solo-lectura-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 11px 13px;
+  color: var(--ins-text-secondary);
+  background-color: var(--ins-soft-bg);
+  border: 1px solid var(--ins-line);
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.insumos-page .ins-solo-lectura-aviso svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* La consulta no tiene acciones: la tarjeta no parece clicable. */
+.insumos-page .ins-view-hero-card--lectura {
+  cursor: default;
+}
+
+/* Foto del insumo (antes con estilos en línea). */
+.insumos-page .ins-foto-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.insumos-page .btn-cancel-custom.ins-foto-boton {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.insumos-page .ins-foto-previa {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.insumos-page .btn-cancel-custom.ins-foto-quitar {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 6px 8px;
+}
+
+.insumos-page .ins-modal.ins-modal-angosto {
+  max-width: 560px;
+}
+
+/* La tabla tiene más columnas: en pantallas medianas se desplaza. */
+@media (max-width: 1280px) and (min-width: 769px) {
+  .insumos-page:not(.cat-ins-page) .produccion-table-card .produccion-table {
+    min-width: 1040px;
+  }
+}
+
+/* ==================================================================
+   FORMULARIO DE INSUMOS EN CUADRÍCULA (referencia: módulo Usuarios)
+   Campos en columnas cuando hay espacio y en una sola columna en
+   celulares, para reducir el scroll sin ocultar contenido.
+   ================================================================== */
+
+.insumos-page .ins-modal.ins-modal-formulario {
+  max-width: 860px;
+}
+
+.insumos-page .ins-modal-formulario .ins-modal-header {
+  padding: 22px 28px 14px;
+}
+
+.insumos-page .ins-modal-formulario .ins-form-body-custom {
+  gap: 12px;
+  padding: 18px 28px 16px;
+}
+
+.insumos-page .ins-modal-formulario .ins-custom-modal-footer {
+  padding: 14px 28px 20px;
+}
+
+/* Los bloques del cuerpo no se encogen: si no caben, el cuerpo hace
+   scroll en lugar de recortar tablas de datos (overflow: hidden). */
+.insumos-page .ins-form-body-custom > * {
+  flex-shrink: 0;
+}
+
+.insumos-page .ins-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px 16px;
+}
+
+.insumos-page .ins-form-grid--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.insumos-page .ins-form-grid > .full {
+  grid-column: 1 / -1;
+}
+
+/* Edición: stock mínimo e imagen lado a lado. */
+.insumos-page .ins-form-grid--edicion {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+}
+
+.insumos-page .ins-form-grid--edicion > .ins-field-group.full {
+  grid-column: auto;
+}
+
+.insumos-page .ins-modal-formulario .ins-field-group {
+  gap: 6px;
+}
+
+.insumos-page .ins-modal-formulario .ins-field-group input {
+  min-height: 42px;
+  padding: 10px 13px;
+}
+
+.insumos-page .ins-modal-formulario .ins-section-divider {
+  margin: 2px 0 0;
+}
+
+/* Etiqueta del bloque de imagen (no es un <label> de un campo visible). */
+.insumos-page .ins-field-label {
+  color: var(--ins-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Imagen: miniatura + botones, en una sola fila compacta. */
+.insumos-page .ins-foto-panel {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 10px 12px;
+  background-color: var(--ins-soft-bg);
+  border: 1px dashed var(--ins-border);
+  border-radius: 10px;
+}
+
+.insumos-page .ins-foto-miniatura {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  color: var(--ins-muted);
+  background-color: var(--ins-panel);
+  border: 1px solid var(--ins-border);
+  border-radius: 10px;
+}
+
+.insumos-page .ins-foto-miniatura img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.insumos-page .ins-foto-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.insumos-page .ins-foto-panel .ins-foto-acciones {
+  margin-top: 0;
+  gap: 8px;
+}
+
+.insumos-page .btn-cancel-custom.ins-foto-boton,
+.insumos-page .btn-cancel-custom.ins-foto-quitar {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 14px;
+  font-size: 13px;
+}
+
+.insumos-page .btn-cancel-custom.ins-foto-quitar {
+  gap: 4px;
+  color: var(--ins-red-text);
+}
+
+/* Datos de referencia de la edición en dos columnas. */
+.insumos-page .ins-view-details-table--grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.insumos-page .ins-view-details-table--grid .ins-view-row {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ins-line);
+}
+
+.insumos-page .ins-view-details-table--grid .ins-view-row:nth-child(odd) {
+  border-right: 1px solid var(--ins-line);
+}
+
+.insumos-page .ins-view-details-table--grid .ins-view-row:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  border-right: 0;
+}
+
+.insumos-page .ins-view-details-table--grid .ins-view-row:last-child {
+  border-bottom: 0;
+}
+
+/* Acción «Dar de baja»: color propio, distinto de editar y eliminar. */
+.insumos-page {
+  --ins-orange: #c2410c;
+}
+
+html[data-theme="dark"] .insumos-page,
+[data-theme="dark"] .insumos-page,
+.dark .insumos-page,
+.dark-mode .insumos-page {
+  --ins-orange: #fdba74;
+}
+
+.insumos-page .ins-ref-actions .btn-icon.baja {
+  color: var(--ins-orange);
+}
+
+.insumos-page .ins-ref-actions .btn-icon:disabled:hover {
+  background-color: transparent;
+}
+
+/* ==================================================================
+   TABLAS: columnas al ancho de su contenido y desplazamiento
+   horizontal controlado cuando no caben (escritorio y tablet).
+   En celular (≤768px) TableGlobal muestra cada fila como tarjeta.
+   ================================================================== */
+
+@media (min-width: 769px) {
+  .insumos-page.ru-list-view .produccion-table-card .produccion-table-wrapper {
+    overflow-x: auto !important;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .insumos-page.ru-list-view .produccion-table-card .produccion-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: auto;
+  }
+
+  /* Los textos largos pasan a una segunda línea en vez de cortarse,
+     para que todas las columnas quepan sin desplazarse cuando es posible. */
+  .insumos-page.ru-list-view .produccion-table-card .produccion-table thead th {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.3;
+    vertical-align: bottom;
+  }
+
+  .insumos-page.ru-list-view .ins-ref-item-cell,
+  .insumos-page.ru-list-view .ins-ref-mat-size,
+  .insumos-page.ru-list-view .ins-cat-cell,
+  .insumos-page.ru-list-view .ins-chip-cat--sin {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  /* Anchos mínimos: en pantallas estrechas la tabla se desplaza
+     horizontalmente en lugar de aplastar el contenido. */
+  .insumos-page.ru-list-view:not(.cat-ins-page) .ins-ref-item-cell {
+    min-width: 210px;
+  }
+
+  .insumos-page.ru-list-view .ins-ref-mat-size {
+    min-width: 110px;
+  }
+
+  .insumos-page.ru-list-view .ins-chip-cat--sin {
+    min-width: 140px;
+  }
+
+  .insumos-page.ru-list-view .ins-ref-item-info strong {
+    line-height: 1.3;
+  }
+
+  .insumos-page.ru-list-view .produccion-table-card .produccion-table tbody td {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+}
+
+@media (max-width: 768px) {
+  .insumos-page .ins-ref-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .insumos-page .ins-ref-actions .btn-icon {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* ==================================================================
+   RESPONSIVE DEL FORMULARIO
+   ================================================================== */
+
+/* Pantallas bajas de escritorio: todo más compacto (como Usuarios). */
+@media (max-height: 780px) and (min-width: 781px) {
+  .insumos-page .ins-modal-overlay {
+    padding: 14px;
+  }
+
+  .insumos-page .ins-modal {
+    max-height: 96vh;
+    max-height: 96dvh;
+    border-radius: 16px;
+  }
+
+  .insumos-page .ins-modal-header,
+  .insumos-page .ins-modal-formulario .ins-modal-header {
+    padding: 14px 24px 10px;
+  }
+
+  .insumos-page .ins-modal-eyebrow {
+    margin-bottom: 4px;
+    font-size: 10px;
+  }
+
+  .insumos-page .ins-modal-title {
+    font-size: 21px;
+  }
+
+  .insumos-page .ins-form-body-custom,
+  .insumos-page .ins-modal-formulario .ins-form-body-custom {
+    gap: 10px;
+    padding: 12px 24px 10px;
+  }
+
+  .insumos-page .ins-custom-modal-footer,
+  .insumos-page .ins-modal-formulario .ins-custom-modal-footer {
+    padding: 10px 24px 14px;
+  }
+
+  .insumos-page .ins-custom-modal-footer .btn-cancel-custom,
+  .insumos-page .ins-custom-modal-footer .btn-submit-custom,
+  .insumos-page .ins-custom-modal-footer .ins-danger-button {
+    padding: 10px 18px;
+  }
+
+  .insumos-page .ins-form-grid {
+    gap: 10px 14px;
+  }
+
+  .insumos-page .ins-modal-formulario .ins-field-group input {
+    min-height: 38px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 900px) {
+  .insumos-page .ins-form-grid--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 780px) {
+  .insumos-page .ins-modal-formulario .ins-modal-header {
+    padding: 20px 20px 12px;
+  }
+
+  .insumos-page .ins-modal-formulario .ins-form-body-custom {
+    padding: 16px 20px 14px;
+  }
+
+  .insumos-page .ins-modal-formulario .ins-custom-modal-footer {
+    padding: 12px 20px 18px;
+  }
+}
+
+@media (max-width: 640px) {
+  .insumos-page .ins-view-details-table--grid {
+    grid-template-columns: 1fr;
+  }
+
+  .insumos-page .ins-view-details-table--grid .ins-view-row:nth-child(odd) {
+    border-right: 0;
+  }
+
+  .insumos-page .ins-form-grid--edicion {
+    grid-template-columns: 1fr;
+  }
+
+  /* Los botones del pie quedan en fila para no alargar el modal. */
+  .insumos-page .ins-custom-modal-footer {
+    flex-direction: row;
+  }
+}
+
+@media (max-width: 560px) {
+  .insumos-page .ins-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Los números son cortos: se mantienen dos por fila. */
+  .insumos-page .ins-form-grid--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .insumos-page .ins-modal-title {
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 360px) {
+  .insumos-page .ins-form-grid--4 {
+    grid-template-columns: 1fr;
+  }
+
+  .insumos-page .ins-custom-modal-footer {
+    flex-direction: column;
+  }
+
+  .insumos-page .ins-foto-panel {
+    flex-wrap: wrap;
+  }
+}
+
+/* ==================================================================
+   GESTIÓN DE INSUMOS: BARRA DE BÚSQUEDA, FILTROS Y REGISTRO
+   Fila 1: buscador a la izquierda y «Registrar insumo» a la derecha.
+   Fila 2: los cinco filtros repartidos en todo el ancho.
+   ================================================================== */
+
+@media (min-width: 769px) {
+  .ins-gestion-page .ru-toolbar-row.ru-toolbar-row--con-filtros {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "buscar accion"
+      "filtros filtros";
+    align-items: center;
+    gap: 12px 16px;
+  }
+
+  .ins-gestion-page .ru-toolbar-row--con-filtros .ru-toolbar-search {
+    grid-area: buscar;
+    width: 100%;
+    max-width: 520px;
+  }
+
+  .ins-gestion-page .ru-toolbar-row--con-filtros .ru-toolbar-action {
+    grid-area: accion;
+    margin-left: 0;
+  }
+
+  .ins-gestion-page .ru-toolbar-row--con-filtros .ru-toolbar-filters {
+    grid-area: filtros;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    width: 100%;
+    gap: 10px 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ins-line);
+  }
+
+  .ins-gestion-page .ru-toolbar-filters .ru-filter-group {
+    min-width: 0;
+  }
+
+  .ins-gestion-page .ru-toolbar-filters .ru-filter-select {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+
+  /* «Limpiar filtros» va debajo, alineado a la derecha, sin descuadrar
+     las cinco columnas de filtros. */
+  .ins-gestion-page .ru-toolbar-filters .ru-clear-filters {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
+/* Tablet: tres filtros por fila, todos del mismo ancho. */
+@media (max-width: 1024px) and (min-width: 769px) {
+  .ins-gestion-page .ru-toolbar-row--con-filtros .ru-toolbar-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Celular: buscador, botón y filtros de dos en dos con la etiqueta arriba. */
+@media (max-width: 768px) {
+  .ins-gestion-page .ru-toolbar-row.ru-toolbar-row--con-filtros {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ins-gestion-page .ru-toolbar-row--con-filtros .ru-toolbar-action {
+    order: 2;
+  }
+
+  .ins-gestion-page .ru-toolbar-row--con-filtros .ru-toolbar-filters {
+    order: 3;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .ins-gestion-page .ru-toolbar-filters .ru-filter-group {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .ins-gestion-page .ru-toolbar-filters .ru-filter-select {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .ins-gestion-page .ru-toolbar-filters .ru-clear-filters {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
+@media (max-width: 340px) {
+  .ins-gestion-page .ru-toolbar-row--con-filtros .ru-toolbar-filters {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==================================================================
+   GESTIÓN DE INSUMOS: LISTADO COMPLETO
+   El diseño común de listados (listview.css) fija la página al alto de
+   la pantalla y recorta lo que no cabe en la tabla. Insumos pagina de
+   5 en 5 con filas que pueden ocupar dos líneas, así que aquí la tabla
+   toma el alto de sus filas y el área de contenido se desplaza
+   verticalmente: se ven las 5 filas y la paginación queda debajo.
+   ================================================================== */
+
+@media (min-width: 1025px) and (min-height: 620px) {
+  .admin-content:has(.ins-gestion-page) {
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+
+  .admin-content:has(.ins-gestion-page) .admin-content-cuerpo {
+    flex: 0 0 auto;
+  }
+
+  .ru-list-view.ins-gestion-page {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ru-list-view.ins-gestion-page > .ru-v-table-slot {
+    flex: 0 0 auto;
+  }
+}
+
+.ins-gestion-page .ru-v-table-slot,
+.ins-gestion-page .ru-v-table-slot .produccion-table-card {
+  max-height: none;
+  overflow: visible;
+}
+
+.ins-gestion-page .ru-v-table-slot .produccion-table-card {
+  flex: 0 0 auto;
+  /* Conserva las esquinas redondeadas sin recortar el contenido. */
+  overflow: clip;
+}
+
+@media (min-width: 769px) {
+  .ins-gestion-page.ru-list-view .produccion-table-card .produccion-table-wrapper {
+    flex: 0 0 auto;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+  }
+
+  /* En tablas, «height» actúa como alto mínimo: la fila crece si su
+     contenido ocupa dos líneas, en lugar de recortarse. */
+  .ins-gestion-page.ru-list-view .produccion-table-card .produccion-table tbody tr,
+  .ins-gestion-page.ru-list-view .produccion-table-card .produccion-table tbody td {
+    height: 54px;
+  }
+
+  .ins-gestion-page.ru-list-view .produccion-table-card .produccion-table tbody td {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}
+
+/* Laptops: celdas con menos relleno lateral para que las nueve columnas
+   quepan sin desplazamiento horizontal desde ~1280px. */
+@media (max-width: 1440px) and (min-width: 769px) {
+  .ins-gestion-page.ru-list-view .produccion-table-card .produccion-table thead th,
+  .ins-gestion-page.ru-list-view .produccion-table-card .produccion-table tbody td {
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+
+  .ins-gestion-page.ru-list-view .produccion-table-card .produccion-table thead th:first-child,
+  .ins-gestion-page.ru-list-view .produccion-table-card .produccion-table tbody td:first-child {
+    padding-left: 16px;
+  }
+
+  .ins-gestion-page.ru-list-view .produccion-table-card .produccion-table thead th:last-child,
+  .ins-gestion-page.ru-list-view .produccion-table-card .produccion-table tbody td:last-child {
+    padding-right: 16px;
+  }
+
+  .ins-gestion-page.ru-list-view .ins-ref-item-cell {
+    min-width: 180px;
+  }
+}

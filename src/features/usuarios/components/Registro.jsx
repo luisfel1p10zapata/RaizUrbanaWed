@@ -23,7 +23,7 @@ import {
   Users,
 } from 'lucide-react';
 
-import InterruptorTema from '../../../components/ui/InterruptorTema';
+import useTheme from '../../../components/hooks/useTheme';
 import LogoRaizUrbana from '../../../components/ui/LogoRaizUrbana';
 import { apiRequest } from '../../../utils/apiClient';
 import { iniciarSesion } from '../services/authService';
@@ -296,6 +296,9 @@ function MensajeCampo({ id, mensaje }) {
 }
 
 export default function Registro() {
+  // Aplica en <html data-theme> el tema guardado (sin mostrar el interruptor).
+  useTheme();
+
   // Si la persona vuelve de los términos, se restaura lo que había diligenciado
   // (el borrador vive solo en memoria; ver utils/registroBorrador.js)
   const [borradorInicial] = useState(() => leerBorradorRegistro());
@@ -1131,10 +1134,6 @@ export default function Registro() {
               <span>RAÍZ URBANA</span>
               <span className="ru-register__brand-line" aria-hidden="true" />
             </Link>
-
-            <div className="ru-register__theme">
-              <InterruptorTema />
-            </div>
           </div>
 
           <div className="ru-register__hero">

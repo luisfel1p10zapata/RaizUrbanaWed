@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Check, Info } from 'lucide-react';
 
-import InterruptorTema from '../../../components/ui/InterruptorTema';
-import LogoRaizUrbana from '../../../components/ui/LogoRaizUrbana';
+import useTheme from '../../../components/hooks/useTheme';
 import {
     descartarBorradorRegistro,
     hayBorradorRegistro,
@@ -117,6 +116,9 @@ const SECCIONES = [
 ];
 
 export default function TerminosCondiciones() {
+    // Aplica en <html data-theme> el tema guardado (sin mostrar el interruptor).
+    useTheme();
+
     const location = useLocation();
     const navigate = useNavigate();
 
@@ -184,26 +186,13 @@ export default function TerminosCondiciones() {
         <main
             className={`ru-terms${desdeRegistro ? ' ru-terms--desde-registro' : ''}`}
         >
-            {/* Mismas fotos que inicio de sesión, fijas mientras se lee */}
+            {/* Mismas fotos que inicio de sesión, fijas mientras se lee.
+                En pantallas anchas la tarjeta va a la derecha y deja
+                visible a la persona de la fotografía. */}
             <div className="ru-terms__background" aria-hidden="true">
                 <div className="ru-terms__photo ru-terms__photo--claro" />
                 <div className="ru-terms__photo ru-terms__photo--oscuro" />
             </div>
-
-            <header className="ru-terms__topbar">
-                <Link
-                    to="/inicio"
-                    className="ru-terms__logo"
-                    aria-label="Ir al inicio de Raíz Urbana"
-                    title="Ir al inicio"
-                >
-                    <LogoRaizUrbana alt="" />
-                </Link>
-
-                <div className="ru-terms__theme">
-                    <InterruptorTema />
-                </div>
-            </header>
 
             <div className="ru-terms__container">
                 <article

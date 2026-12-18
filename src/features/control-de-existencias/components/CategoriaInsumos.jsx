@@ -1,291 +1,733 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Plus, Search, Tag, Eye, Edit2, Trash2, X, Filter
+  CheckCircle2,
+  Eye,
+  Layers,
+  Pencil,
+  Plus,
+  Power,
+  Tags,
+  Trash2,
+  X,
+  XCircle,
 } from 'lucide-react';
+
+import AppAlert from '../../../components/ui/AppAlert';
+import ConfirmModal from '../../../components/ui/ConfirmModal';
+import FiltrarBuscarGlobal from '../../../components/ui/FiltrarBuscarGlobal';
+import KpiGlobal from '../../../components/ui/KpiGlobal';
+import TableGlobal from '../../../components/ui/TableGlobal';
+
+import {
+  actualizarCategoriaInsumoApi,
+  cambiarEstadoCategoriaInsumoApi,
+  eliminarCategoriaInsumoApi,
+  listarCategoriasInsumosApi,
+  registrarCategoriaInsumoApi,
+} from '../services/categoriaInsumoService';
+import {
+  buscarDuplicadoPorNombre,
+  limpiarEspacios,
+  validarNombreConLetra,
+} from '../validations/insumosValidations';
+
+import '../../../styles/kpiglobal.css';
+import './Insumos.css';
 import './CategoriaInsumos.css';
 
-const initialCategories = [
-  { id: 1, nombre: 'Balines', descripcion: 'Pequeñas esferas metálicas utilizadas como separadores en accesorios' },
-  { id: 2, nombre: 'Chaquiras', descripcion: 'Cuentas pequeñas de vidrio, plástico o acrílico para manualidades...' },
-  { id: 3, nombre: 'Dijes', descripcion: 'Figuras decorativas colgantes para collares, pulseras y más...' },
-  { id: 4, nombre: 'Argollas', descripcion: 'Aros metálicos de unión para cadenas, collares y tobilleras...' },
-  { id: 5, nombre: 'Broches', descripcion: 'Cierres tipo langosta o mariposa para unir los extremos...' },
-  { id: 6, nombre: 'Cierres para accesorios', descripcion: 'Sistemas de cierre especializados para cadenas y pulseras...' },
-];
+const FILAS_POR_PAGINA = 5;
 
-export default function CategoriaInsumos() {
-  const [categories, setCategories] = useState(initialCategories);
-  const [searchTerm, setSearchTerm] = useState('');
-
-  // Modales states
-  const [activeModal, setActiveModal] = useState(null); // 'create', 'view', 'edit', 'delete'
-  const [selectedCategory, setSelectedCategory] = useState(null);
-  const [formData, setFormData] = useState({ nombre: '', descripcion: '' });
-
-  // Manejo de Filtro de Búsqueda
-  const filteredCategories = categories.filter(c =>
-    c.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.id.toString().includes(searchTerm)
-  );
-
-  // Abrir Modal Crear
-  const handleOpenCreate = () => {
-    setFormData({ nombre: '', descripcion: '' });
-    setActiveModal('create');
+function normalizarCategoria(categoria) {
+  return {
+    id: categoria.id_categoria_insumo ?? categoria.idCategoriaInsumo,
+    nombre: categoria.nombre ?? '',
+    estado: categoria.estado ?? 'Activo',
+    cantidadInsumos: Number(
+      categoria.cantidad_insumos ?? categoria.cantidadInsumos ?? 0
+    ),
   };
+}
 
-  // Abrir Modal Ver
-  const handleOpenView = (cat) => {
-    setSelectedCategory(cat);
-    setActiveModal('view');
-  };
+function Modal({ titulo, subtitulo, onClose, children }) {
+  useEffect(() => {
+    const cerrarConEscape = (evento) => {
+      if (evento.key === 'Escape') onClose();
+    };
 
-  // Abrir Modal Editar
-  const handleOpenEdit = (cat) => {
-    setSelectedCategory(cat);
-    setFormData({ nombre: cat.nombre, descripcion: cat.descripcion });
-    setActiveModal('edit');
-  };
-
-  // Abrir Modal Eliminar
-  const handleOpenDelete = (cat) => {
-    setSelectedCategory(cat);
-    setActiveModal('delete');
-  };
-
-  // Guardar/Crear
-  const handleSave = (e) => {
-    e.preventDefault();
-    if (activeModal === 'create') {
-      const newCat = {
-        id: categories.length + 1,
-        ...formData
-      };
-      setCategories([...categories, newCat]);
-    } else if (activeModal === 'edit') {
-      setCategories(categories.map(c => c.id === selectedCategory.id ? { ...c, ...formData } : c));
-    }
-    setActiveModal(null);
-  };
-
-  // Eliminar
-  const handleDelete = () => {
-    setCategories(categories.filter(c => c.id !== selectedCategory.id));
-    setActiveModal(null);
-  };
+    window.addEventListener('keydown', cerrarConEscape);
+    return () => window.removeEventListener('keydown', cerrarConEscape);
+  }, [onClose]);
 
   return (
-    <div className="cat-insumos-page">
-      {/* HEADER DE MÓDULO */}
-      <header className="cat-page-header">
-        <div>
-          <h1>Categoría de Insumos</h1>
-          <p>Administra las categorías de insumos para fabricación de accesorios artesanales</p>
+    <div className="ins-modal-overlay" onMouseDown={onClose}>
+      <div
+        className="ins-modal ins-form-modal-custom cat-ins-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={titulo}
+        onMouseDown={(evento) => evento.stopPropagation()}
+      >
+        <div className="ins-modal-header">
+          <div>
+            {subtitulo && <span className="ins-modal-eyebrow">{subtitulo}</span>}
+            <h2 className="ins-modal-title">{titulo}</h2>
+          </div>
+
+          <button
+            type="button"
+            className="ins-close-button"
+            aria-label="Cerrar ventana"
+            onClick={onClose}
+          >
+            <X size={18} />
+          </button>
         </div>
-        <button className="cat-primary-button" onClick={handleOpenCreate}>
-          <Plus size={16} /> Nueva Categoría
+
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function EstadoPill({ estado }) {
+  return (
+    <span className={`ins-status-pill ${estado === 'Activo' ? 'active' : 'inactive'}`}>
+      <span className="ins-status-dot" />
+      {estado}
+    </span>
+  );
+}
+
+export default function CategoriaInsumos() {
+  const [categorias, setCategorias] = useState([]);
+  const [busqueda, setBusqueda] = useState('');
+  const [filtroEstado, setFiltroEstado] = useState('');
+  const [pagina, setPagina] = useState(1);
+
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState('');
+  const [procesando, setProcesando] = useState(false);
+
+  // registrar | editar | consultar | estado | eliminar | relacionada
+  const [modal, setModal] = useState(null);
+  const [seleccionada, setSeleccionada] = useState(null);
+  const [nombre, setNombre] = useState('');
+  const [campoTocado, setCampoTocado] = useState(false);
+  const [intentoGuardar, setIntentoGuardar] = useState(false);
+  const [errorModal, setErrorModal] = useState('');
+
+  const [alerta, setAlerta] = useState(null);
+
+  const cargarCategorias = useCallback(async () => {
+    const resultado = await listarCategoriasInsumosApi();
+
+    if (!Array.isArray(resultado)) {
+      throw new Error('El servidor devolvió una respuesta inesperada.');
+    }
+
+    setCategorias(resultado.map(normalizarCategoria));
+  }, []);
+
+  useEffect(() => {
+    let activo = true;
+
+    listarCategoriasInsumosApi()
+      .then((resultado) => {
+        if (!activo) return;
+
+        if (!Array.isArray(resultado)) {
+          throw new Error('El servidor devolvió una respuesta inesperada.');
+        }
+
+        setCategorias(resultado.map(normalizarCategoria));
+      })
+      .catch((error) => {
+        if (!activo) return;
+
+        const mensaje = error.message || 'No fue posible cargar las categorías.';
+        setErrorCarga(mensaje);
+        setAlerta({ type: 'error', message: mensaje });
+      })
+      .finally(() => {
+        if (activo) setCargando(false);
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  const recargarDespuesDeCambio = async (mensaje, tipo = 'success') => {
+    try {
+      await cargarCategorias();
+      setErrorCarga('');
+      setAlerta({ type: tipo, message: mensaje });
+    } catch {
+      setAlerta({
+        type: 'error',
+        message:
+          'El cambio se guardó, pero no fue posible actualizar la lista. Recarga la página.',
+      });
+    }
+  };
+
+  const categoriasFiltradas = useMemo(() => {
+    const texto = busqueda.trim().toLocaleLowerCase('es');
+
+    return categorias.filter((categoria) => {
+      const coincideBusqueda =
+        !texto ||
+        String(categoria.id).includes(texto) ||
+        categoria.nombre.toLocaleLowerCase('es').includes(texto);
+
+      const coincideEstado = !filtroEstado || categoria.estado === filtroEstado;
+
+      return coincideBusqueda && coincideEstado;
+    });
+  }, [categorias, busqueda, filtroEstado]);
+
+  const totalPaginas = Math.max(
+    1,
+    Math.ceil(categoriasFiltradas.length / FILAS_POR_PAGINA)
+  );
+  const paginaActual = Math.min(pagina, totalPaginas);
+  const inicio = (paginaActual - 1) * FILAS_POR_PAGINA;
+  const categoriasPagina = categoriasFiltradas.slice(
+    inicio,
+    inicio + FILAS_POR_PAGINA
+  );
+
+  const indicadores = [
+    {
+      title: 'Total categorías',
+      value: categorias.length,
+      label: 'Registradas',
+      icon: <Tags size={22} />,
+    },
+    {
+      title: 'Activas',
+      value: categorias.filter((c) => c.estado === 'Activo').length,
+      label: 'Disponibles para insumos',
+      icon: <CheckCircle2 size={22} />,
+    },
+    {
+      title: 'Inactivas',
+      value: categorias.filter((c) => c.estado === 'Inactivo').length,
+      label: 'Fuera de uso',
+      icon: <XCircle size={22} />,
+    },
+    {
+      title: 'Con insumos',
+      value: categorias.filter((c) => c.cantidadInsumos > 0).length,
+      label: 'Tienen insumos asociados',
+      icon: <Layers size={22} />,
+    },
+  ];
+
+  // Validación en tiempo real: formato + duplicado en la lista cargada.
+  const errorFormato = validarNombreConLetra(nombre, { min: 2, max: 80 });
+  const duplicada =
+    !errorFormato &&
+    buscarDuplicadoPorNombre(categorias, nombre, {
+      idIgnorado: modal === 'editar' ? seleccionada?.id : undefined,
+    });
+  const errorNombre =
+    errorFormato || (duplicada ? `Ya existe la categoría «${duplicada.nombre}».` : '');
+  const mostrarErrorNombre = (campoTocado || intentoGuardar) && errorNombre;
+
+  const cerrarModal = useCallback(() => {
+    if (procesando) return;
+
+    setModal(null);
+    setSeleccionada(null);
+    setNombre('');
+    setCampoTocado(false);
+    setIntentoGuardar(false);
+    setErrorModal('');
+  }, [procesando]);
+
+  const abrir = (tipo, categoria = null) => {
+    setSeleccionada(categoria);
+    setNombre(tipo === 'editar' && categoria ? categoria.nombre : '');
+    setCampoTocado(false);
+    setIntentoGuardar(false);
+    setErrorModal('');
+
+    // Una categoría con insumos no se elimina: se ofrece inactivarla.
+    if (tipo === 'eliminar' && categoria?.cantidadInsumos > 0) {
+      setModal('relacionada');
+      return;
+    }
+
+    setModal(tipo);
+  };
+
+  const guardar = async (evento) => {
+    evento.preventDefault();
+    setIntentoGuardar(true);
+    setCampoTocado(true);
+    setErrorModal('');
+
+    if (errorNombre || procesando) return;
+
+    const esEdicion = modal === 'editar' && seleccionada;
+    const nombreLimpio = limpiarEspacios(nombre);
+
+    if (esEdicion && nombreLimpio === seleccionada.nombre) {
+      setErrorModal('No hay cambios para guardar.');
+      return;
+    }
+
+    setProcesando(true);
+
+    try {
+      if (esEdicion) {
+        await actualizarCategoriaInsumoApi(seleccionada.id, { nombre: nombreLimpio });
+      } else {
+        await registrarCategoriaInsumoApi({ nombre: nombreLimpio });
+      }
+
+      setModal(null);
+      setSeleccionada(null);
+      setNombre('');
+      setPagina(1);
+
+      await recargarDespuesDeCambio(
+        esEdicion
+          ? 'Categoría actualizada correctamente.'
+          : 'Categoría registrada correctamente.',
+        esEdicion ? 'info' : 'success'
+      );
+    } catch (error) {
+      setErrorModal(error.message || 'No fue posible guardar la categoría.');
+    } finally {
+      setProcesando(false);
+    }
+  };
+
+  const confirmarEstado = async () => {
+    if (!seleccionada || procesando) return;
+
+    const nuevoEstado = seleccionada.estado === 'Activo' ? 'Inactivo' : 'Activo';
+
+    setProcesando(true);
+
+    try {
+      await cambiarEstadoCategoriaInsumoApi(seleccionada.id, nuevoEstado);
+
+      setModal(null);
+      setSeleccionada(null);
+
+      await recargarDespuesDeCambio(
+        nuevoEstado === 'Activo'
+          ? 'Categoría activada correctamente.'
+          : 'Categoría inactivada correctamente.',
+        'warning'
+      );
+    } catch (error) {
+      setModal(null);
+      setAlerta({
+        type: 'error',
+        message: error.message || 'No fue posible cambiar el estado.',
+      });
+    } finally {
+      setProcesando(false);
+    }
+  };
+
+  const confirmarEliminacion = async () => {
+    if (!seleccionada || procesando) return;
+
+    setProcesando(true);
+
+    try {
+      await eliminarCategoriaInsumoApi(seleccionada.id);
+
+      setModal(null);
+      setSeleccionada(null);
+
+      await recargarDespuesDeCambio('Categoría eliminada correctamente.', 'error');
+    } catch (error) {
+      // Si otro usuario la asoció mientras tanto, el backend responde 409.
+      if (error.status === 409) {
+        setModal('relacionada');
+        setErrorModal(error.message);
+      } else {
+        setModal(null);
+        setAlerta({
+          type: 'error',
+          message: error.message || 'No fue posible eliminar la categoría.',
+        });
+      }
+
+      try {
+        await cargarCategorias();
+      } catch {
+        // Se conserva la lista actual.
+      }
+    } finally {
+      setProcesando(false);
+    }
+  };
+
+  const columnas = [
+    {
+      header: 'ID',
+      render: (categoria) => `#${categoria.id}`,
+    },
+    {
+      header: 'Categoría',
+      render: (categoria) => (
+        <div className="ins-ref-item-info">
+          <strong>{categoria.nombre}</strong>
+        </div>
+      ),
+    },
+    {
+      header: 'Insumos asociados',
+      render: (categoria) => (
+        <span className="cat-ins-contador">{categoria.cantidadInsumos}</span>
+      ),
+    },
+    {
+      header: 'Estado',
+      render: (categoria) => (
+        <button
+          type="button"
+          className="ins-status-toggle"
+          title="Cambiar estado"
+          disabled={procesando}
+          onClick={() => abrir('estado', categoria)}
+        >
+          <EstadoPill estado={categoria.estado} />
         </button>
-      </header>
+      ),
+    },
+    {
+      header: 'Acciones',
+      render: (categoria) => (
+        <div className="ins-ref-actions">
+          <button
+            type="button"
+            className="btn-icon view"
+            title="Consultar"
+            aria-label={`Consultar ${categoria.nombre}`}
+            onClick={() => abrir('consultar', categoria)}
+          >
+            <Eye size={16} />
+          </button>
 
-      {/* FILTROS / BÚSQUEDA (Estilo guía unificado) */}
-      <section className="cat-filters-card">
-        <div className="cat-filters-title">
-          <Filter size={14} /> Buscar categoría de insumo
-        </div>
-        <div className="cat-filters-row">
-          <div className="cat-search">
-            <Search size={16} />
-            <input
-              type="text"
-              placeholder="Buscar por ID o nombre..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-        </div>
-      </section>
+          <button
+            type="button"
+            className="btn-icon edit"
+            title="Editar"
+            aria-label={`Editar ${categoria.nombre}`}
+            disabled={procesando}
+            onClick={() => abrir('editar', categoria)}
+          >
+            <Pencil size={16} />
+          </button>
 
-      {/* TABLA DE CATEGORÍAS */}
-      <section className="cat-table-card">
-        <div className="cat-table-header">
-          <div className="cat-table-title">
-            Listado Categoría Insumos
-            <span className="cat-badge-count">{filteredCategories.length}</span>
-          </div>
-          <span className="cat-page-counter">Página 1 de 1</span>
+          <button
+            type="button"
+            className="btn-icon delete"
+            title={
+              categoria.cantidadInsumos > 0
+                ? 'Tiene insumos asociados: no se puede eliminar'
+                : 'Eliminar'
+            }
+            aria-label={`Eliminar ${categoria.nombre}`}
+            disabled={procesando}
+            onClick={() => abrir('eliminar', categoria)}
+          >
+            <Trash2 size={16} />
+          </button>
         </div>
-        <div className="cat-table-wrapper">
-          <table className="cat-table">
-            <thead>
-              <tr>
-                <th className="col-cat-id">#</th>
-                <th>NOMBRE</th>
-                <th>DESCRIPCIÓN</th>
-                <th style={{ textAlign: 'right', paddingRight: '24px' }}>ACCIONES</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredCategories.map((cat) => (
-                <tr key={cat.id}>
-                  <td className="col-cat-id">#{cat.id}</td>
-                  <td>
-                    <div className="cat-name-cell">
-                      <div className="cat-icon-tag"><Tag size={16} /></div>
-                      {cat.nombre}
-                    </div>
-                  </td>
-                  <td>
-                    <div className="cat-desc-cell">{cat.descripcion}</div>
-                  </td>
-                  <td>
-                    <div className="cat-actions" style={{ justifyContent: 'flex-end' }}>
-                      <button className="btn-icon-cat view" title="Consultar" onClick={() => handleOpenView(cat)}>
-                        <Eye size={16} />
-                      </button>
-                      <button className="btn-icon-cat edit" title="Editar" onClick={() => handleOpenEdit(cat)}>
-                        <Edit2 size={16} />
-                      </button>
-                      <button className="btn-icon-cat delete" title="Eliminar" onClick={() => handleOpenDelete(cat)}>
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      ),
+    },
+  ];
 
-        {/* PAGINACIÓN */}
-        <div className="cat-pagination">
-          <span className="cat-total-text">Mostrando 1-{filteredCategories.length} de {filteredCategories.length} registros</span>
-          <div className="cat-pagination-controls">
-            <button className="p-nav-cat" disabled>&lt;&lt;</button>
-            <button className="p-nav-cat" disabled>&lt;</button>
-            <button className="p-num-cat active">1</button>
-            <button className="p-nav-cat" disabled>&gt;</button>
-            <button className="p-nav-cat" disabled>&gt;&gt;</button>
-          </div>
-        </div>
-      </section>
+  const mensajeVacio = cargando
+    ? 'Cargando categorías...'
+    : errorCarga
+      ? 'No fue posible cargar las categorías. Intenta recargar la página.'
+      : categorias.length === 0
+        ? 'Aún no hay categorías de insumos. Registra la primera con «Registrar categoría».'
+        : 'No se encontraron categorías con esa búsqueda o filtro.';
 
-      {/* MODAL: REGISTRAR / EDITAR */}
-      {(activeModal === 'create' || activeModal === 'edit') && (
-        <div className="cat-modal-overlay">
-          <div className="cat-modal">
-            <div className="cat-modal-header">
-              <div>
-                <span className="cat-modal-eyebrow">
-                  {activeModal === 'create' ? 'CU.3.02 · NUEVA CATEGORÍA' : `CU.3.03 · CATEGORÍA #${selectedCategory?.id}`}
+  return (
+    <div className="ru-root ru-list-view ru-list-page insumos-page cat-ins-page">
+      {alerta && (
+        <AppAlert
+          key={`${alerta.type}-${alerta.message}`}
+          type={alerta.type}
+          message={alerta.message}
+          duration={3000}
+          onClose={() => setAlerta(null)}
+        />
+      )}
+
+      <div className="ru-v-header">
+        <div className="ru-v-header-info">
+          <div className="ru-eyebrow">MÓDULO</div>
+          <h1 className="ru-v-title">Categorías de insumos</h1>
+        </div>
+      </div>
+
+      <KpiGlobal kpis={indicadores} />
+
+      <FiltrarBuscarGlobal
+        searchPlaceholder="Buscar por nombre o ID..."
+        searchValue={busqueda}
+        onSearchChange={(valor) => {
+          setBusqueda(valor);
+          setPagina(1);
+        }}
+        filters={
+          <>
+            <div className="ru-filter-group">
+              <label className="ru-filter-label" htmlFor="cat-ins-filtro-estado">
+                Estado:
+              </label>
+
+              <select
+                id="cat-ins-filtro-estado"
+                className="ru-filter-select"
+                value={filtroEstado}
+                onChange={(evento) => {
+                  setFiltroEstado(evento.target.value);
+                  setPagina(1);
+                }}
+              >
+                <option value="">Todos los estados</option>
+                <option value="Activo">Activo</option>
+                <option value="Inactivo">Inactivo</option>
+              </select>
+            </div>
+
+            {filtroEstado && (
+              <button
+                type="button"
+                className="ru-clear-filters"
+                onClick={() => {
+                  setFiltroEstado('');
+                  setPagina(1);
+                }}
+              >
+                Limpiar filtros
+              </button>
+            )}
+          </>
+        }
+        action={
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => abrir('registrar')}
+            disabled={cargando}
+          >
+            <Plus size={16} />
+            <span>REGISTRAR CATEGORÍA</span>
+          </button>
+        }
+      />
+
+      <div className="ru-v-table-slot">
+        <TableGlobal
+          title="Listado de categorías de insumos"
+          totalCount={categoriasFiltradas.length}
+          pageInfoTop={`Página ${paginaActual} de ${totalPaginas}`}
+          columns={columnas}
+          data={categoriasPagina}
+          currentPage={paginaActual}
+          totalPages={totalPaginas}
+          onPageChange={setPagina}
+          paginationText={`Mostrando ${
+            categoriasFiltradas.length ? inicio + 1 : 0
+          }-${Math.min(inicio + FILAS_POR_PAGINA, categoriasFiltradas.length)} de ${
+            categoriasFiltradas.length
+          } registros`}
+          emptyMessage={mensajeVacio}
+        />
+      </div>
+
+      {(modal === 'registrar' || modal === 'editar') && (
+        <Modal
+          titulo={modal === 'registrar' ? 'Registrar categoría' : 'Editar categoría'}
+          subtitulo={
+            modal === 'registrar'
+              ? 'NUEVA CATEGORÍA DE INSUMO'
+              : `EDITAR · CATEGORÍA #${seleccionada?.id}`
+          }
+          onClose={cerrarModal}
+        >
+          <form onSubmit={guardar} noValidate>
+            <div className="ins-form-body-custom">
+              <div className="ins-field-group full">
+                <label htmlFor="cat-ins-nombre">Nombre *</label>
+
+                <input
+                  id="cat-ins-nombre"
+                  type="text"
+                  value={nombre}
+                  maxLength={80}
+                  autoComplete="off"
+                  placeholder="Ejemplo: Balines"
+                  disabled={procesando}
+                  aria-invalid={Boolean(mostrarErrorNombre)}
+                  aria-describedby="cat-ins-nombre-ayuda"
+                  onChange={(evento) => {
+                    setNombre(evento.target.value);
+                    setCampoTocado(true);
+                    setErrorModal('');
+                  }}
+                  onBlur={() => setCampoTocado(true)}
+                />
+
+                {mostrarErrorNombre ? (
+                  <small id="cat-ins-nombre-ayuda" className="ins-field-error" role="alert">
+                    {errorNombre}
+                  </small>
+                ) : (
+                  <small id="cat-ins-nombre-ayuda" className="ins-field-hint">
+                    Entre 2 y 80 caracteres, con al menos una letra. Puede incluir
+                    números. {limpiarEspacios(nombre).length}/80
+                  </small>
+                )}
+              </div>
+
+              {errorModal && (
+                <p className="ins-form-error" role="alert">
+                  {errorModal}
+                </p>
+              )}
+            </div>
+
+            <div className="ins-custom-modal-footer">
+              <button
+                type="button"
+                className="btn-cancel-custom"
+                onClick={cerrarModal}
+                disabled={procesando}
+              >
+                Cancelar
+              </button>
+
+              <button
+                type="submit"
+                className="btn-submit-custom"
+                disabled={procesando || Boolean(errorNombre)}
+              >
+                {procesando
+                  ? 'Guardando...'
+                  : modal === 'registrar'
+                    ? 'Registrar'
+                    : 'Guardar cambios'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {modal === 'consultar' && seleccionada && (
+        <Modal
+          titulo="Consultar categoría"
+          subtitulo={`CATEGORÍA #${seleccionada.id}`}
+          onClose={cerrarModal}
+        >
+          <div className="ins-form-body-custom">
+            <div className="ins-view-details-table">
+              <div className="ins-view-row">
+                <span className="lbl">ID</span>
+                <span className="val">#{seleccionada.id}</span>
+              </div>
+
+              <div className="ins-view-row">
+                <span className="lbl">Nombre</span>
+                <span className="val">{seleccionada.nombre}</span>
+              </div>
+
+              <div className="ins-view-row">
+                <span className="lbl">Estado</span>
+                <span className="val">
+                  <EstadoPill estado={seleccionada.estado} />
                 </span>
-                <h2 className="cat-modal-title">
-                  {activeModal === 'create' ? 'Registrar Categoría' : 'Editar Categoría'}
-                </h2>
               </div>
-              <button className="cat-close-button" onClick={() => setActiveModal(null)}>
-                <X size={18} />
-              </button>
+
+              <div className="ins-view-row">
+                <span className="lbl">Insumos asociados</span>
+                <span className="val">{seleccionada.cantidadInsumos}</span>
+              </div>
             </div>
-            <form onSubmit={handleSave}>
-              <div className="cat-modal-body">
-                <div className="cat-field-group">
-                  <label>NOMBRE *</label>
-                  <input
-                    type="text"
-                    placeholder="Ej: Balines, Chaquiras..."
-                    value={formData.nombre}
-                    onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
-                    required
-                  />
-                  {activeModal === 'create' && <span className="cat-field-hint">Obligatorio. Debe ser único.</span>}
-                </div>
-                <div className="cat-field-group">
-                  <label>DESCRIPCIÓN</label>
-                  <textarea
-                    rows={3}
-                    placeholder="Describe esta categoría de insumo..."
-                    value={formData.descripcion}
-                    onChange={(e) => setFormData({ ...formData, descripcion: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div className="cat-modal-footer">
-                <button type="button" className="btn-cat-cancel" onClick={() => setActiveModal(null)}>
-                  Cancelar
-                </button>
-                <button type="submit" className="btn-cat-submit">
-                  {activeModal === 'create' ? 'Registrar categoría' : 'Guardar cambios'}
-                </button>
-              </div>
-            </form>
           </div>
-        </div>
+
+          <div className="ins-custom-modal-footer">
+            <button type="button" className="btn-cancel-custom" onClick={cerrarModal}>
+              Cerrar
+            </button>
+          </div>
+        </Modal>
       )}
 
-      {/* MODAL: CONSULTAR */}
-      {activeModal === 'view' && selectedCategory && (
-        <div className="cat-modal-overlay">
-          <div className="cat-modal">
-            <div className="cat-modal-header">
-              <div>
-                <span className="cat-modal-eyebrow">CU.3.06 · CATEGORÍA #{selectedCategory.id}</span>
-                <h2 className="cat-modal-title">Consultar Categoría</h2>
-              </div>
-              <button className="cat-close-button" onClick={() => setActiveModal(null)}>
-                <X size={18} />
-              </button>
-            </div>
-            <div className="cat-modal-body">
-              <div className="cat-view-hero">
-                <div className="cat-view-avatar">
-                  <Tag size={24} />
-                </div>
-                <div className="cat-view-hero-info">
-                  <h3>{selectedCategory.nombre}</h3>
-                  <p>ID Categoria #{selectedCategory.id}</p>
-                </div>
-              </div>
-              <div className="cat-view-details">
-                <div className="cat-view-row">
-                  <span className="lbl">ID Categoría</span>
-                  <span className="val">#{selectedCategory.id}</span>
-                </div>
-                <div className="cat-view-row">
-                  <span className="lbl">Nombre</span>
-                  <span className="val">{selectedCategory.nombre}</span>
-                </div>
-                <div className="cat-view-row">
-                  <span className="lbl">Descripción</span>
-                  <span className="val" style={{ maxWidth: '200px' }}>{selectedCategory.descripcion}</span>
-                </div>
-              </div>
-            </div>
-            <div className="cat-modal-footer">
-              <button className="btn-cat-cancel" onClick={() => setActiveModal(null)}>Cerrar</button>
-              <button className="btn-cat-submit" onClick={() => handleOpenEdit(selectedCategory)}>Editar</button>
-            </div>
-          </div>
-        </div>
+      {modal === 'estado' && seleccionada && (
+        <ConfirmModal
+          title={
+            seleccionada.estado === 'Activo'
+              ? '¿Inactivar categoría?'
+              : '¿Activar categoría?'
+          }
+          message={
+            seleccionada.estado === 'Activo'
+              ? `La categoría «${seleccionada.nombre}» dejará de aparecer al registrar insumos. Los insumos que ya la usan la conservan.`
+              : `La categoría «${seleccionada.nombre}» volverá a estar disponible al registrar insumos.`
+          }
+          confirmText={
+            procesando
+              ? 'Guardando...'
+              : seleccionada.estado === 'Activo'
+                ? 'Sí, inactivar'
+                : 'Sí, activar'
+          }
+          confirmVariant="primary"
+          icon={<Power size={24} />}
+          onConfirm={confirmarEstado}
+          onClose={cerrarModal}
+        />
       )}
 
-      {/* MODAL: ELIMINAR */}
-      {activeModal === 'delete' && selectedCategory && (
-        <div className="cat-modal-overlay">
-          <div className="cat-modal">
-            <div className="cat-delete-body">
-              <div className="cat-delete-icon-wrapper">
-                <Trash2 size={24} />
-              </div>
-              <span className="cat-modal-eyebrow">CU.3.04 · Eliminar categoría</span>
-              <h3>Confirmar eliminación</h3>
-              <p>¿Estás seguro de eliminar <strong>"{selectedCategory.nombre}"</strong>? Esta acción no se puede deshacer.</p>
-            </div>
-            <div className="cat-modal-footer">
-              <button className="btn-cat-cancel" onClick={() => setActiveModal(null)}>Cancelar</button>
-              <button className="btn-cat-danger" onClick={handleDelete}>Eliminar</button>
-            </div>
-          </div>
-        </div>
+      {modal === 'eliminar' && seleccionada && (
+        <ConfirmModal
+          title="¿Eliminar categoría?"
+          message={`Se eliminará la categoría «${seleccionada.nombre}». Esta acción no se puede deshacer.`}
+          confirmText={procesando ? 'Eliminando...' : 'Sí, eliminar'}
+          onConfirm={confirmarEliminacion}
+          onClose={cerrarModal}
+        />
+      )}
+
+      {modal === 'relacionada' && seleccionada && (
+        <ConfirmModal
+          title="No se puede eliminar"
+          message={
+            errorModal ||
+            `La categoría «${seleccionada.nombre}» tiene ${seleccionada.cantidadInsumos} insumo(s) asociado(s). ` +
+              (seleccionada.estado === 'Activo'
+                ? 'Puedes inactivarla para que no se use en nuevos insumos.'
+                : 'Ya está inactiva.')
+          }
+          confirmText={seleccionada.estado === 'Activo' ? 'Inactivar' : 'Entendido'}
+          cancelText="Cerrar"
+          confirmVariant="primary"
+          onConfirm={() => {
+            if (seleccionada.estado === 'Activo') {
+              setErrorModal('');
+              setModal('estado');
+            } else {
+              cerrarModal();
+            }
+          }}
+          onClose={cerrarModal}
+        />
       )}
     </div>
   );

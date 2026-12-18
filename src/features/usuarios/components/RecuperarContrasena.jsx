@@ -9,12 +9,15 @@ import {
   LoaderCircle,
 } from 'lucide-react';
 
-import InterruptorTema from '../../../components/ui/InterruptorTema';
+import useTheme from '../../../components/hooks/useTheme';
 import LogoRaizUrbana from '../../../components/ui/LogoRaizUrbana';
 import { apiRequest } from '../../../utils/apiClient';
 import './recuperarcontraseña.css';
 
 export default function RecuperarContrasena() {
+  // Aplica en <html data-theme> el tema guardado (sin mostrar el interruptor).
+  useTheme();
+
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -22,7 +25,7 @@ export default function RecuperarContrasena() {
 
   /*
    * El tema se aplica con CSS a partir de <html data-theme>, que escribe
-   * useTheme a través de InterruptorTema (igual que inicio de sesión).
+   * useTheme, llamado al inicio del componente.
    */
 
   // Se conserva la lógica original de recuperación.
@@ -73,10 +76,6 @@ export default function RecuperarContrasena() {
               <span>RAÍZ URBANA</span>
               <span className="ru-recovery__brand-line" aria-hidden="true" />
             </Link>
-
-            <div className="ru-recovery__theme">
-              <InterruptorTema />
-            </div>
           </div>
 
           <div className="ru-recovery__hero">

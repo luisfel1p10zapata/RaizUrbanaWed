@@ -13,7 +13,7 @@ import {
     Lock,
 } from 'lucide-react';
 
-import InterruptorTema from '../../../components/ui/InterruptorTema';
+import useTheme from '../../../components/hooks/useTheme';
 import LogoRaizUrbana from '../../../components/ui/LogoRaizUrbana';
 import { restablecerContrasena } from '../services/authService';
 import './recuperarcontraseña.css';
@@ -117,6 +117,9 @@ function obtenerNivelPassword(password, requisitos) {
 }
 
 export default function RestablecerContrasena() {
+    // Aplica en <html data-theme> el tema guardado (sin mostrar el interruptor).
+    useTheme();
+
     const [searchParams] = useSearchParams();
     const token = searchParams.get('token') || '';
 
@@ -141,7 +144,7 @@ export default function RestablecerContrasena() {
 
     /*
      * El tema se aplica con CSS a partir de <html data-theme>, que escribe
-     * useTheme a través de InterruptorTema (igual que inicio de sesión).
+     * useTheme, llamado al inicio del componente.
      */
 
     const requisitos = obtenerRequisitos(password);
@@ -232,10 +235,6 @@ export default function RestablecerContrasena() {
                             <span>RAÍZ URBANA</span>
                             <span className="ru-recovery__brand-line" aria-hidden="true" />
                         </Link>
-
-                        <div className="ru-recovery__theme">
-                            <InterruptorTema />
-                        </div>
                     </div>
 
                     <div className="ru-recovery__hero">

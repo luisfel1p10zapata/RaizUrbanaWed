@@ -56,6 +56,11 @@ from app.modules.materiales.presentation.controller import (
     router as materiales_router,
 )
 
+# Categorías de insumos
+from app.modules.categoria_insumos.presentation.router import (
+    router as categorias_insumos_router,
+)
+
 # Bajas de insumos
 from app.modules.baja_insumos.presentation.controller import (
     router as bajas_insumos_router,
@@ -99,12 +104,12 @@ from app.modules.carrito.router import (
     router as carrito_router,
 )
 
-# Subida de imágenes (Supabase Storage)
+# Subida de imágenes
 from app.modules.uploads.router import (
     router as uploads_router,
 )
 
-# Pagos - Mercado Pago (Sandbox)
+# Pagos - Mercado Pago
 from app.modules.pagos.presentation.router import (
     router as pagos_mp_router,
 )
@@ -177,7 +182,9 @@ async def soporte_private_network_middleware(request, call_next):
 
     response = await call_next(request)
 
-    if request.headers.get("access-control-request-private-network"):
+    if request.headers.get(
+        "access-control-request-private-network"
+    ):
         response.headers["Access-Control-Allow-Private-Network"] = "true"
 
     return response
@@ -194,7 +201,7 @@ app.include_router(auth_router, prefix="/api")
 # Este router ya incluye su propio prefijo /api/roles.
 app.include_router(roles_router)
 
-# Empleados, clientes y usuarios (activación legacy)
+# Empleados, clientes y usuarios
 app.include_router(empleados_router, prefix="/api")
 app.include_router(clientes_router, prefix="/api")
 app.include_router(usuarios_router, prefix="/api")
@@ -207,6 +214,12 @@ app.include_router(devoluciones_router)
 app.include_router(categorias_router, prefix="/api")
 app.include_router(subcategorias_router, prefix="/api")
 app.include_router(metodos_pago_router, prefix="/api")
+
+# Categorías de insumos
+app.include_router(
+    categorias_insumos_router,
+    prefix="/api",
+)
 
 # Compras
 app.include_router(compras_router, prefix="/api")
@@ -237,10 +250,10 @@ app.include_router(dashboard_router, prefix="/api")
 # Carrito de compras
 app.include_router(carrito_router, prefix="/api")
 
-# Subida de imágenes (Supabase Storage)
+# Subida de imágenes
 app.include_router(uploads_router, prefix="/api")
 
-# Pagos - Mercado Pago (Sandbox)
+# Pagos - Mercado Pago
 app.include_router(pagos_mp_router, prefix="/api")
 
 

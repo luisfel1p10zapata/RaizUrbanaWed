@@ -6,63 +6,35 @@ import {
   useState,
 } from 'react';
 
-import { obtenerToken } from '../../usuarios/services/authService';
-
 import {
+  ClipboardList,
   Eye,
+  PackageMinus,
   Plus,
+  Trophy,
   X,
 } from 'lucide-react';
 
 import AppAlert from '../../../components/ui/AppAlert';
 import FiltrarBuscarGlobal from '../../../components/ui/FiltrarBuscarGlobal';
+import KpiGlobal from '../../../components/ui/KpiGlobal';
 import useFilasPorPagina from '../../../components/hooks/useFilasPorPagina';
 import TableGlobal from '../../../components/ui/TableGlobal';
 
+import { listarBajasInsumosApi } from '../services/bajasInsumosService';
+import { listarInsumosApi } from '../services/insumoService';
 import {
-  listarBajasInsumosApi,
-  registrarBajaInsumoApi,
-} from '../services/bajasInsumosService';
+  ETIQUETA_MOTIVO_HISTORICO,
+  MOTIVOS_BAJA,
+  describirMotivoBaja,
+} from '../validations/insumosValidations';
 
+import FormularioBajaInsumo from './FormularioBajaInsumo';
+
+import '../../../styles/kpiglobal.css';
 import './BajasInsumos.css';
 
-const API_INSUMOS =
-  'http://127.0.0.1:8000/api/insumos';
-
-
-const FORMULARIO_INICIAL = {
-  idInsumo: '',
-  cantidad: '',
-  motivo: '',
-};
-
-async function listarInsumos() {
-  let respuesta;
-
-  try {
-    const token = obtenerToken();
-
-    respuesta = await fetch(API_INSUMOS, {
-      headers: {
-        ...(token
-          ? { Authorization: `Bearer ${token}` }
-          : {}),
-      },
-    });
-  } catch {
-    throw new Error(
-      'No fue posible conectar con el servidor para cargar los insumos.'
-    );
-  }
-
-  if (!respuesta.ok) {
-    throw new Error(
-      'No fue posible cargar los insumos.'
-    );
-  }
-
-  return respuesta.json();
-}
+const FILTRO_HISTORICO = '__historico__';
 
 function formatearFecha(fecha) {
   if (!fecha) return '—';
@@ -76,31 +48,47 @@ function formatearFecha(fecha) {
   return `${partes[2]}/${partes[1]}/${partes[0]}`;
 }
 
-function validarCantidad(valor, insumo) {
-  if (valor === '') {
-    return 'La cantidad es obligatoria.';
+function normalizarInsumo(insumo) {
+  return {
+    id: insumo.idInsumo ?? insumo.id_insumo,
+    nombre: insumo.nombre ?? '',
+    stock: insumo.stock ?? 0,
+    estado: insumo.estado ?? '',
+  };
+}
+
+/**
+ * Insumo con más UNIDADES dadas de baja (suma de cantidades, no número de
+ * registros). Si hay empate, se elige por orden alfabético del nombre.
+ */
+function calcularInsumoMasDadoDeBaja(bajas) {
+  const totales = new Map();
+
+  for (const baja of bajas) {
+    const clave = String(baja.idInsumo);
+    const actual = totales.get(clave) || {
+      nombre: baja.nombreInsumo || `Insumo #${baja.idInsumo}`,
+      unidades: 0,
+    };
+
+    actual.unidades += Number(baja.cantidad) || 0;
+    totales.set(clave, actual);
   }
 
-  const cantidad = Number(valor);
+  const ordenados = [...totales.values()].sort(
+    (a, b) =>
+      b.unidades - a.unidades ||
+      a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })
+  );
 
-  if (
-    !Number.isSafeInteger(cantidad) ||
-    cantidad <= 0
-  ) {
-    return 'Ingresa un número entero mayor que cero.';
-  }
+  if (!ordenados.length) return null;
 
-  if (
-    insumo &&
-    cantidad > Number(insumo.stock)
-  ) {
-    return (
-      'La cantidad no puede superar el stock disponible: ' +
-      `${insumo.stock}.`
-    );
-  }
+  const [primero] = ordenados;
+  const empatados = ordenados.filter(
+    (item) => item.unidades === primero.unidades
+  ).length;
 
-  return '';
+  return { ...primero, empatados: empatados - 1 };
 }
 
 export default function BajasInsumos() {
@@ -108,63 +96,37 @@ export default function BajasInsumos() {
   const [insumos, setInsumos] = useState([]);
 
   const [busqueda, setBusqueda] = useState('');
+  const [filtroMotivo, setFiltroMotivo] = useState('');
   const [pagina, setPagina] = useState(1);
   const tableSlotRef = useRef(null);
 
   const [cargando, setCargando] = useState(true);
-  const [guardando, setGuardando] = useState(false);
-
-  const [modalRegistro, setModalRegistro] =
-    useState(false);
-
-  const [bajaSeleccionada, setBajaSeleccionada] =
-    useState(null);
-
-  const [formulario, setFormulario] = useState(
-    FORMULARIO_INICIAL
-  );
-
-  const [tocados, setTocados] = useState({});
-
-  const [intentoGuardar, setIntentoGuardar] =
-    useState(false);
-
+  const [modalRegistro, setModalRegistro] = useState(false);
+  const [bajaSeleccionada, setBajaSeleccionada] = useState(null);
   const [alerta, setAlerta] = useState(null);
 
   const cargarDatos = useCallback(async () => {
-    const [bajasApi, insumosApi] =
-      await Promise.all([
-        listarBajasInsumosApi(),
-        listarInsumos(),
-      ]);
+    const [bajasApi, insumosApi] = await Promise.all([
+      listarBajasInsumosApi(),
+      listarInsumosApi(),
+    ]);
 
-    setBajas(
-      Array.isArray(bajasApi) ? bajasApi : []
-    );
-
+    setBajas(Array.isArray(bajasApi) ? bajasApi : []);
     setInsumos(
-      Array.isArray(insumosApi) ? insumosApi : []
+      Array.isArray(insumosApi) ? insumosApi.map(normalizarInsumo) : []
     );
   }, []);
 
   useEffect(() => {
     let activo = true;
 
-    Promise.all([
-      listarBajasInsumosApi(),
-      listarInsumos(),
-    ])
+    Promise.all([listarBajasInsumosApi(), listarInsumosApi()])
       .then(([bajasApi, insumosApi]) => {
         if (!activo) return;
 
-        setBajas(
-          Array.isArray(bajasApi) ? bajasApi : []
-        );
-
+        setBajas(Array.isArray(bajasApi) ? bajasApi : []);
         setInsumos(
-          Array.isArray(insumosApi)
-            ? insumosApi
-            : []
+          Array.isArray(insumosApi) ? insumosApi.map(normalizarInsumo) : []
         );
       })
       .catch((error) => {
@@ -172,15 +134,11 @@ export default function BajasInsumos() {
 
         setAlerta({
           tipo: 'error',
-          mensaje:
-            error.message ||
-            'No fue posible cargar la información.',
+          mensaje: error.message || 'No fue posible cargar la información.',
         });
       })
       .finally(() => {
-        if (activo) {
-          setCargando(false);
-        }
+        if (activo) setCargando(false);
       });
 
     return () => {
@@ -188,57 +146,35 @@ export default function BajasInsumos() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!alerta) return undefined;
-
-    const temporizador = window.setTimeout(() => {
-      setAlerta(null);
-    }, 3000);
-
-    return () => {
-      window.clearTimeout(temporizador);
-    };
-  }, [alerta]);
-
-  const insumosDisponibles = useMemo(() => {
-    return insumos.filter(
-      (insumo) =>
-        insumo.estado === 'Activo' &&
-        Number(insumo.stock) > 0
-    );
-  }, [insumos]);
-
-  const insumoSeleccionado = useMemo(() => {
-    return insumosDisponibles.find(
-      (insumo) =>
-        String(insumo.idInsumo) ===
-        formulario.idInsumo
-    );
-  }, [
-    insumosDisponibles,
-    formulario.idInsumo,
-  ]);
-
   const bajasFiltradas = useMemo(() => {
     const texto = busqueda.trim().toLowerCase();
 
-    if (!texto) {
-      return bajas;
-    }
+    return bajas.filter((baja) => {
+      const motivo = describirMotivoBaja(baja);
 
-    return bajas.filter((baja) =>
-      [
+      if (filtroMotivo === FILTRO_HISTORICO && !motivo.historico) return false;
+      if (
+        filtroMotivo &&
+        filtroMotivo !== FILTRO_HISTORICO &&
+        baja.tipoMotivo !== filtroMotivo
+      ) {
+        return false;
+      }
+
+      if (!texto) return true;
+
+      return [
         baja.idBaja,
         baja.nombreInsumo,
         baja.nombreEmpleado || baja.nombreUsuario,
+        motivo.tipo,
+        motivo.descripcion,
         baja.motivo,
       ].some((valor) =>
-        String(valor ?? '')
-          .toLowerCase()
-          .includes(texto)
-      )
-    );
-  }, [bajas, busqueda]);
+        String(valor ?? '').toLowerCase().includes(texto)
+      );
+    });
+  }, [bajas, busqueda, filtroMotivo]);
 
   // Filas por página según el alto disponible (sin scroll en la tabla)
   const registrosPorPagina = useFilasPorPagina(tableSlotRef, {
@@ -248,135 +184,69 @@ export default function BajasInsumos() {
 
   const totalPaginas = Math.max(
     1,
-    Math.ceil(
-      bajasFiltradas.length /
-      registrosPorPagina
-    )
+    Math.ceil(bajasFiltradas.length / registrosPorPagina)
   );
 
-  const paginaVisible = Math.min(
-    pagina,
-    totalPaginas
-  );
+  const paginaVisible = Math.min(pagina, totalPaginas);
 
   const bajasPagina = bajasFiltradas.slice(
-    (paginaVisible - 1) *
-    registrosPorPagina,
+    (paginaVisible - 1) * registrosPorPagina,
     paginaVisible * registrosPorPagina
   );
 
-  const errores = {
-    idInsumo: insumoSeleccionado
-      ? ''
-      : 'Selecciona un insumo con stock disponible.',
+  // Los KPI se calculan sobre TODO el historial, no sobre los filtros.
+  const unidadesTotales = bajas.reduce(
+    (total, baja) => total + (Number(baja.cantidad) || 0),
+    0
+  );
 
-    cantidad: validarCantidad(
-      formulario.cantidad,
-      insumoSeleccionado
-    ),
+  const masDadoDeBaja = calcularInsumoMasDadoDeBaja(bajas);
 
-    motivo: formulario.motivo.trim()
-      ? ''
-      : 'El motivo es obligatorio.',
-  };
+  const indicadores = [
+    {
+      title: 'Registros de bajas',
+      value: bajas.length,
+      label: 'Bajas registradas',
+      icon: <ClipboardList size={22} />,
+    },
+    {
+      title: 'Unidades dadas de baja',
+      value: unidadesTotales,
+      label: 'Suma de cantidades',
+      icon: <PackageMinus size={22} />,
+    },
+    {
+      title: 'Insumo con más unidades dadas de baja',
+      value: masDadoDeBaja ? masDadoDeBaja.nombre : '—',
+      label: masDadoDeBaja
+        ? `${masDadoDeBaja.unidades} unidades` +
+          (masDadoDeBaja.empatados > 0
+            ? ` · empate con ${masDadoDeBaja.empatados} más (se muestra por orden alfabético)`
+            : '')
+        : 'Sin bajas registradas',
+      icon: <Trophy size={22} />,
+    },
+  ];
 
-  const mostrarError = (campo) => {
-    if (tocados[campo] || intentoGuardar) {
-      return errores[campo];
-    }
+  const abrirRegistro = () => setModalRegistro(true);
 
-    return '';
-  };
-
-  const cambiarCampo = (evento) => {
-    const { name, value } = evento.target;
-
-    setFormulario((actual) => ({
-      ...actual,
-      [name]: value,
-    }));
-
-    setTocados((actual) => ({
-      ...actual,
-      [name]: true,
-    }));
-  };
-
-  const marcarCampoComoTocado = (evento) => {
-    const { name } = evento.target;
-
-    if (!name) return;
-
-    setTocados((actual) => ({
-      ...actual,
-      [name]: true,
-    }));
-  };
-
-  const abrirRegistro = () => {
-    setFormulario(FORMULARIO_INICIAL);
-    setTocados({});
-    setIntentoGuardar(false);
-    setModalRegistro(true);
-  };
-
-  const cerrarRegistro = () => {
-    if (guardando) return;
-
+  const manejarBajaRegistrada = async () => {
     setModalRegistro(false);
-  };
-
-  const registrarBaja = async (evento) => {
-    evento.preventDefault();
-
-    if (guardando) return;
-
-    setIntentoGuardar(true);
-
-    if (Object.values(errores).some(Boolean)) {
-      return;
-    }
-
-    setGuardando(true);
+    setPagina(1);
 
     try {
-      await registrarBajaInsumoApi({
-        idInsumo: Number(
-          formulario.idInsumo
-        ),
-        cantidad: Number(
-          formulario.cantidad
-        ),
-        motivo: formulario.motivo.trim(),
+      await cargarDatos();
+
+      setAlerta({
+        tipo: 'success',
+        mensaje: 'La baja se registró correctamente.',
       });
-
-      setModalRegistro(false);
-      setPagina(1);
-
-      try {
-        await cargarDatos();
-
-        setAlerta({
-          tipo: 'success',
-          mensaje:
-            'La baja se registró correctamente.',
-        });
-      } catch {
-        setAlerta({
-          tipo: 'error',
-          mensaje:
-            'La baja se registró, pero no fue posible actualizar la lista. Recarga la página.',
-        });
-      }
-    } catch (error) {
+    } catch {
       setAlerta({
         tipo: 'error',
         mensaje:
-          error.message ||
-          'No fue posible registrar la baja.',
+          'La baja se registró, pero no fue posible actualizar la lista. Recarga la página.',
       });
-    } finally {
-      setGuardando(false);
     }
   };
 
@@ -387,9 +257,7 @@ export default function BajasInsumos() {
     },
     {
       header: 'Insumo',
-      render: (baja) => (
-        <strong>{baja.nombreInsumo}</strong>
-      ),
+      render: (baja) => <strong>{baja.nombreInsumo}</strong>,
     },
     {
       header: 'Cantidad',
@@ -397,7 +265,33 @@ export default function BajasInsumos() {
     },
     {
       header: 'Motivo',
-      render: (baja) => baja.motivo,
+      render: (baja) => {
+        const motivo = describirMotivoBaja(baja);
+
+        // Bajas anteriores a la normalización: se muestra su motivo
+        // original tal como quedó guardado, sin etiquetas adicionales.
+        if (motivo.historico) {
+          return (
+            <div className="bajas-motivo">
+              <span className="bajas-motivo-original" title={motivo.descripcion}>
+                {motivo.descripcion}
+              </span>
+            </div>
+          );
+        }
+
+        return (
+          <div className="bajas-motivo">
+            <span className="bajas-motivo-tipo">{motivo.tipo}</span>
+
+            {motivo.descripcion && (
+              <span className="bajas-motivo-desc" title={motivo.descripcion}>
+                {motivo.descripcion}
+              </span>
+            )}
+          </div>
+        );
+      },
     },
     {
       header: 'Responsable',
@@ -405,8 +299,7 @@ export default function BajasInsumos() {
     },
     {
       header: 'Fecha',
-      render: (baja) =>
-        formatearFecha(baja.fechaBaja),
+      render: (baja) => formatearFecha(baja.fechaBaja),
     },
     {
       header: 'Acciones',
@@ -414,9 +307,7 @@ export default function BajasInsumos() {
         <button
           type="button"
           className="bajas-ver-btn"
-          onClick={() =>
-            setBajaSeleccionada(baja)
-          }
+          onClick={() => setBajaSeleccionada(baja)}
           aria-label={`Consultar baja ${baja.idBaja}`}
           title="Consultar"
         >
@@ -425,6 +316,10 @@ export default function BajasInsumos() {
       ),
     },
   ];
+
+  const motivoSeleccionado = bajaSeleccionada
+    ? describirMotivoBaja(bajaSeleccionada)
+    : null;
 
   return (
     <main className="ru-root ru-list-view ru-list-page bajas-page">
@@ -445,6 +340,8 @@ export default function BajasInsumos() {
         </div>
       </div>
 
+      <KpiGlobal kpis={indicadores} />
+
       <FiltrarBuscarGlobal
         searchPlaceholder="Buscar por insumo, responsable o motivo..."
         searchValue={busqueda}
@@ -452,6 +349,48 @@ export default function BajasInsumos() {
           setBusqueda(valor);
           setPagina(1);
         }}
+        filters={
+          <>
+            <div className="ru-filter-group">
+              <label className="ru-filter-label" htmlFor="bajas-filtro-motivo">
+                Motivo:
+              </label>
+
+              <select
+                id="bajas-filtro-motivo"
+                className="ru-filter-select"
+                value={filtroMotivo}
+                onChange={(evento) => {
+                  setFiltroMotivo(evento.target.value);
+                  setPagina(1);
+                }}
+              >
+                <option value="">Todos los motivos</option>
+                {MOTIVOS_BAJA.map((motivo) => (
+                  <option key={motivo} value={motivo}>
+                    {motivo}
+                  </option>
+                ))}
+                <option value={FILTRO_HISTORICO}>
+                  {ETIQUETA_MOTIVO_HISTORICO}
+                </option>
+              </select>
+            </div>
+
+            {filtroMotivo && (
+              <button
+                type="button"
+                className="ru-clear-filters"
+                onClick={() => {
+                  setFiltroMotivo('');
+                  setPagina(1);
+                }}
+              >
+                Limpiar filtros
+              </button>
+            )}
+          </>
+        }
         action={
           <button
             type="button"
@@ -469,242 +408,43 @@ export default function BajasInsumos() {
         <TableGlobal
           title="Historial de bajas"
           totalCount={bajasFiltradas.length}
-          pageInfoTop={
-            `Página ${paginaVisible} de ${totalPaginas}`
-          }
+          pageInfoTop={`Página ${paginaVisible} de ${totalPaginas}`}
           columns={columnas}
           data={bajasPagina}
           currentPage={paginaVisible}
           totalPages={totalPaginas}
           onPageChange={setPagina}
-          paginationText={
-            `Mostrando ${bajasFiltradas.length === 0
+          paginationText={`Mostrando ${
+            bajasFiltradas.length === 0
               ? 0
-              : (paginaVisible - 1) *
-              registrosPorPagina +
-              1
-            }-${Math.min(
-              paginaVisible *
-              registrosPorPagina,
-              bajasFiltradas.length
-            )} de ${bajasFiltradas.length} registros`
-          }
+              : (paginaVisible - 1) * registrosPorPagina + 1
+          }-${Math.min(
+            paginaVisible * registrosPorPagina,
+            bajasFiltradas.length
+          )} de ${bajasFiltradas.length} registros`}
           emptyMessage={
             cargando
               ? 'Cargando bajas...'
-              : 'No se encontraron bajas.'
+              : bajas.length === 0
+                ? 'Todavía no hay bajas registradas.'
+                : 'No se encontraron bajas con esos filtros.'
           }
         />
       </div>
 
       {modalRegistro && (
-        <div
-          className="bajas-modal-fondo"
-          onClick={(evento) => {
-            if (
-              evento.target ===
-              evento.currentTarget
-            ) {
-              cerrarRegistro();
-            }
-          }}
-        >
-          <section
-            className="bajas-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="bajas-titulo-registro"
-          >
-            <div className="bajas-modal__header">
-              <div>
-                <span>NUEVO REGISTRO</span>
-
-                <h2 id="bajas-titulo-registro">
-                  Registrar baja
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                className="bajas-cerrar"
-                onClick={cerrarRegistro}
-                disabled={guardando}
-                aria-label="Cerrar"
-              >
-                <X size={20} aria-hidden="true" />
-              </button>
-            </div>
-
-            <form
-              className="bajas-formulario"
-              onSubmit={registrarBaja}
-              onBlurCapture={
-                marcarCampoComoTocado
-              }
-              noValidate
-            >
-              <div className="bajas-modal__contenido">
-                <p className="bajas-nota">
-                  La cantidad registrada se
-                  descontará del stock del insumo.
-                </p>
-
-                <div className="bajas-campo">
-                  <label htmlFor="bajas-insumo">
-                    Insumo *
-                  </label>
-
-                  <select
-                    id="bajas-insumo"
-                    name="idInsumo"
-                    value={formulario.idInsumo}
-                    onChange={cambiarCampo}
-                    aria-invalid={Boolean(
-                      mostrarError('idInsumo')
-                    )}
-                    disabled={guardando}
-                    required
-                  >
-                    <option value="">
-                      Selecciona un insumo
-                    </option>
-
-                    {insumosDisponibles.map(
-                      (insumo) => (
-                        <option
-                          key={insumo.idInsumo}
-                          value={String(
-                            insumo.idInsumo
-                          )}
-                        >
-                          {insumo.nombre}
-                          {' — Stock: '}
-                          {insumo.stock}
-                        </option>
-                      )
-                    )}
-                  </select>
-
-                  {mostrarError('idInsumo') && (
-                    <small
-                      className="bajas-error-campo"
-                      role="alert"
-                    >
-                      {mostrarError('idInsumo')}
-                    </small>
-                  )}
-                </div>
-
-                <div className="bajas-campo">
-                  <label htmlFor="bajas-cantidad">
-                    Cantidad *
-                  </label>
-
-                  <input
-                    id="bajas-cantidad"
-                    name="cantidad"
-                    type="number"
-                    min="1"
-                    step="1"
-                    max={
-                      insumoSeleccionado?.stock
-                    }
-                    value={formulario.cantidad}
-                    onChange={cambiarCampo}
-                    placeholder="Ejemplo: 2"
-                    aria-invalid={Boolean(
-                      mostrarError('cantidad')
-                    )}
-                    disabled={guardando}
-                    required
-                  />
-
-                  {insumoSeleccionado && (
-                    <span className="bajas-ayuda">
-                      Stock disponible:{' '}
-                      {insumoSeleccionado.stock}
-                    </span>
-                  )}
-
-                  {mostrarError('cantidad') && (
-                    <small
-                      className="bajas-error-campo"
-                      role="alert"
-                    >
-                      {mostrarError('cantidad')}
-                    </small>
-                  )}
-                </div>
-
-                <div className="bajas-campo">
-                  <label htmlFor="bajas-motivo">
-                    Motivo *
-                  </label>
-
-                  <textarea
-                    id="bajas-motivo"
-                    name="motivo"
-                    value={formulario.motivo}
-                    onChange={cambiarCampo}
-                    placeholder="Describe el motivo de la baja"
-                    maxLength={255}
-                    rows={4}
-                    aria-invalid={Boolean(
-                      mostrarError('motivo')
-                    )}
-                    disabled={guardando}
-                    required
-                  />
-
-                  <span className="bajas-ayuda">
-                    {formulario.motivo.length}
-                    /255 caracteres
-                  </span>
-
-                  {mostrarError('motivo') && (
-                    <small
-                      className="bajas-error-campo"
-                      role="alert"
-                    >
-                      {mostrarError('motivo')}
-                    </small>
-                  )}
-                </div>
-              </div>
-
-              <div className="bajas-modal__acciones">
-                <button
-                  type="button"
-                  className="bajas-btn bajas-btn--secundario"
-                  onClick={cerrarRegistro}
-                  disabled={guardando}
-                >
-                  Cancelar
-                </button>
-
-                <button
-                  type="submit"
-                  className="bajas-btn bajas-btn--principal"
-                  disabled={guardando}
-                >
-                  {guardando
-                    ? 'Guardando...'
-                    : 'Registrar baja'}
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
+        <FormularioBajaInsumo
+          insumos={insumos}
+          onCerrar={() => setModalRegistro(false)}
+          onRegistrada={manejarBajaRegistrada}
+        />
       )}
 
-      {bajaSeleccionada && (
+      {bajaSeleccionada && motivoSeleccionado && (
         <div
           className="bajas-modal-fondo"
           onClick={(evento) => {
-            if (
-              evento.target ===
-              evento.currentTarget
-            ) {
+            if (evento.target === evento.currentTarget) {
               setBajaSeleccionada(null);
             }
           }}
@@ -717,21 +457,14 @@ export default function BajasInsumos() {
           >
             <div className="bajas-modal__header">
               <div>
-                <span>
-                  BAJA #{bajaSeleccionada.idBaja}
-                </span>
-
-                <h2 id="bajas-titulo-detalle">
-                  Consultar baja
-                </h2>
+                <span>BAJA #{bajaSeleccionada.idBaja}</span>
+                <h2 id="bajas-titulo-detalle">Consultar baja</h2>
               </div>
 
               <button
                 type="button"
                 className="bajas-cerrar"
-                onClick={() =>
-                  setBajaSeleccionada(null)
-                }
+                onClick={() => setBajaSeleccionada(null)}
                 aria-label="Cerrar"
               >
                 <X size={20} aria-hidden="true" />
@@ -742,39 +475,45 @@ export default function BajasInsumos() {
               <div className="bajas-detalle">
                 <div>
                   <span>Insumo</span>
-                  <strong>
-                    {bajaSeleccionada.nombreInsumo}
-                  </strong>
+                  <strong>{bajaSeleccionada.nombreInsumo}</strong>
                 </div>
 
                 <div>
                   <span>Cantidad</span>
-                  <strong>
-                    {bajaSeleccionada.cantidad}
-                  </strong>
+                  <strong>{bajaSeleccionada.cantidad}</strong>
                 </div>
 
-                <div>
-                  <span>Motivo</span>
-                  <strong>
-                    {bajaSeleccionada.motivo}
-                  </strong>
-                </div>
+                {motivoSeleccionado.historico ? (
+                  <div>
+                    <span>Motivo</span>
+                    <strong>{motivoSeleccionado.descripcion}</strong>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <span>Motivo</span>
+                      <strong>{motivoSeleccionado.tipo}</strong>
+                    </div>
+
+                    <div>
+                      <span>Descripción</span>
+                      <strong>{motivoSeleccionado.descripcion || '—'}</strong>
+                    </div>
+                  </>
+                )}
 
                 <div>
                   <span>Responsable</span>
                   <strong>
-                    {bajaSeleccionada.nombreEmpleado || bajaSeleccionada.nombreUsuario || '—'}
+                    {bajaSeleccionada.nombreEmpleado ||
+                      bajaSeleccionada.nombreUsuario ||
+                      '—'}
                   </strong>
                 </div>
 
                 <div>
                   <span>Fecha</span>
-                  <strong>
-                    {formatearFecha(
-                      bajaSeleccionada.fechaBaja
-                    )}
-                  </strong>
+                  <strong>{formatearFecha(bajaSeleccionada.fechaBaja)}</strong>
                 </div>
               </div>
             </div>
@@ -783,9 +522,7 @@ export default function BajasInsumos() {
               <button
                 type="button"
                 className="bajas-btn bajas-btn--secundario"
-                onClick={() =>
-                  setBajaSeleccionada(null)
-                }
+                onClick={() => setBajaSeleccionada(null)}
               >
                 Cerrar
               </button>

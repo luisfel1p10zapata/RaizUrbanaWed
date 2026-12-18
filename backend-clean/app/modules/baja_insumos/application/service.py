@@ -36,7 +36,8 @@ class BajaInsumoService:
             id_insumo=datos.id_insumo,
             id_empleado=id_empleado,
             cantidad=datos.cantidad,
-            motivo=datos.motivo,
+            tipo_motivo=datos.tipo_motivo,
+            descripcion=datos.descripcion,
         )
 
     def listar(self) -> list[dict[str, Any]]:

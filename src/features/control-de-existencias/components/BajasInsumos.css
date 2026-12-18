@@ -420,3 +420,185 @@
         font-size: 27px;
     }
 }
+
+/* =========================================================
+   MOTIVOS NORMALIZADOS, FORMULARIO COMPARTIDO Y KPI
+   ========================================================= */
+
+/* El formulario también se abre desde Insumos: este contenedor
+   solo aporta las variables de color (el modal es fijo). */
+.bajas-formulario-raiz {
+    width: 0;
+    height: 0;
+}
+
+/* Selector buscable con los colores del módulo (claro y oscuro). */
+.bajas-page .ru-searchable-select-container {
+    --bg-card: var(--bajas-panel);
+    --border-color: var(--bajas-border);
+    --hover-bg: var(--bajas-soft);
+    --selected-bg: var(--bajas-soft);
+    --text-primary: var(--bajas-text);
+}
+
+.bajas-page .ru-searchable-select-container input[aria-invalid='true'] {
+    border-color: var(--bajas-error);
+}
+
+.bajas-page .bajas-error-api {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--bajas-error);
+    border-radius: 8px;
+}
+
+.bajas-page .bajas-motivo {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.bajas-page .bajas-motivo-tipo {
+    align-self: flex-start;
+    padding: 3px 10px;
+    color: var(--bajas-text);
+    background: var(--bajas-soft);
+    border: 1px solid var(--bajas-line);
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Motivo original de las bajas anteriores a la normalización. */
+.bajas-page .bajas-motivo-original {
+    overflow: hidden;
+    max-width: 320px;
+    color: var(--bajas-text);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bajas-page .bajas-motivo-desc {
+    overflow: hidden;
+    color: var(--bajas-muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 260px;
+}
+
+@media (max-width: 768px) {
+    .bajas-page .bajas-motivo-desc,
+    .bajas-page .bajas-motivo-original {
+        white-space: normal;
+        max-width: none;
+    }
+}
+
+/* =========================================================
+   MODALES: encabezado y botones fijos, contenido con scroll
+   ========================================================= */
+
+.bajas-page .bajas-modal {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    overflow: hidden;
+}
+
+.bajas-page .bajas-modal__header,
+.bajas-page .bajas-modal__acciones {
+    flex-shrink: 0;
+}
+
+.bajas-page .bajas-formulario {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.bajas-page .bajas-modal__contenido {
+    flex: 1;
+    min-height: 0;
+    gap: 14px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+/* Cantidad y motivo en la misma fila cuando hay espacio. */
+.bajas-page .bajas-fila-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px;
+}
+
+.bajas-page .bajas-campo textarea {
+    min-height: 76px;
+}
+
+.bajas-page .bajas-nota {
+    padding: 10px 12px;
+}
+
+/* =========================================================
+   TABLA: columnas al ancho del contenido y scroll horizontal
+   controlado en escritorio y tablet (en celular son tarjetas).
+   ========================================================= */
+
+@media (min-width: 769px) {
+    .bajas-page.ru-list-view .produccion-table-card .produccion-table-wrapper {
+        overflow-x: auto !important;
+        overflow-y: hidden;
+        scrollbar-width: thin;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .bajas-page.ru-list-view .produccion-table-card .produccion-table {
+        width: 100%;
+        min-width: 0;
+        table-layout: auto;
+    }
+}
+
+@media (max-height: 780px) and (min-width: 769px) {
+    .bajas-page .bajas-modal__header {
+        padding: 14px 22px;
+    }
+
+    .bajas-page .bajas-modal__header h2 {
+        font-size: 21px;
+    }
+
+    .bajas-page .bajas-modal__contenido {
+        gap: 12px;
+        padding: 14px 22px;
+    }
+
+    .bajas-page .bajas-modal__acciones {
+        padding: 12px 22px;
+    }
+}
+
+@media (max-width: 768px) {
+    .bajas-page .bajas-modal {
+        max-height: 92vh;
+        max-height: 92dvh;
+    }
+}
+
+@media (max-width: 420px) {
+    .bajas-page .bajas-fila-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Los bloques del contenido no se encogen: el contenido hace scroll. */
+.bajas-page .bajas-modal__contenido > * {
+    flex-shrink: 0;
+}
