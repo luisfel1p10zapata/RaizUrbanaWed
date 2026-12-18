@@ -139,80 +139,6 @@
 }
 
 /* =========================================
-   BARRA SUPERIOR: LOGO Y TEMA
-   ========================================= */
-
-.ru-terms__topbar {
-    display: flex;
-    width: 100%;
-    max-width: 1000px;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin: 0 auto;
-    padding: 24px 24px 0;
-}
-
-/* Cápsula clara/oscura para que el logo se lea sobre la foto */
-.ru-terms__logo {
-    display: inline-flex;
-    padding: 6px 14px;
-    border: 1px solid var(--tc-card-border);
-    border-radius: 18px;
-    background: var(--tc-surface);
-    box-shadow: 0 8px 24px rgba(27, 27, 40, 0.12);
-    transition:
-        transform 220ms var(--tc-ease),
-        background-color var(--tc-t-tema) ease,
-        border-color var(--tc-t-tema) ease;
-}
-
-.ru-terms__logo .logo-ru {
-    height: 52px;
-}
-
-.ru-terms__logo:hover,
-.ru-terms__logo:focus-visible {
-    transform: translateY(-2px);
-}
-
-.ru-terms__logo:active {
-    transform: translateY(0);
-}
-
-.ru-terms__theme {
-    flex-shrink: 0;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 999px;
-    background: rgba(20, 20, 30, 0.4);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-    transition:
-        background-color var(--tc-t-rapida) ease,
-        border-color var(--tc-t-rapida) ease;
-
-    /* Variables que lee .ru-interruptor-tema */
-    --nav-ink: #ffffff;
-    --nav-track: rgba(255, 255, 255, 0.3);
-    --nav-knob: #ffffff;
-    --nav-focus: #d1b6a8;
-}
-
-:root[data-theme='dark'] .ru-terms__theme {
-    --nav-track: #c9ada7;
-    --nav-knob: #1c1e2e;
-}
-
-.ru-terms__theme:hover {
-    border-color: rgba(209, 182, 168, 0.7);
-    background: rgba(20, 20, 30, 0.55);
-}
-
-.ru-terms__theme .ru-interruptor-tema {
-    padding: 6px 12px;
-}
-
-/* =========================================
    TARJETA DE LECTURA
    ========================================= */
 
@@ -220,7 +146,8 @@
     width: 100%;
     max-width: 1000px;
     margin: 0 auto;
-    padding: 20px 24px 56px;
+    /* Sin barra superior: la tarjeta arranca con un margen propio */
+    padding: 32px 24px 56px;
 }
 
 .ru-terms__card {
@@ -470,26 +397,8 @@
         font-size: 15px;
     }
 
-    .ru-terms__topbar {
-        padding: 16px 16px 0;
-    }
-
-    .ru-terms__logo {
-        padding: 4px 10px;
-        border-radius: 14px;
-    }
-
-    .ru-terms__logo .logo-ru {
-        height: 42px;
-    }
-
-    .ru-terms__theme .ru-interruptor-tema {
-        min-height: 36px;
-        padding: 4px 10px;
-    }
-
     .ru-terms__container {
-        padding: 14px 12px 32px;
+        padding: 12px 12px 32px;
     }
 
     .ru-terms__card {
@@ -533,8 +442,6 @@
         transition-duration: 0.01ms !important;
     }
 
-    .ru-terms__logo:hover,
-    .ru-terms__logo:focus-visible,
     .ru-terms__back:hover svg {
         transform: none;
     }
@@ -543,57 +450,6 @@
 @media (prefers-reduced-motion: no-preference) {
     html:has(.ru-terms) {
         scroll-behavior: smooth;
-    }
-}
-
-/* =========================================
-   INTERRUPTOR DE TEMA COMPACTO EN LA ESQUINA
-   Mismo componente (InterruptorTema); solo cambia tamaño y posición.
-   ========================================= */
-
-.ru-terms__theme {
-    position: absolute;
-    z-index: 20;
-    top: 16px;
-    right: 18px;
-}
-
-.ru-terms__theme .ru-interruptor-tema {
-    min-height: 32px;
-    gap: 6px;
-    padding: 3px 9px;
-}
-
-.ru-terms__theme .ru-interruptor-tema > svg {
-    width: 14px;
-    height: 14px;
-}
-
-.ru-terms__theme .ru-interruptor-tema-pista {
-    width: 34px;
-    height: 18px;
-}
-
-.ru-terms__theme .ru-interruptor-tema-perilla {
-    top: 2px;
-    left: 2px;
-    width: 14px;
-    height: 14px;
-}
-
-.ru-terms__theme .ru-interruptor-tema[aria-checked='true'] .ru-interruptor-tema-perilla {
-    transform: translateX(16px);
-}
-
-@media (max-width: 860px) {
-    .ru-terms__theme {
-        top: 12px;
-        right: 12px;
-    }
-
-    .ru-terms__theme .ru-interruptor-tema {
-        min-height: 30px;
-        padding: 3px 8px;
     }
 }
 
@@ -746,5 +602,69 @@ button.ru-terms__back {
 
     .ru-terms__primary:hover {
         transform: none;
+    }
+}
+
+/* =========================================
+   PANTALLAS ANCHAS: LECTURA EN LA COLUMNA DERECHA
+   La tarjeta ocupa el espacio libre de la foto (a la derecha) y deja
+   visible a la persona de la imagen. Por debajo de 1024px la tarjeta
+   vuelve a ocupar todo el ancho, centrada.
+   ========================================= */
+
+@media (min-width: 1024px) {
+    .ru-terms {
+        --tc-col-ancho: clamp(460px, 42vw, 760px);
+        --tc-col-margen: clamp(24px, 4vw, 80px);
+        /* Zona donde la foto se funde con el fondo, detrás de la tarjeta */
+        --tc-fundido: 6vw;
+    }
+
+    .ru-terms__container {
+        width: var(--tc-col-ancho);
+        max-width: none;
+        margin: 0 var(--tc-col-margen) 0 auto;
+        padding: 40px 0 56px;
+    }
+
+    .ru-terms__card {
+        padding: clamp(28px, 3vw, 52px);
+    }
+
+    /* La barra de aceptación acompaña a la columna de lectura */
+    .ru-terms__accept-bar {
+        width: var(--tc-col-ancho);
+        margin: 0 var(--tc-col-margen) 14px auto;
+    }
+
+    /* Foto clara: la persona está a la izquierda y la pared libre a la
+       derecha; se ancla a la izquierda para conservar ese espacio. */
+    .ru-terms__photo--claro {
+        background-position: left center;
+    }
+
+    /* Foto oscura: la persona está al centro de la imagen, así que la
+       foto ocupa solo la zona libre de la izquierda y se funde con el
+       fondo detrás de la tarjeta. */
+    .ru-terms__photo--oscuro {
+        right: calc(var(--tc-col-ancho) + var(--tc-col-margen) - var(--tc-fundido));
+        background-position: 50% 28%;
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--tc-fundido)), transparent);
+        mask-image: linear-gradient(to right, #000 calc(100% - var(--tc-fundido)), transparent);
+    }
+}
+
+/* Pantallas anchas pero poco apaisadas (por ejemplo 1280x1024): la foto
+   clara a pantalla completa quedaría detrás de la tarjeta, así que se
+   limita también a la zona izquierda y el resto toma el tono de la pared. */
+@media (min-width: 1024px) and (max-aspect-ratio: 8/5) {
+    :root:not([data-theme='dark']) .ru-terms__background {
+        background: #ece3d8;
+    }
+
+    .ru-terms__photo--claro {
+        right: calc(var(--tc-col-ancho) + var(--tc-col-margen) - var(--tc-fundido));
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--tc-fundido)), transparent);
+        mask-image: linear-gradient(to right, #000 calc(100% - var(--tc-fundido)), transparent);
     }
 }

@@ -41,7 +41,8 @@ async function solicitar(ruta = '', opciones = {}) {
                 mensaje = error.detail
                     .map(
                         (detalle) =>
-                            detalle.msg || 'Dato inválido'
+                            String(detalle.msg || 'Dato inválido')
+                                .replace(/^Value error,s*/i, '')
                     )
                     .join('. ');
             }
@@ -87,6 +88,40 @@ export function actualizarInsumoApi(id, datos) {
             body: JSON.stringify(datos),
         }
     );
+}
+
+// Transición: asigna la categoría de insumo a un registro antiguo
+// que todavía no la tiene. No permite cambiar una ya asignada.
+export function asignarCategoriaInsumoApi(id, idCategoriaInsumo) {
+    return solicitar(
+        `/${encodeURIComponent(id)}/categoria-insumo`,
+        {
+            method: 'PATCH',
+            body: JSON.stringify({ idCategoriaInsumo }),
+        }
+    );
+}
+
+export function listarMaterialesInsumoApi() {
+    return solicitar('/materiales');
+}
+
+export function registrarMaterialInsumoApi(nombre) {
+    return solicitar('/materiales', {
+        method: 'POST',
+        body: JSON.stringify({ nombre }),
+    });
+}
+
+export function listarTamanosInsumoApi() {
+    return solicitar('/tamanos');
+}
+
+export function registrarTamanoInsumoApi(nombre) {
+    return solicitar('/tamanos', {
+        method: 'POST',
+        body: JSON.stringify({ nombre }),
+    });
 }
 
 export function cambiarEstadoInsumoApi(id, estado) {

@@ -229,7 +229,7 @@
 }
 
 /* =========================================
-   MARCA Y CONTROL DE TEMA
+   MARCA
    ========================================= */
 
 .ru-login__topbar {
@@ -277,40 +277,6 @@
 .ru-login__brand:hover .ru-login__brand-line,
 .ru-login__brand:focus-visible .ru-login__brand-line {
     width: 96px;
-}
-
-/* Interruptor compartido con la landing */
-
-.ru-login__theme {
-    flex-shrink: 0;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 999px;
-    background: rgba(20, 20, 30, 0.32);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-
-    --nav-ink: #ffffff;
-    --nav-track: rgba(255, 255, 255, 0.3);
-    --nav-knob: #ffffff;
-    --nav-focus: #d1b6a8;
-
-    transition:
-        background-color var(--ru-t-rapida) ease,
-        border-color var(--ru-t-rapida) ease;
-}
-
-:root[data-theme='dark'] .ru-login__theme {
-    --nav-track: #c9ada7;
-    --nav-knob: #1c1e2e;
-}
-
-.ru-login__theme:hover {
-    border-color: rgba(209, 182, 168, 0.7);
-    background: rgba(20, 20, 30, 0.48);
-}
-
-.ru-login__theme .ru-interruptor-tema {
-    padding: 6px 12px;
 }
 
 /* =========================================
@@ -883,11 +849,6 @@
         font-size: 14px;
     }
 
-    .ru-login__theme .ru-interruptor-tema {
-        min-height: 36px;
-        padding: 4px 10px;
-    }
-
     .ru-login__hero {
         padding: 28px 0 0;
     }
@@ -1121,74 +1082,4 @@
     }
 }
 
-/* =========================================
-   INTERRUPTOR DE TEMA COMPACTO EN LA ESQUINA
-   Mismo componente (InterruptorTema); solo cambia tamaño y posición.
-   ========================================= */
 
-.ru-login__theme {
-    position: absolute;
-    z-index: 20;
-    top: 16px;
-    right: 18px;
-}
-
-.ru-login__theme .ru-interruptor-tema {
-    min-height: 32px;
-    gap: 6px;
-    padding: 3px 9px;
-}
-
-.ru-login__theme .ru-interruptor-tema > svg {
-    width: 14px;
-    height: 14px;
-}
-
-.ru-login__theme .ru-interruptor-tema-pista {
-    width: 34px;
-    height: 18px;
-}
-
-.ru-login__theme .ru-interruptor-tema-perilla {
-    top: 2px;
-    left: 2px;
-    width: 14px;
-    height: 14px;
-}
-
-.ru-login__theme .ru-interruptor-tema[aria-checked='true'] .ru-interruptor-tema-perilla {
-    transform: translateX(16px);
-}
-
-@media (min-width: 861px) {
-    .ru-login__panel {
-        padding-top: 60px;
-    }
-
-    .ru-login__card {
-        min-height: min(780px, calc(100dvh - 100px));
-    }
-}
-
-@media (min-width: 861px) and (max-height: 860px) {
-    .ru-login__panel {
-        padding-top: 56px;
-        padding-bottom: 14px;
-    }
-
-    .ru-login__card {
-        min-height: min(650px, calc(100dvh - 70px));
-    }
-}
-
-@media (max-width: 860px) {
-    .ru-login__theme {
-        top: 12px;
-        right: 12px;
-    }
-
-    .ru-login__theme .ru-interruptor-tema {
-        min-height: 30px;
-        padding: 3px 8px;
-    }
-}

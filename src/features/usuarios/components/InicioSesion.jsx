@@ -15,7 +15,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-import InterruptorTema from '../../../components/ui/InterruptorTema';
+import useTheme from '../../../components/hooks/useTheme';
 import LogoRaizUrbana from '../../../components/ui/LogoRaizUrbana';
 import {
   esUsuarioAdministrativo,
@@ -36,6 +36,9 @@ import {
 import './iniciosesion.css';
 
 export default function InicioSesion() {
+  // Aplica en <html data-theme> el tema guardado (sin mostrar el interruptor).
+  useTheme();
+
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -47,7 +50,7 @@ export default function InicioSesion() {
 
   /*
    * El tema se aplica con CSS a partir de <html data-theme>, que es lo que
-   * escribe useTheme (a través de InterruptorTema). Así el logo y la imagen
+   * escribe useTheme (llamado al inicio del componente). Así el logo y la imagen
    * de fondo cambian al instante, igual que en la landing.
    */
 
@@ -148,10 +151,6 @@ export default function InicioSesion() {
               <span>RAÍZ URBANA</span>
               <span className="ru-login__brand-line" aria-hidden="true" />
             </Link>
-
-            <div className="ru-login__theme">
-              <InterruptorTema />
-            </div>
           </div>
 
           <div className="ru-login__hero">

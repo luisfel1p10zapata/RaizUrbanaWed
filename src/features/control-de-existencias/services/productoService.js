@@ -4,7 +4,6 @@
  */
 
 import { obtenerToken } from "../../usuarios/services/authService";
-import { obtenerInsumoApi, actualizarInsumoApi } from "./insumoService";
 
 const BASE_API = "http://127.0.0.1:8000/api";
 const API_URL = `${BASE_API}/productos`;
@@ -194,34 +193,14 @@ export async function registrarVarianteProductoApi(datosVariante) {
 }
 
 /**
- * Consulta el insumo autenticado y actualiza su stock con PUT /api/insumos/{id}.
+ * Antes enviaba el insumo completo por PUT /api/insumos/{id} con el stock
+ * cambiado, pero ese endpoint nunca modificó el stock (el backend lo
+ * ignoraba). Ahora el PUT solo acepta stockMinimo y fotoInsumo y
+ * respondería 422, cortando el guardado del producto; por eso ya no se
+ * llama. El descuento real de insumos debe hacerse con un movimiento de
+ * inventario en el backend (pendiente para Productos/Producción).
  */
+// eslint-disable-next-line no-unused-vars -- se conserva la firma usada por Productos.jsx
 export async function descontarStockInsumoApi(insumoActual, cantidadDescontar) {
-  const idInsumo = Number(insumoActual?.id ?? insumoActual?.id_insumo);
-  if (!idInsumo || cantidadDescontar <= 0) return null;
-
-  let detalle;
-  try {
-    detalle = await obtenerInsumoApi(idInsumo);
-  } catch {
-    detalle = insumoActual?.raw || null;
-  }
-
-  const base = detalle || insumoActual || {};
-  const stockActual = Number(
-    base.stock ??
-      base.cantidad ??
-      base.cantidad_disponible ??
-      base.existencias ??
-      0
-  );
-  const nuevoStock = Math.max(0, stockActual - Number(cantidadDescontar));
-
-  const payloadActualizado = {
-    ...base,
-    stock: nuevoStock,
-    ...(base.cantidad !== undefined ? { cantidad: nuevoStock } : {}),
-  };
-
-  return actualizarInsumoApi(idInsumo, payloadActualizado);
+  return null;
 }

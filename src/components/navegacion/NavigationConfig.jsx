@@ -71,6 +71,12 @@ const navigationConfig = [
                 permiso: 'Insumos',
             },
             {
+                label: 'Categorías de insumos',
+                path: '/inventario/categoria-insumos',
+                icon: Tags,
+                permiso: 'Insumos',
+            },
+            {
                 label: 'Productos',
                 path: '/productos',
                 icon: Package,

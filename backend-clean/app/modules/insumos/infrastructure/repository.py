@@ -19,6 +19,26 @@ from app.modules.insumos.domain.exceptions import (
 logger = logging.getLogger(__name__)
 
 
+# Agrega a cada insumo los nombres de su categoría de insumo, material
+# y tamaño. LEFT JOIN: los insumos antiguos sin categoría de insumo
+# (id_categoria_insumo NULL) se siguen listando.
+CONSULTA_INSUMOS_CON_NOMBRES = """
+    SELECT
+        i.*,
+        ci.nombre AS nombre_categoria_insumo,
+        ci.estado AS estado_categoria_insumo,
+        m.nombre AS nombre_material,
+        t.nombre AS nombre_tamano
+    FROM {origen} AS i
+    LEFT JOIN public.tb_categoria_insumos AS ci
+        ON ci.id_categoria_insumo = i.id_categoria_insumo
+    LEFT JOIN public.tb_materiales AS m
+        ON m.id_material = i.id_material
+    LEFT JOIN public.tb_tamanos_ins AS t
+        ON t.id_tamano = i.id_tamano
+"""
+
+
 class InsumoRepository:
     """Ejecuta las funciones de Insumos en PostgreSQL."""
 
@@ -70,12 +90,30 @@ class InsumoRepository:
             with get_connection() as conn:
                 with conn.cursor(row_factory=dict_row) as cursor:
                     cursor.execute(
-                        "SELECT * FROM public.sp_insumos_listar()"
+                        CONSULTA_INSUMOS_CON_NOMBRES.format(
+                            origen="public.sp_insumos_listar()"
+                        )
+                        + " ORDER BY i.id_insumo DESC"
                     )
                     return cursor.fetchall()
 
         except psycopg.Error as error:
             self._manejar_error(error)
+
+    @staticmethod
+    def _consultar_con_nombres(
+        cursor,
+        insumo_id: int,
+    ) -> dict[str, Any] | None:
+        """Consulta un insumo con sus nombres relacionados."""
+
+        cursor.execute(
+            CONSULTA_INSUMOS_CON_NOMBRES.format(
+                origen="public.sp_insumos_obtener_por_id(%s)"
+            ),
+            (insumo_id,),
+        )
+        return cursor.fetchone()
 
     def obtener_por_id(
         self,
@@ -86,14 +124,10 @@ class InsumoRepository:
         try:
             with get_connection() as conn:
                 with conn.cursor(row_factory=dict_row) as cursor:
-                    cursor.execute(
-                        """
-                        SELECT *
-                        FROM public.sp_insumos_obtener_por_id(%s)
-                        """,
-                        (insumo_id,),
+                    return self._consultar_con_nombres(
+                        cursor,
+                        insumo_id,
                     )
-                    return cursor.fetchone()
 
         except psycopg.Error as error:
             self._manejar_error(error, insumo_id)
@@ -103,21 +137,23 @@ class InsumoRepository:
         datos: dict[str, Any],
         id_empleado: int | None = None,
     ) -> dict[str, Any]:
-        """Registra un insumo y devuelve el registro creado."""
+        """Registra un insumo con su categoría de insumo."""
 
         try:
             with get_connection() as conn:
                 with conn.cursor(row_factory=dict_row) as cursor:
+                    # La función SQL llena el campo antiguo id_categoria
+                    # con «Accesorios» y guarda id_categoria_insumo.
                     cursor.execute(
                         """
-                        SELECT public.sp_insumos_registrar(
+                        SELECT public.sp_insumos_registrar_con_categoria(
                             %s, %s, %s, %s, %s,
                             %s, %s, %s, %s, %s
                         ) AS id_insumo
                         """,
                         (
                             datos["nombre"],
-                            datos["id_categoria"],
+                            datos["id_categoria_insumo"],
                             datos["id_tamano"],
                             datos["id_material"],
                             datos["precio_unitario"],
@@ -131,14 +167,10 @@ class InsumoRepository:
 
                     resultado = cursor.fetchone()
 
-                    cursor.execute(
-                        """
-                        SELECT *
-                        FROM public.sp_insumos_obtener_por_id(%s)
-                        """,
-                        (resultado["id_insumo"],),
+                    creado = self._consultar_con_nombres(
+                        cursor,
+                        resultado["id_insumo"],
                     )
-                    creado = cursor.fetchone()
 
                 conn.commit()
                 return creado
@@ -151,33 +183,65 @@ class InsumoRepository:
         insumo_id: int,
         datos: dict[str, Any],
     ) -> dict[str, Any]:
-        """Actualiza los datos editables de un insumo."""
+        """Actualiza solo el stock mínimo y la imagen.
+
+        Usa sp_insumos_actualizar_restringido, que no recibe ni toca
+        nombre, categorías, material, tamaño, costo, stock ni stock
+        máximo. Así no se sobrescriben datos con valores antiguos.
+        """
 
         try:
             with get_connection() as conn:
                 with conn.cursor(row_factory=dict_row) as cursor:
                     cursor.execute(
                         """
-                        SELECT *
-                        FROM public.sp_insumos_actualizar(
-                            %s, %s, %s, %s, %s,
-                            %s, %s, %s, %s
+                        SELECT id_insumo
+                        FROM public.sp_insumos_actualizar_restringido(
+                            %s, %s, %s
                         )
                         """,
                         (
                             insumo_id,
-                            datos["nombre"],
-                            datos["id_categoria"],
-                            datos["id_tamano"],
-                            datos["id_material"],
-                            datos["precio_unitario"],
                             datos["stock_minimo"],
-                            datos.get("stock_maximo"),
                             datos.get("foto_insumo"),
                         ),
                     )
 
-                    actualizado = cursor.fetchone()
+                    actualizado = self._consultar_con_nombres(
+                        cursor,
+                        insumo_id,
+                    )
+
+                conn.commit()
+                return actualizado
+
+        except psycopg.Error as error:
+            self._manejar_error(error, insumo_id)
+
+    def asignar_categoria_insumo(
+        self,
+        insumo_id: int,
+        id_categoria_insumo: int,
+    ) -> dict[str, Any]:
+        """Asigna categoría de insumo a un registro que no la tiene."""
+
+        try:
+            with get_connection() as conn:
+                with conn.cursor(row_factory=dict_row) as cursor:
+                    cursor.execute(
+                        """
+                        SELECT id_insumo
+                        FROM public.sp_insumos_asignar_categoria_insumo(
+                            %s, %s
+                        )
+                        """,
+                        (insumo_id, id_categoria_insumo),
+                    )
+
+                    actualizado = self._consultar_con_nombres(
+                        cursor,
+                        insumo_id,
+                    )
 
                 conn.commit()
                 return actualizado
@@ -197,13 +261,16 @@ class InsumoRepository:
                 with conn.cursor(row_factory=dict_row) as cursor:
                     cursor.execute(
                         """
-                        SELECT *
+                        SELECT id_insumo
                         FROM public.sp_insumos_cambiar_estado(%s, %s)
                         """,
                         (insumo_id, estado),
                     )
 
-                    actualizado = cursor.fetchone()
+                    actualizado = self._consultar_con_nombres(
+                        cursor,
+                        insumo_id,
+                    )
 
                 conn.commit()
                 return actualizado
